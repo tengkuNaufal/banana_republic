@@ -1,10 +1,7 @@
-package org.example;
-
-import org.junit.jupiter.api.Test;
+package org.banana_republic;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-
-import org.banana_republic.App;
+import org.junit.jupiter.api.Test;
 
 public class AppTest {
     @Test

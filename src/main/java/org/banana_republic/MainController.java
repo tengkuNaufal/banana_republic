@@ -1,4 +1,4 @@
-package org.BananaRepublic;
+package org.banana_republic;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
