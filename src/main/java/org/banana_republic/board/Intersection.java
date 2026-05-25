@@ -20,4 +20,45 @@ public class Intersection {
         this.building = null;
         this.harbor = null;
     }
+
+     public Building getBuilding(){
+        return this.building;
+    }
+
+    public Harbor getHarbor(){
+        return this.harbor;
+    }
+
+    public List<Tile> getAdjTiles(){
+        return this.adjTiles;
+    }
+    
+    public List<Path> getAdjPath(){
+        return this.adjPath;
+    }
+
+    public List<Intersection> getAdjIntersection(){
+        return this.adjIntersection;
+    }
+
+    public void setBuilding(Building building){
+        this.building = building;
+    }
+
+    public void setHarbor(Harbor harbor){
+        this.harbor = harbor;
+    }
+
+    public void setAdjTiles(List<Tile> adjTiles){
+        this.adjTiles = adjTiles;
+    }
+
+    public void setAdjPath(List<Path> adjPath){
+        this.adjPath = adjPath;
+    }
+
+    public void setAdjIntersection(List<Intersection> adjIntersection) {
+        this.adjIntersection = adjIntersection;
+    }
+
 }

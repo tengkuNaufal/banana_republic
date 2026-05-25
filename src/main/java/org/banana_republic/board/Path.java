@@ -12,4 +12,12 @@ public class Path {
         this.pointB = intersectionB;
         this.pipe = null;
     }
+
+    public TransportPipe getPipe(){
+        return this.pipe;
+    }
+
+    public void setPipe(TransportPipe pipe){
+        this.pipe = pipe;
+    }
 }

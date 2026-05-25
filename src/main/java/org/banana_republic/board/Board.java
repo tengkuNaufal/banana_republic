@@ -10,22 +10,16 @@ public class Board {
     private List<Harbor> harbors;
     private Tile robberTile;
 
-    public enum Corner {
-        UP, RIGHTUP, RIGHTDOWN,
-        DOWN, LEFTDOWN, LEFTUP
+    public Tile getTile(HexCoordinate hexCoord){
+        return tiles.get(hexCoord);
     }
 
-    public enum Side {
-        RIGHTUP, RIGHT, RIGHTDOWN,
-        LEFTDOWN, LEFT, LEFTUP
+    public Intersection getIntersection(HexCoordinate hexCoord, Tile.Corner corner){
+        return tiles.get(hexCoord).getIntersection(corner);
     }
 
-    // private getIntersection(HexCoordinate, Corner){
-
-    // }
-
-    // private getPath(HexCoordinate, Side){
-
-    // }
+    public Path getPath(HexCoordinate hexCoord, Tile.Side side){
+        return tiles.get(hexCoord).getPath(side);
+    }
 
 }
