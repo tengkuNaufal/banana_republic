@@ -11,7 +11,7 @@ public class MonopolyCard implements ExperimentCard {
 
     @Override
     public String getDescription() {
-        return "Pilih 1 jenis sumber daya. Semua pemain lain menyerahkan seluruh kartu sumber daya jenis itu kepadamu. Pemain yang tidak punya tidak menyerahkan apa pun.";
+        return "Mendapatkan sumber daya pilihan dari semua Pemain";
     };
 
     @Override
