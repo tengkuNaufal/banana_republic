@@ -1,6 +1,8 @@
 package org.banana_republic.card;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Stack;
 
 import org.banana_republic.utils.CardDeckEmptyException;
@@ -29,6 +31,18 @@ public class CardDeck<T> {
 
     public void shuffle() {
         Collections.shuffle(cards);
+    }
+
+    public int size() {
+        return cards.size();
+    }
+
+    public int getInitialSize() {
+        return size;
+    }
+
+    public List<T> snapshot() {
+        return Collections.unmodifiableList(new ArrayList<>(cards));
     }
 
     public <U> long count(U card) {
