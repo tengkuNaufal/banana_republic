@@ -16,15 +16,15 @@ public final class Dice {
         return this.value;
     }
 
-    public int setDice(int value){
-        if (value < 2){
-            throw new IllegalArgumentException("Nilai dadu tidak boleh lebih kecil dari 2");
+    public int setDice(int dice1, int dice2){
+        if (dice1 < 1 || dice2 < 1){
+            throw new IllegalArgumentException("Nilai dadu tidak boleh lebih kecil dari 1");
         }
-        if (value > 12){
-            throw new IllegalArgumentException("Nilai dadu tidak boleh lebih besar dari 12");
+        if (dice1 > 6 || dice2 > 6){
+            throw new IllegalArgumentException("Nilai dadu tidak boleh lebih besar dari 6");
         }
 
-        this.value = value;
+        this.value = dice1 + dice2;
         return this.value;
     }
 
