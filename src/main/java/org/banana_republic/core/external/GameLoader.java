@@ -1,12 +1,12 @@
 package org.banana_republic.core.external;
 
 import java.io.IOException;
+import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -24,12 +24,12 @@ import org.banana_republic.player.PlayerState;
 import org.banana_republic.resource.BankStorage;
 import org.banana_republic.resource.ResourceType;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
 public class GameLoader {
-    private static final String VERSION = "version";
-    private static final String CURRENT_PLAYER_INDEX = "currentPlayerIndex";
-    private static final String GAME_OVER = "gameOver";
-    private static final String PLAYER_COUNT = "playerCount";
-    private static final String WINNER_INDEX = "winnerIndex";
 
     public SaveMetadata loadMetadata(String filePath) throws IOException {
         if (filePath == null || filePath.isBlank()) {
@@ -50,21 +50,36 @@ public class GameLoader {
             throw new IOException("save file path points to a directory: " + filePath);
         }
 
-        Map<String, String> values = parseKeyValueFile(filePath);
-        validateRequiredFields(values);
+        JsonObject root;
+        try (Reader reader = Files.newBufferedReader(filePath, StandardCharsets.UTF_8)) {
+            root = JsonParser.parseReader(reader).getAsJsonObject();
+        }
 
-        String version = values.get(VERSION);
-        int playerCount = parseInteger(values, PLAYER_COUNT);
-        int currentPlayerIndex = parseInteger(values, CURRENT_PLAYER_INDEX);
-        boolean gameOver = parseBoolean(values, GAME_OVER);
-        int winnerIndex = parseInteger(values, WINNER_INDEX);
+        validateRequiredFields(root);
+
+        String version = root.get("version").getAsString();
+        int currentPlayerIndex = root.get("currentPlayerIndex").getAsInt();
+        boolean gameOver = root.get("gameOver").getAsBoolean();
+        int playerCount;
+        int winnerIndex = root.get("winnerIndex").getAsInt();
+
+        JsonArray playersArray = root.getAsJsonArray("players");
+        playerCount = playersArray.size();
 
         validateMetadata(playerCount, currentPlayerIndex, gameOver, winnerIndex);
 
         Map<ResourceType, Integer> bankStock = new EnumMap<>(ResourceType.class);
-        for (ResourceType type : ResourceType.values()) {
-            String key = "bank." + type.name();
-            bankStock.put(type, values.containsKey(key) ? parseInteger(values, key) : BankStorage.INITIAL_PER_TYPE);
+        if (root.has("bank")) {
+            JsonObject bank = root.getAsJsonObject("bank");
+            for (ResourceType type : ResourceType.values()) {
+                bankStock.put(type, bank.has(type.name())
+                        ? bank.get(type.name()).getAsInt()
+                        : BankStorage.INITIAL_PER_TYPE);
+            }
+        } else {
+            for (ResourceType type : ResourceType.values()) {
+                bankStock.put(type, BankStorage.INITIAL_PER_TYPE);
+            }
         }
 
         List<String> playerNames = new ArrayList<>();
@@ -72,72 +87,88 @@ public class GameLoader {
         List<List<String>> playerCardTypeIds = new ArrayList<>();
         List<Integer> playerUsedKnights = new ArrayList<>();
         List<Integer> playerLongestRoads = new ArrayList<>();
-        for (int i = 0; i < playerCount; i++) {
-            playerNames.add(values.getOrDefault("player." + i + ".name", "Player " + i));
+        for (JsonElement element : playersArray) {
+            JsonObject p = element.getAsJsonObject();
+            playerNames.add(p.has("name") ? p.get("name").getAsString() : "Player");
 
             Map<ResourceType, Integer> resources = new EnumMap<>(ResourceType.class);
+            JsonObject res = p.has("resources") ? p.getAsJsonObject("resources") : new JsonObject();
             for (ResourceType type : ResourceType.values()) {
-                String key = "player." + i + ".resource." + type.name();
-                resources.put(type, values.containsKey(key) ? parseInteger(values, key) : 0);
+                resources.put(type, res.has(type.name()) ? res.get(type.name()).getAsInt() : 0);
             }
             playerResources.add(resources);
 
-            int cardCount = values.containsKey("player." + i + ".cardCount")
-                    ? parseInteger(values, "player." + i + ".cardCount") : 0;
             List<String> cardIds = new ArrayList<>();
-            for (int j = 0; j < cardCount; j++) {
-                String cardKey = "player." + i + ".card." + j;
-                if (values.containsKey(cardKey)) {
-                    cardIds.add(values.get(cardKey));
+            if (p.has("cards")) {
+                for (JsonElement cardEl : p.getAsJsonArray("cards")) {
+                    cardIds.add(cardEl.getAsString());
                 }
             }
             playerCardTypeIds.add(cardIds);
 
-            playerUsedKnights.add(values.containsKey("player." + i + ".usedKnights")
-                    ? parseInteger(values, "player." + i + ".usedKnights") : 0);
-            playerLongestRoads.add(values.containsKey("player." + i + ".longestRoad")
-                    ? parseInteger(values, "player." + i + ".longestRoad") : 0);
+            playerUsedKnights.add(p.has("usedKnights") ? p.get("usedKnights").getAsInt() : 0);
+            playerLongestRoads.add(p.has("longestRoad") ? p.get("longestRoad").getAsInt() : 0);
         }
 
-        int deckSize = values.containsKey("deckRemaining") ? parseInteger(values, "deckRemaining") : 0;
-        int deckInitialSize = values.containsKey("deckInitialSize")
-                ? parseInteger(values, "deckInitialSize") : deckSize;
+        int deckInitialSize = 0;
         List<String> deckCardTypeIds = new ArrayList<>();
-        for (int i = 0; i < deckSize; i++) {
-            String key = "deck." + i;
-            if (values.containsKey(key)) {
-                deckCardTypeIds.add(values.get(key));
+        if (root.has("deck")) {
+            JsonObject deck = root.getAsJsonObject("deck");
+            deckInitialSize = deck.has("initialSize") ? deck.get("initialSize").getAsInt() : 0;
+            if (deck.has("remaining")) {
+                for (JsonElement el : deck.getAsJsonArray("remaining")) {
+                    deckCardTypeIds.add(el.getAsString());
+                }
             }
         }
 
-        int tileCount = values.containsKey("tileCount") ? parseInteger(values, "tileCount") : 0;
+        int tileCount = 0;
         List<Integer> tileX = new ArrayList<>();
         List<Integer> tileY = new ArrayList<>();
         List<String> tileTerrain = new ArrayList<>();
         List<Integer> tileTokens = new ArrayList<>();
         List<Boolean> tileHasRobber = new ArrayList<>();
-        for (int i = 0; i < tileCount; i++) {
-            tileX.add(values.containsKey("tile." + i + ".x") ? parseInteger(values, "tile." + i + ".x") : 0);
-            tileY.add(values.containsKey("tile." + i + ".y") ? parseInteger(values, "tile." + i + ".y") : 0);
-            tileTerrain.add(values.getOrDefault("tile." + i + ".terrain", TerrainType.DESERT.name()));
-            tileTokens.add(values.containsKey("tile." + i + ".token") ? parseInteger(values, "tile." + i + ".token") : 0);
-            tileHasRobber.add(values.containsKey("tile." + i + ".hasRobber")
-                    ? parseBoolean(values, "tile." + i + ".hasRobber") : false);
+        if (root.has("mapConfig")) {
+            JsonObject mapConfig = root.getAsJsonObject("mapConfig");
+            if (mapConfig.has("tiles")) {
+                JsonArray tiles = mapConfig.getAsJsonArray("tiles");
+                tileCount = tiles.size();
+                for (JsonElement el : tiles) {
+                    JsonObject t = el.getAsJsonObject();
+                    tileX.add(t.has("x") ? t.get("x").getAsInt() : 0);
+                    tileY.add(t.has("y") ? t.get("y").getAsInt() : 0);
+                    tileTerrain.add(t.has("terrain") ? t.get("terrain").getAsString() : TerrainType.DESERT.name());
+                    tileTokens.add(t.has("token") ? t.get("token").getAsInt() : 0);
+                    tileHasRobber.add(t.has("hasRobber") && t.get("hasRobber").getAsBoolean());
+                }
+            }
         }
 
-        int robberX = values.containsKey("robber.x") ? parseInteger(values, "robber.x") : -1;
-        int robberY = values.containsKey("robber.y") ? parseInteger(values, "robber.y") : -1;
+        int robberX = -1;
+        int robberY = -1;
+        if (root.has("robberPosition")) {
+            JsonObject robber = root.getAsJsonObject("robberPosition");
+            robberX = robber.has("x") ? robber.get("x").getAsInt() : -1;
+            robberY = robber.has("y") ? robber.get("y").getAsInt() : -1;
+        }
 
-        int buildingCount = values.containsKey("buildingCount") ? parseInteger(values, "buildingCount") : 0;
         List<Integer> buildingIntersectionIndices = new ArrayList<>();
         List<String> buildingTypes = new ArrayList<>();
         List<Integer> buildingOwnerIndices = new ArrayList<>();
-        for (int i = 0; i < buildingCount; i++) {
-            buildingIntersectionIndices.add(values.containsKey("building." + i + ".intersectionIndex")
-                    ? parseInteger(values, "building." + i + ".intersectionIndex") : -1);
-            buildingTypes.add(values.getOrDefault("building." + i + ".type", ""));
-            buildingOwnerIndices.add(values.containsKey("building." + i + ".ownerIndex")
-                    ? parseInteger(values, "building." + i + ".ownerIndex") : -1);
+        if (root.has("buildings")) {
+            for (JsonElement el : root.getAsJsonArray("buildings")) {
+                JsonObject b = el.getAsJsonObject();
+                buildingIntersectionIndices.add(b.has("intersectionIndex") ? b.get("intersectionIndex").getAsInt() : -1);
+                buildingTypes.add(b.has("type") ? b.get("type").getAsString() : "");
+                buildingOwnerIndices.add(b.has("ownerIndex") ? b.get("ownerIndex").getAsInt() : -1);
+            }
+        }
+
+        List<String> pluginPaths = new ArrayList<>();
+        if (root.has("plugins")) {
+            for (JsonElement el : root.getAsJsonArray("plugins")) {
+                pluginPaths.add(el.getAsString());
+            }
         }
 
         return new SaveMetadata(
@@ -147,7 +178,8 @@ public class GameLoader {
                 deckInitialSize, deckCardTypeIds,
                 tileCount, tileX, tileY, tileTerrain, tileTokens, tileHasRobber,
                 robberX, robberY,
-                buildingIntersectionIndices, buildingTypes, buildingOwnerIndices
+                buildingIntersectionIndices, buildingTypes, buildingOwnerIndices,
+                pluginPaths
         );
     }
 
@@ -160,6 +192,15 @@ public class GameLoader {
 
     public GameStorage load(Path filePath) throws IOException {
         SaveMetadata metadata = loadMetadata(filePath);
+
+        for (String jarPath : metadata.getPluginPaths()) {
+            Path path = Path.of(jarPath);
+            if (Files.exists(path)) {
+                PluginLoader.loadJar(path);
+            } else {
+                System.err.println("GameLoader: plugin JAR not found, skipping: " + jarPath);
+            }
+        }
 
         List<Player> players = reconstructPlayers(metadata);
         Board board = reconstructBoard(metadata);
@@ -184,8 +225,12 @@ public class GameLoader {
                 player.incrementUsedKnights();
             }
             player.updateLongestRoad(metadata.getPlayerLongestRoads().get(i));
-            // TODO: restore player held cards — built-in cards can be loaded via Class.forName(),
-            //       but plugin cards require PluginLoader to have the JAR files loaded (Faiz's module)
+            for (String cardTypeId : metadata.getPlayerCardTypeIds().get(i)) {
+                ExperimentCard card = loadCardByTypeId(cardTypeId);
+                if (card != null) {
+                    player.addCard(card);
+                }
+            }
             players.add(player);
         }
         return players;
@@ -194,7 +239,7 @@ public class GameLoader {
     private Board reconstructBoard(SaveMetadata metadata) {
         if (metadata.getTileCount() == 0) {
             throw new UnsupportedOperationException(
-                    "Cannot reconstruct Board: save file has no tile data. File may predate tile saving.");
+                    "Cannot reconstruct Board: save file has no tile data.");
         }
         List<Tile> tiles = new ArrayList<>();
         for (int i = 0; i < metadata.getTileCount(); i++) {
@@ -212,8 +257,8 @@ public class GameLoader {
             int saved = metadata.getBankStock().getOrDefault(type, BankStorage.INITIAL_PER_TYPE);
             int toRemove = BankStorage.INITIAL_PER_TYPE - saved;
             if (toRemove > 0) {
-                // Note: if saved == 0 (toRemove == INITIAL_PER_TYPE), BankStorage.hasResource() bug
-                // ('>' instead of '>=') will silently prevent the full removal. Fix needed in Naufal's module.
+                // Note: if saved == 0, BankStorage.hasResource() bug ('>' instead of '>=') will
+                // prevent the full removal. Fix needed in Naufal's module.
                 bank.takeResource(type, toRemove);
             }
         }
@@ -238,7 +283,6 @@ public class GameLoader {
                 return (ExperimentCard) cls.getDeclaredConstructor().newInstance();
             }
         } catch (ReflectiveOperationException ignored) {
-            // Not a built-in card, try plugin loaders
         }
         for (var loader : PluginLoader.getActiveLoaders()) {
             try {
@@ -247,69 +291,26 @@ public class GameLoader {
                     return (ExperimentCard) cls.getDeclaredConstructor().newInstance();
                 }
             } catch (ReflectiveOperationException ignored) {
-                // Not in this loader, try next
             }
         }
-        // TODO: card class not found — plugin JAR may not be loaded in this session (Faiz's module)
         System.err.println("GameLoader: could not reconstruct card of type: " + typeId);
         return null;
     }
 
-    private Map<String, String> parseKeyValueFile(Path filePath) throws IOException {
-        Map<String, String> values = new LinkedHashMap<>();
-        for (String line : Files.readAllLines(filePath, StandardCharsets.UTF_8)) {
-            String trimmedLine = line.trim();
-            if (trimmedLine.isEmpty()) {
-                continue;
-            }
-
-            int separatorIndex = trimmedLine.indexOf('=');
-            if (separatorIndex <= 0) {
-                throw new IllegalArgumentException("invalid save line: " + line);
-            }
-
-            String key = trimmedLine.substring(0, separatorIndex).trim();
-            String value = trimmedLine.substring(separatorIndex + 1).trim();
-            if (key.isEmpty()) {
-                throw new IllegalArgumentException("save key must not be blank");
-            }
-
-            values.put(key, value);
+    private void validateRequiredFields(JsonObject root) {
+        requireField(root, "version");
+        requireField(root, "currentPlayerIndex");
+        requireField(root, "gameOver");
+        requireField(root, "winnerIndex");
+        if (!root.has("players") || !root.get("players").isJsonArray()) {
+            throw new IllegalArgumentException("missing required save field: players");
         }
-        return values;
     }
 
-    private void validateRequiredFields(Map<String, String> values) {
-        requireField(values, VERSION);
-        requireField(values, CURRENT_PLAYER_INDEX);
-        requireField(values, GAME_OVER);
-        requireField(values, PLAYER_COUNT);
-        requireField(values, WINNER_INDEX);
-    }
-
-    private void requireField(Map<String, String> values, String fieldName) {
-        if (!values.containsKey(fieldName) || values.get(fieldName).isBlank()) {
+    private void requireField(JsonObject root, String fieldName) {
+        if (!root.has(fieldName) || root.get(fieldName).isJsonNull()) {
             throw new IllegalArgumentException("missing required save field: " + fieldName);
         }
-    }
-
-    private int parseInteger(Map<String, String> values, String fieldName) {
-        try {
-            return Integer.parseInt(values.get(fieldName));
-        } catch (NumberFormatException exception) {
-            throw new IllegalArgumentException("save field must be an integer: " + fieldName, exception);
-        }
-    }
-
-    private boolean parseBoolean(Map<String, String> values, String fieldName) {
-        String value = values.get(fieldName);
-        if ("true".equals(value)) {
-            return true;
-        }
-        if ("false".equals(value)) {
-            return false;
-        }
-        throw new IllegalArgumentException("save field must be true or false: " + fieldName);
     }
 
     private void validateMetadata(int playerCount, int currentPlayerIndex, boolean gameOver, int winnerIndex) {
@@ -352,6 +353,7 @@ public class GameLoader {
         private final List<Integer> buildingIntersectionIndices;
         private final List<String> buildingTypes;
         private final List<Integer> buildingOwnerIndices;
+        private final List<String> pluginPaths;
 
         public SaveMetadata(
                 String version,
@@ -377,7 +379,8 @@ public class GameLoader {
                 int robberY,
                 List<Integer> buildingIntersectionIndices,
                 List<String> buildingTypes,
-                List<Integer> buildingOwnerIndices
+                List<Integer> buildingOwnerIndices,
+                List<String> pluginPaths
         ) {
             this.version = Objects.requireNonNull(version, "version must not be null");
             this.currentPlayerIndex = currentPlayerIndex;
@@ -403,6 +406,7 @@ public class GameLoader {
             this.buildingIntersectionIndices = List.copyOf(buildingIntersectionIndices);
             this.buildingTypes = List.copyOf(buildingTypes);
             this.buildingOwnerIndices = List.copyOf(buildingOwnerIndices);
+            this.pluginPaths = List.copyOf(pluginPaths);
         }
 
         public String getVersion() { return version; }
@@ -429,5 +433,6 @@ public class GameLoader {
         public List<Integer> getBuildingIntersectionIndices() { return buildingIntersectionIndices; }
         public List<String> getBuildingTypes() { return buildingTypes; }
         public List<Integer> getBuildingOwnerIndices() { return buildingOwnerIndices; }
+        public List<String> getPluginPaths() { return pluginPaths; }
     }
 }
