@@ -37,10 +37,13 @@ public class TradeManager {
         if (offeredAmount <= 0) {
             throw new IllegalArgumentException("offered amount must be positive");
         }
+        if (offeredResource == requestedResource) {
+            throw new IllegalArgumentException("maritime trade must exchange different resource types");
+        }
 
         int ratio = determineMaritimeRatio(player, offeredResource, availableHarbors);
-        if (offeredAmount < ratio) {
-            throw new IllegalArgumentException("offered amount is lower than required maritime trade ratio");
+        if (offeredAmount != ratio) {
+            throw new IllegalArgumentException("offered amount must match the required maritime trade ratio");
         }
 
         throw unsupportedResourceTransfer();
@@ -80,7 +83,7 @@ public class TradeManager {
 
         validateResourceBundle(offeredResources, "offered resources");
         validateResourceBundle(requestedResources, "requested resources");
-        if (offeredResources.keySet().equals(requestedResources.keySet())) {
+        if (offeredResources.keySet().stream().anyMatch(requestedResources::containsKey)) {
             throw new IllegalArgumentException("domestic trade must exchange different resource types");
         }
     }
