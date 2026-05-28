@@ -1,5 +1,21 @@
 package org.banana_republic.board.building;
 
-public class Building {
-    
+import java.util.Objects;
+
+import org.banana_republic.player.Player;
+
+public abstract class Building {
+    private final Player owner;
+
+    protected Building(Player owner) {
+        this.owner = Objects.requireNonNull(owner, "owner must not be null");
+    }
+
+    public Player getOwner() {
+        return owner;
+    }
+
+    public abstract int getVictoryPointValue();
+
+    public abstract String getBuildingName();
 }

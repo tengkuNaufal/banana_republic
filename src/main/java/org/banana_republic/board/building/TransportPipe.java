@@ -1,5 +1,19 @@
 package org.banana_republic.board.building;
 
-public class TransportPipe {
-    
+import org.banana_republic.player.Player;
+
+public class TransportPipe extends Building {
+    public TransportPipe(Player owner) {
+        super(owner);
+    }
+
+    @Override
+    public int getVictoryPointValue() {
+        return 0;
+    }
+
+    @Override
+    public String getBuildingName() {
+        return "Transport Pipe";
+    }
 }
