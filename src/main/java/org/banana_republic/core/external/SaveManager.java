@@ -9,6 +9,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import org.banana_republic.board.HexCoordinate;
+import org.banana_republic.board.Intersection;
+import org.banana_republic.board.Tile;
+import org.banana_republic.board.building.Building;
 import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.core.GameStorage;
 import org.banana_republic.player.Player;
@@ -79,11 +83,52 @@ public class SaveManager {
             lines.add("deck." + i + "=" + deckSnapshot.get(i).getCardTypeId());
         }
 
-        // TODO: save board tile list and robber position — Board.getTiles() and getRobberTile() are now available,
-        //       but Board constructor has a bug (field 'tiles' not initialized before use → NullPointerException).
-        //       Fix needed in Ashkar's Board module before this can be safely called.
-        // TODO: save player building positions on board — Intersection.getBuilding() is now available,
-        //       but Board.getIntersections() has the same NullPointerException dependency above.
+        List<Tile> tiles = storage.getBoard().getTiles();
+        if (tiles != null && !tiles.isEmpty()) {
+            lines.add("tileCount=" + tiles.size());
+            for (int i = 0; i < tiles.size(); i++) {
+                Tile tile = tiles.get(i);
+                HexCoordinate coord = tile.getHexCoordinate();
+                lines.add("tile." + i + ".x=" + coord.x);
+                lines.add("tile." + i + ".y=" + coord.y);
+                lines.add("tile." + i + ".terrain=" + tile.getType().name());
+                lines.add("tile." + i + ".token=" + tile.getToken());
+                lines.add("tile." + i + ".hasRobber=" + tile.hasRobber());
+            }
+        } else {
+            lines.add("tileCount=0");
+        }
+
+        Tile robberTile = storage.getBoard().getRobberTile();
+        if (robberTile != null && robberTile.getHexCoordinate() != null) {
+            lines.add("robber.x=" + robberTile.getHexCoordinate().x);
+            lines.add("robber.y=" + robberTile.getHexCoordinate().y);
+        } else {
+            lines.add("robber.x=-1");
+            lines.add("robber.y=-1");
+        }
+
+        List<Intersection> intersections = storage.getBoard().getIntersections();
+        if (intersections != null && !intersections.isEmpty()) {
+            List<Player> playerList = storage.getAllPlayers();
+            int buildingCount = 0;
+            List<String> buildingLines = new ArrayList<>();
+            for (int i = 0; i < intersections.size(); i++) {
+                Building building = intersections.get(i).getBuilding();
+                if (building != null) {
+                    buildingLines.add("building." + buildingCount + ".intersectionIndex=" + i);
+                    buildingLines.add("building." + buildingCount + ".type=" + building.getBuildingName());
+                    buildingLines.add("building." + buildingCount + ".ownerIndex=" + playerList.indexOf(building.getOwner()));
+                    buildingCount++;
+                }
+            }
+            lines.add("buildingCount=" + buildingCount);
+            lines.addAll(buildingLines);
+        } else {
+            lines.add("buildingCount=0");
+            // TODO: save building positions — blocked until Board.generateIntersections() is implemented (Ashkar's module)
+        }
+
         // TODO: save timer state (blocked: timer is not yet part of GameStorage)
 
         return lines;
