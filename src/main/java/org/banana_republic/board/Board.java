@@ -25,7 +25,6 @@ public final class Board {
             }
         }
 
-        linkTiles();
         generateIntersections();
         generatePath();
         // placeHarbor(); //TODO: 
@@ -62,10 +61,6 @@ public final class Board {
     public Tile getRobberTile(){
         return this.robberTile;
     }
-
-    private void linkTiles(){
-        //TODO: implement
-    }
     
     private void generateIntersections(){
         for (Tile tile : this.tiles.values()){
@@ -92,6 +87,11 @@ public final class Board {
                     tile.setPath(side, new Path(intersectionA, intersectionB));
                     intersectionA.getAdjIntersection().add(intersectionB);
                     intersectionB.getAdjIntersection().add(intersectionA);
+                }
+                else{
+                    Path path = intersectionA.getAdjPath().stream()
+                        .filter(p -> p.getIntersectionA() == intersectionB || p.getIntersectionB() == intersectionB).findAny().get();
+                    tile.setPath(side, path);
                 }
             }
         }
