@@ -17,6 +17,12 @@ public class PluginLoader {
     // Save active loaders while the game still running
     private static final List<URLClassLoader> activeLoaders = new ArrayList<>();
 
+    private static final List<Path> loadedJarPaths = new ArrayList<>();
+
+    public static List<Path> getLoadedJarPaths() {
+        return loadedJarPaths;
+    }
+
     public static List<URLClassLoader> getActiveLoaders() {
         return activeLoaders;
     }
@@ -48,6 +54,8 @@ public class PluginLoader {
         if (!Files.exists(filePath) || !filePath.toString().endsWith(".jar")) {
             throw new IllegalArgumentException("File not found: " + filePath);
         }
+
+        loadedJarPaths.add(filePath);
 
         try {
             URL fileURL = filePath.toUri().toURL();   
