@@ -1,11 +1,10 @@
 package org.banana_republic.board;
 
-import java.util.ArrayList;
-import java.util.List;
+import org.banana_republic.resource.ResourceType;
 
 public class Tile {
 private TerrainType type;
-    // private ResourceType resource; //TODO: uncomment this
+    private ResourceType resource;
     private Intersection[] adjIntersections;
     private Path[] adjPath;
     private int token;
@@ -26,38 +25,38 @@ private TerrainType type;
         this.token = token;
         this.adjIntersections = new Intersection[6];
         this.adjPath = new Path[6];
-        this.hasRobber = type == TerrainType.DESERT ? true : false;
-        // switch (type) { //TODO: uncomment this
-        //     case TerrainType.FOREST:
-        //         this.resource = ResourceType.WOOD;
-        //         break;
-        //     case TerrainType.HILL:
-        //         this.resource = ResourceType.BRICK;
-        //         break;
-        //     case TerrainType.FARM:
-        //         this.resource = ResourceType.WHEAT;
-        //         break;
-        //     case TerrainType.MOUNTAIN:
-        //         this.resource = ResourceType.ORE;
-        //         break;
-        //     case TerrainType.BANANA:
-        //         this.resource = ResourceType.BANANA;
-        //         break;
-        //     case TerrainType.DESERT:
-        //         this.resource = ResourceType.NONE;
-        //         break;
-        //     default:
-        //         throw new AssertionError();
-        // }
+        this.hasRobber = (type == TerrainType.DESERT ? true : false);
+        switch (type) {
+            case TerrainType.FOREST:
+                this.resource = ResourceType.WOOD;
+                break;
+            case TerrainType.HILL:
+                this.resource = ResourceType.BRICK;
+                break;
+            case TerrainType.FARM:
+                this.resource = ResourceType.WHEAT;
+                break;
+            case TerrainType.MOUNTAIN:
+                this.resource = ResourceType.IRON;
+                break;
+            case TerrainType.BANANA:
+                this.resource = ResourceType.BANANA;
+                break;
+            case TerrainType.DESERT:
+                this.resource = null;
+                break;
+            default:
+                throw new AssertionError();
+        }
     }
 
     public TerrainType getType(){
         return this.type;
     }
 
-    // public ResourceType getResource(){ //TODO: uncomment this
-    //     // return this.resource;
-    // } 
+    public ResourceType getResource(){
+        return this.resource;
+    } 
 
     public int getToken(){
         return this.token;
