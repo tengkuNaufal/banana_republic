@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.banana_republic.board.harbor.Harbor;
+import org.banana_republic.board.harbor.HarborConfig;
 
 public final class Board {
     private Map<HexCoordinate, Tile> tiles;
@@ -13,7 +14,7 @@ public final class Board {
     private List<Harbor> harbors;
     private Tile robberTile;
 
-    public Board(List<Tile> tileDefinitions){
+    public Board(List<Tile> tileDefinitions, List<HarborConfig> harborDefinitions){
         for (Tile tile : tileDefinitions){
             if (this.tiles.containsKey(tile.getHexCoordinate())){
                 throw new IllegalArgumentException("Tile untuk kordinat yang sama terdefinisi dua kali");
@@ -27,7 +28,7 @@ public final class Board {
 
         generateIntersections();
         generatePath();
-        // placeHarbor(); //TODO: 
+        placeHarbor(harborDefinitions); 
     }
 
     public List<Tile> getTiles(){
@@ -97,8 +98,20 @@ public final class Board {
         }
     }
 
-    private void placeHarbor(){
-        //TODO: implement
+    private void placeHarbor(List<HarborConfig> harbors){
+        for (HarborConfig harbor : harbors){
+            List<Intersection> accessPoints = new ArrayList<>();
+            for (Tile.Corner corner : harbor.tileCorners){
+                Intersection intersection = getIntersection(harbor.coordinate, corner);
+                accessPoints.add(intersection);
+            }
+
+            Harbor newHarbor = new Harbor(harbor.coordinate, harbor.type, accessPoints);
+            this.harbors.add(newHarbor);
+            for (Intersection point : accessPoints){
+                point.setHarbor(newHarbor);
+            }
+        }
     }
 
     //Helper Function
