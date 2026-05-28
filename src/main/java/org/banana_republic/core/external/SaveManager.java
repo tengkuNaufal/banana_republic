@@ -4,14 +4,29 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
+import org.banana_republic.board.HexCoordinate;
+import org.banana_republic.board.Intersection;
+import org.banana_republic.board.Tile;
+import org.banana_republic.board.building.Building;
+import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.core.GameStorage;
 import org.banana_republic.player.Player;
+import org.banana_republic.player.PlayerState;
+import org.banana_republic.resource.ResourceType;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 
 public class SaveManager {
     public static final String SAVE_VERSION = "1";
+
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     public void save(GameStorage storage, String filePath) throws IOException {
         if (filePath == null || filePath.isBlank()) {
@@ -33,18 +48,146 @@ public class SaveManager {
             Files.createDirectories(parent);
         }
 
-        Files.write(filePath, createSaveLines(storage), StandardCharsets.UTF_8);
+        String json = GSON.toJson(createSaveObject(storage));
+        Files.write(filePath, json.getBytes(StandardCharsets.UTF_8));
     }
 
-    private List<String> createSaveLines(GameStorage storage) {
-        // TODO: Expand this save format once board, player resources, bank stock, deck, robber, and timer state are available.
-        return List.of(
-                "version=" + SAVE_VERSION,
-                "currentPlayerIndex=" + storage.getCurrentPlayerIndex(),
-                "gameOver=" + storage.isGameOver(),
-                "playerCount=" + storage.getAllPlayers().size(),
-                "winnerIndex=" + getWinnerIndex(storage)
-        );
+    private JsonObject createSaveObject(GameStorage storage) {
+        JsonObject root = new JsonObject();
+        root.addProperty("version", SAVE_VERSION);
+        root.addProperty("timestamp", Instant.now().toString());
+        root.addProperty("currentPlayerIndex", storage.getCurrentPlayerIndex());
+        root.addProperty("gameOver", storage.isGameOver());
+        root.addProperty("winnerIndex", getWinnerIndex(storage));
+
+        root.add("bank", buildBankObject(storage));
+        root.add("players", buildPlayersArray(storage));
+        root.add("deck", buildDeckObject(storage));
+        root.add("mapConfig", buildMapConfigObject(storage));
+        root.add("robberPosition", buildRobberObject(storage));
+        root.add("buildings", buildBuildingsArray(storage));
+        root.add("plugins", buildPluginsArray());
+
+        // TODO: save timer state — blocked until TurnManager implements turn timer (Ashkar's module)
+
+        return root;
+    }
+
+    private JsonObject buildBankObject(GameStorage storage) {
+        JsonObject bank = new JsonObject();
+        for (ResourceType type : ResourceType.values()) {
+            bank.addProperty(type.name(), storage.getBank().getAvailable(type));
+        }
+        return bank;
+    }
+
+    private JsonArray buildPlayersArray(GameStorage storage) {
+        JsonArray players = new JsonArray();
+        List<Player> playerList = storage.getAllPlayers();
+        for (int i = 0; i < playerList.size(); i++) {
+            Player player = playerList.get(i);
+            JsonObject p = new JsonObject();
+            p.addProperty("name", player.getName());
+
+            JsonObject resources = new JsonObject();
+            for (ResourceType type : ResourceType.values()) {
+                resources.addProperty(type.name(), player.getResourceCount(type));
+            }
+            p.add("resources", resources);
+
+            if (player instanceof PlayerState ps) {
+                JsonArray cards = new JsonArray();
+                for (ExperimentCard card : ps.getCards()) {
+                    cards.add(card.getCardTypeId());
+                }
+                p.add("cards", cards);
+                p.addProperty("usedKnights", ps.getUsedKnights());
+                p.addProperty("longestRoad", ps.getLongestRoad());
+            } else {
+                p.add("cards", new JsonArray());
+                p.addProperty("usedKnights", 0);
+                p.addProperty("longestRoad", 0);
+            }
+
+            players.add(p);
+        }
+        return players;
+    }
+
+    private JsonObject buildDeckObject(GameStorage storage) {
+        JsonObject deck = new JsonObject();
+        List<ExperimentCard> snapshot = storage.getDeck().snapshot();
+        deck.addProperty("initialSize", storage.getDeck().getInitialSize());
+
+        JsonArray remaining = new JsonArray();
+        for (ExperimentCard card : snapshot) {
+            remaining.add(card.getCardTypeId());
+        }
+        deck.add("remaining", remaining);
+        return deck;
+    }
+
+    private JsonObject buildMapConfigObject(GameStorage storage) {
+        JsonObject mapConfig = new JsonObject();
+        List<Tile> tiles = storage.getBoard().getTiles();
+
+        JsonArray tilesArray = new JsonArray();
+        if (tiles != null) {
+            for (Tile tile : tiles) {
+                JsonObject t = new JsonObject();
+                HexCoordinate coord = tile.getHexCoordinate();
+                t.addProperty("x", coord.x);
+                t.addProperty("y", coord.y);
+                t.addProperty("terrain", tile.getType().name());
+                t.addProperty("token", tile.getToken());
+                t.addProperty("hasRobber", tile.hasRobber());
+                tilesArray.add(t);
+            }
+        }
+        mapConfig.add("tiles", tilesArray);
+        return mapConfig;
+    }
+
+    private JsonObject buildRobberObject(GameStorage storage) {
+        JsonObject robber = new JsonObject();
+        Tile robberTile = storage.getBoard().getRobberTile();
+        if (robberTile != null && robberTile.getHexCoordinate() != null) {
+            robber.addProperty("x", robberTile.getHexCoordinate().x);
+            robber.addProperty("y", robberTile.getHexCoordinate().y);
+        } else {
+            robber.addProperty("x", -1);
+            robber.addProperty("y", -1);
+        }
+        return robber;
+    }
+
+    private JsonArray buildBuildingsArray(GameStorage storage) {
+        JsonArray buildings = new JsonArray();
+        List<Intersection> intersections = storage.getBoard().getIntersections();
+        if (intersections == null || intersections.isEmpty()) {
+            return buildings;
+        }
+
+        List<Player> playerList = storage.getAllPlayers();
+        for (int i = 0; i < intersections.size(); i++) {
+            Building building = intersections.get(i).getBuilding();
+            if (building != null) {
+                JsonObject b = new JsonObject();
+                b.addProperty("intersectionIndex", i);
+                b.addProperty("type", building.getBuildingName());
+                b.addProperty("ownerIndex", playerList.indexOf(building.getOwner()));
+                buildings.add(b);
+            }
+        }
+        return buildings;
+    }
+
+    private JsonArray buildPluginsArray() {
+        JsonArray plugins = new JsonArray();
+        for (Path jarPath : PluginLoader.getLoadedJarPaths()) {
+            plugins.add(jarPath.toAbsolutePath().toString());
+        }
+        return plugins;
     }
 
     private int getWinnerIndex(GameStorage storage) {
@@ -52,7 +195,6 @@ public class SaveManager {
         if (winner == null) {
             return -1;
         }
-
         return storage.getAllPlayers().indexOf(winner);
     }
 }

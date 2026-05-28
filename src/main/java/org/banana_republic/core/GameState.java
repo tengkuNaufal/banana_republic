@@ -6,7 +6,7 @@ import org.banana_republic.board.Board;
 import org.banana_republic.card.CardDeck;
 import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.player.Player;
-import org.banana_republic.resource.BankStorage;
+import org.banana_republic.resource.Bank;
 
 public interface GameState {
     List<Player> getAllPlayers();
@@ -15,7 +15,7 @@ public interface GameState {
 
     Board getBoard();
 
-    BankStorage getBank();
+    Bank getBank();
 
     CardDeck<ExperimentCard> getDeck();
 
