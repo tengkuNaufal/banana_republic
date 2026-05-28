@@ -5,7 +5,7 @@ import java.util.Map;
 
 import org.banana_republic.board.harbor.Harbor;
 
-public class Board {
+public final class Board {
     private Map<HexCoordinate, Tile> tiles;
     private List<Harbor> harbors;
     private Tile robberTile;

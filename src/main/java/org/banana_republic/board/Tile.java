@@ -2,8 +2,8 @@ package org.banana_republic.board;
 
 import org.banana_republic.resource.ResourceType;
 
-public class Tile {
-private TerrainType type;
+public final class Tile {
+    private TerrainType type;
     private ResourceType resource;
     private Intersection[] adjIntersections;
     private Path[] adjPath;

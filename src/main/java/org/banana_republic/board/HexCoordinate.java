@@ -1,6 +1,6 @@
 package org.banana_republic.board;
 
-public class HexCoordinate {
+public final class HexCoordinate {
     public int x;
     public int y;
 
