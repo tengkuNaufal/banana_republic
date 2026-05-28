@@ -4,11 +4,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
 import org.banana_republic.core.GameStorage;
 import org.banana_republic.player.Player;
+import org.banana_republic.resource.ResourceType;
 
 public class SaveManager {
     public static final String SAVE_VERSION = "1";
@@ -37,14 +40,19 @@ public class SaveManager {
     }
 
     private List<String> createSaveLines(GameStorage storage) {
-        // TODO: Expand this save format once board, player resources, bank stock, deck, robber, and timer state are available.
-        return List.of(
-                "version=" + SAVE_VERSION,
-                "currentPlayerIndex=" + storage.getCurrentPlayerIndex(),
-                "gameOver=" + storage.isGameOver(),
-                "playerCount=" + storage.getAllPlayers().size(),
-                "winnerIndex=" + getWinnerIndex(storage)
-        );
+        // TODO: Expand this save format once map, player details, deck order, robber, and timer state are available.
+        List<String> lines = new ArrayList<>();
+        lines.add("version=" + SAVE_VERSION);
+        lines.add("timestamp=" + Instant.now());
+        lines.add("currentPlayerIndex=" + storage.getCurrentPlayerIndex());
+        lines.add("gameOver=" + storage.isGameOver());
+        lines.add("playerCount=" + storage.getAllPlayers().size());
+        lines.add("deckRemaining=" + storage.getDeck().size());
+        for (ResourceType resourceType : ResourceType.values()) {
+            lines.add("bank." + resourceType.name() + "=" + storage.getBank().getAvailable(resourceType));
+        }
+        lines.add("winnerIndex=" + getWinnerIndex(storage));
+        return lines;
     }
 
     private int getWinnerIndex(GameStorage storage) {
