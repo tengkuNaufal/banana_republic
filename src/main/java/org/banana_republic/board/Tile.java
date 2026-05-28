@@ -3,6 +3,7 @@ package org.banana_republic.board;
 import org.banana_republic.resource.ResourceType;
 
 public final class Tile {
+    private HexCoordinate hexCoord;
     private TerrainType type;
     private ResourceType resource;
     private Intersection[] adjIntersections;
@@ -20,7 +21,8 @@ public final class Tile {
         LEFTDOWN, LEFT, LEFTUP
     }
 
-    public Tile(TerrainType type, int token){
+    public Tile(HexCoordinate hexCoord, TerrainType type, int token){
+        this.hexCoord = hexCoord;
         this.type = type;
         this.token = token;
         this.adjIntersections = new Intersection[6];
@@ -48,6 +50,10 @@ public final class Tile {
             default:
                 throw new AssertionError();
         }
+    }
+
+    public HexCoordinate getHexCoordinate(){
+        return this.hexCoord;
     }
 
     public TerrainType getType(){
@@ -80,5 +86,13 @@ public final class Tile {
 
     public boolean hasRobber() {
         return this.hasRobber;
+    }
+
+    public void setIntersection(Corner corner, Intersection intersection){
+        this.adjIntersections[corner.ordinal()] = intersection;
+    }
+
+    public void setPath(Side side, Path path){
+        this.adjPath[side.ordinal()] = path;
     }
 }
