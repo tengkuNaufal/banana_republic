@@ -4,11 +4,15 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 import org.banana_republic.core.GameStorage;
+import org.banana_republic.resource.ResourceType;
 
 public class GameLoader {
     private static final String VERSION = "version";
@@ -48,7 +52,29 @@ public class GameLoader {
 
         validateMetadata(playerCount, currentPlayerIndex, gameOver, winnerIndex);
 
-        return new SaveMetadata(version, currentPlayerIndex, gameOver, playerCount, winnerIndex);
+        List<String> playerNames = new ArrayList<>();
+        List<Map<ResourceType, Integer>> playerResources = new ArrayList<>();
+        for (int i = 0; i < playerCount; i++) {
+            playerNames.add(values.getOrDefault("player." + i + ".name", "Player " + i));
+            Map<ResourceType, Integer> resources = new EnumMap<>(ResourceType.class);
+            for (ResourceType type : ResourceType.values()) {
+                String key = "player." + i + ".resource." + type.name();
+                resources.put(type, values.containsKey(key) ? parseInteger(values, key) : 0);
+            }
+            playerResources.add(resources);
+        }
+
+        int deckSize = values.containsKey("deckRemaining") ? parseInteger(values, "deckRemaining") : 0;
+        List<String> deckCardTypeIds = new ArrayList<>();
+        for (int i = 0; i < deckSize; i++) {
+            String key = "deck." + i;
+            if (values.containsKey(key)) {
+                deckCardTypeIds.add(values.get(key));
+            }
+        }
+
+        return new SaveMetadata(version, currentPlayerIndex, gameOver, playerCount, winnerIndex,
+                playerNames, playerResources, deckCardTypeIds);
     }
 
     public GameStorage load(String filePath) throws IOException {
@@ -136,9 +162,13 @@ public class GameLoader {
     }
 
     private UnsupportedOperationException unsupportedFullReconstruction() {
-        // TODO: Reconstruct GameStorage after Board, Player, BankStorage, and CardDeck expose complete serializable state.
+        // TODO: reconstruct Board from saved tile configuration (blocked: Board has no deserialization API — Ashkar's module)
+        // TODO: reconstruct Player objects with inventory from saved resource data (blocked: no Player factory — Naufal's module)
+        // TODO: reconstruct CardDeck by instantiating card classes from saved type IDs via PluginLoader (blocked: Faiz's module)
+        // TODO: reconstruct BankStorage from saved bank values (blocked: BankStorage has no constructor that accepts pre-set stock — Naufal's module)
+        // TODO: restore robber/Nimon Ungu position on Board (blocked: Board has no setter — Ashkar's module)
         return new UnsupportedOperationException(
-                "Full GameStorage reconstruction is not implemented yet because board, player, bank, and deck details are still incomplete."
+                "Full GameStorage reconstruction is not implemented yet. Waiting for Board, Player, CardDeck, and BankStorage to expose deserialization APIs."
         );
     }
 
@@ -148,13 +178,28 @@ public class GameLoader {
         private final boolean gameOver;
         private final int playerCount;
         private final int winnerIndex;
+        private final List<String> playerNames;
+        private final List<Map<ResourceType, Integer>> playerResources;
+        private final List<String> deckCardTypeIds;
 
-        public SaveMetadata(String version, int currentPlayerIndex, boolean gameOver, int playerCount, int winnerIndex) {
+        public SaveMetadata(
+                String version,
+                int currentPlayerIndex,
+                boolean gameOver,
+                int playerCount,
+                int winnerIndex,
+                List<String> playerNames,
+                List<Map<ResourceType, Integer>> playerResources,
+                List<String> deckCardTypeIds
+        ) {
             this.version = Objects.requireNonNull(version, "version must not be null");
             this.currentPlayerIndex = currentPlayerIndex;
             this.gameOver = gameOver;
             this.playerCount = playerCount;
             this.winnerIndex = winnerIndex;
+            this.playerNames = List.copyOf(playerNames);
+            this.playerResources = List.copyOf(playerResources);
+            this.deckCardTypeIds = List.copyOf(deckCardTypeIds);
         }
 
         public String getVersion() {
@@ -175,6 +220,18 @@ public class GameLoader {
 
         public int getWinnerIndex() {
             return winnerIndex;
+        }
+
+        public List<String> getPlayerNames() {
+            return playerNames;
+        }
+
+        public List<Map<ResourceType, Integer>> getPlayerResources() {
+            return playerResources;
+        }
+
+        public List<String> getDeckCardTypeIds() {
+            return deckCardTypeIds;
         }
     }
 }

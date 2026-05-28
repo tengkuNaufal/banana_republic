@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.core.GameStorage;
 import org.banana_republic.player.Player;
 import org.banana_republic.resource.ResourceType;
@@ -40,18 +41,38 @@ public class SaveManager {
     }
 
     private List<String> createSaveLines(GameStorage storage) {
-        // TODO: Expand this save format once map, player details, deck order, robber, and timer state are available.
         List<String> lines = new ArrayList<>();
         lines.add("version=" + SAVE_VERSION);
         lines.add("timestamp=" + Instant.now());
         lines.add("currentPlayerIndex=" + storage.getCurrentPlayerIndex());
         lines.add("gameOver=" + storage.isGameOver());
         lines.add("playerCount=" + storage.getAllPlayers().size());
-        lines.add("deckRemaining=" + storage.getDeck().size());
+        lines.add("winnerIndex=" + getWinnerIndex(storage));
+
         for (ResourceType resourceType : ResourceType.values()) {
             lines.add("bank." + resourceType.name() + "=" + storage.getBank().getAvailable(resourceType));
         }
-        lines.add("winnerIndex=" + getWinnerIndex(storage));
+
+        List<Player> players = storage.getAllPlayers();
+        for (int i = 0; i < players.size(); i++) {
+            Player player = players.get(i);
+            lines.add("player." + i + ".name=" + player.getName());
+            for (ResourceType resourceType : ResourceType.values()) {
+                lines.add("player." + i + ".resource." + resourceType.name() + "=" + player.getResourceCount(resourceType));
+            }
+        }
+
+        List<ExperimentCard> deckSnapshot = storage.getDeck().snapshot();
+        lines.add("deckRemaining=" + deckSnapshot.size());
+        for (int i = 0; i < deckSnapshot.size(); i++) {
+            lines.add("deck." + i + "=" + deckSnapshot.get(i).getCardTypeId());
+        }
+
+        // TODO: save board tile configuration (blocked: Board does not yet expose serializable tile state — Ashkar's module)
+        // TODO: save robber/Nimon Ungu position (blocked: Board does not yet expose robber location)
+        // TODO: save player building positions on board (blocked: Intersection does not yet expose owner info — Ashkar's module)
+        // TODO: save timer state (blocked: timer is not yet part of GameStorage)
+
         return lines;
     }
 
