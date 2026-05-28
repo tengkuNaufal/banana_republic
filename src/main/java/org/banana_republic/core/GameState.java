@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.banana_republic.board.Board;
 import org.banana_republic.card.CardDeck;
+import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.player.Player;
 import org.banana_republic.resource.BankStorage;
 
@@ -16,7 +17,7 @@ public interface GameState {
 
     BankStorage getBank();
 
-    CardDeck getDeck();
+    CardDeck<ExperimentCard> getDeck();
 
     int getCurrentPlayerIndex();
 

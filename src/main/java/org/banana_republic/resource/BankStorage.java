@@ -13,7 +13,7 @@ public class BankStorage implements Bank {
 
     @Override
     public boolean hasResource(ResourceType type, int amount){
-        return stock.containsKey(type) && stock.get(type) > amount;
+        return stock.containsKey(type) && stock.get(type) >= amount;
     }
 
     @Override
