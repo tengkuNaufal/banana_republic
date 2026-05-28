@@ -68,6 +68,8 @@ public class SaveManager {
         root.add("buildings", buildBuildingsArray(storage));
         root.add("plugins", buildPluginsArray());
 
+        // TODO: save timer state — blocked until TurnManager implements turn timer (Ashkar's module)
+
         return root;
     }
 
