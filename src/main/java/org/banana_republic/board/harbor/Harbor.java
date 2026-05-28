@@ -5,18 +5,25 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
+import org.banana_republic.board.HexCoordinate;
 import org.banana_republic.board.Intersection;
 import org.banana_republic.board.building.Building;
 import org.banana_republic.player.Player;
 
 public class Harbor {
+    private final HexCoordinate coordinate;
     private final HarborType type;
     private final List<Intersection> accessPoints;
 
-    public Harbor(HarborType type, List<Intersection> accessPoints) {
+    public Harbor(HexCoordinate coordinate, HarborType type, List<Intersection> accessPoints) {
         this.type = Objects.requireNonNull(type, "harbor type must not be null");
+        this.coordinate = Objects.requireNonNull(coordinate, "harbor coordinate must not be null");
         validateAccessPoints(accessPoints);
         this.accessPoints = Collections.unmodifiableList(new ArrayList<>(accessPoints));
+    }
+
+    public HexCoordinate getCoordinate() {
+        return coordinate;
     }
 
     public HarborType getType() {
