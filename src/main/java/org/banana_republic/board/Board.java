@@ -15,18 +15,22 @@ public final class Board {
 
     public Board(List<Tile> tileDefinitions){
         for (Tile tile : tileDefinitions){
+            if (this.tiles.containsKey(tile.getHexCoordinate())){
+                throw new IllegalArgumentException("Tile untuk kordinat yang sama terdefinisi dua kali");
+            }
+
             this.tiles.put(tile.getHexCoordinate(), tile);
             if (tile.hasRobber()){
                 robberTile = tile;
             }
         }
 
+        linkTiles();
         generateIntersections();
         generatePath();
         linkPaths();
         linkIntersections();
-        linkTiles();
-        placeHarbor();
+        // placeHarbor(); //TODO: 
     }
 
     public List<Tile> getTiles(){
