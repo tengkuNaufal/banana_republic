@@ -9,7 +9,7 @@ public enum HarborType {
     WOOD_2_1(ResourceType.WOOD, 2),
     BRICK_2_1(ResourceType.BRICK, 2),
     WHEAT_2_1(ResourceType.WHEAT, 2),
-    ORE_2_1(ResourceType.ORE, 2),
+    ORE_2_1(ResourceType.IRON, 2),
     BANANA_2_1(ResourceType.BANANA, 2);
 
     private final ResourceType resourceType;
