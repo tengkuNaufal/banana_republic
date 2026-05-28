@@ -10,10 +10,10 @@ public class Intersection {
     private List<Tile> adjTiles;
     private List<Path> adjPath;
     private List<Intersection> adjIntersection;
-    private Building building;
-    private Harbor harbor;
+    Building building;
+    Harbor harbor;
 
-    public Intersection() {
+    public Intersection(){
         this.adjTiles = new ArrayList<>();
         this.adjPath = new ArrayList<>();
         this.adjIntersection = new ArrayList<>();
@@ -21,47 +21,44 @@ public class Intersection {
         this.harbor = null;
     }
 
-    public Building getBuilding() {
-        return building;
+     public Building getBuilding(){
+        return this.building;
     }
 
-    public boolean hasBuilding() {
-        return building != null;
+    public Harbor getHarbor(){
+        return this.harbor;
     }
 
-    public Harbor getHarbor() {
-        return harbor;
+    public List<Tile> getAdjTiles(){
+        return this.adjTiles;
+    }
+    
+    public List<Path> getAdjPath(){
+        return this.adjPath;
     }
 
-    public List<Tile> getAdjTiles() {
-        return adjTiles;
+    public List<Intersection> getAdjIntersection(){
+        return this.adjIntersection;
     }
 
-    public List<Path> getAdjPath() {
-        return adjPath;
-    }
-
-    public List<Intersection> getAdjIntersection() {
-        return adjIntersection;
-    }
-
-    public void setBuilding(Building building) {
+    public void setBuilding(Building building){
         this.building = building;
     }
 
-    public void setHarbor(Harbor harbor) {
+    public void setHarbor(Harbor harbor){
         this.harbor = harbor;
     }
 
-    public void setAdjTiles(List<Tile> adjTiles) {
+    public void setAdjTiles(List<Tile> adjTiles){
         this.adjTiles = adjTiles;
     }
 
-    public void setAdjPath(List<Path> adjPath) {
+    public void setAdjPath(List<Path> adjPath){
         this.adjPath = adjPath;
     }
 
     public void setAdjIntersection(List<Intersection> adjIntersection) {
         this.adjIntersection = adjIntersection;
     }
+
 }
