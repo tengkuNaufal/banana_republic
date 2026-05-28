@@ -1,10 +1,10 @@
 package org.banana_republic.player;
 
+import java.util.List;
+
 import org.banana_republic.board.building.BuildingSupply;
 import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.resource.ResourceType;
-
-import java.util.List;
 
 public class PlayerState implements Player{
     private String name;
