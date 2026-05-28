@@ -19,7 +19,13 @@ public class TradeManager {
             Map<ResourceType, Integer> requestedResources
     ) {
         validateDomesticTrade(activePlayer, targetPlayer, offeredResources, requestedResources);
-        throw unsupportedResourceTransfer();
+        validatePlayerCanAfford(activePlayer, offeredResources, "active player");
+        validatePlayerCanAfford(targetPlayer, requestedResources, "target player");
+
+        removeResources(activePlayer, offeredResources);
+        removeResources(targetPlayer, requestedResources);
+        addResources(activePlayer, requestedResources);
+        addResources(targetPlayer, offeredResources);
     }
 
     public void maritimeTrade(
@@ -45,8 +51,17 @@ public class TradeManager {
         if (offeredAmount != ratio) {
             throw new IllegalArgumentException("offered amount must match the required maritime trade ratio");
         }
+        if (player.getResourceCount(offeredResource) < offeredAmount) {
+            throw new IllegalArgumentException("player does not have enough offered resource");
+        }
+        if (!bank.hasResource(requestedResource, 1)) {
+            throw new IllegalArgumentException("bank does not have requested resource");
+        }
 
-        throw unsupportedResourceTransfer();
+        player.removeResource(offeredResource, offeredAmount);
+        bank.returnResource(offeredResource, offeredAmount);
+        bank.takeResource(requestedResource, 1);
+        player.addResource(requestedResource, 1);
     }
 
     public int determineMaritimeRatio(
@@ -102,10 +117,23 @@ public class TradeManager {
         }
     }
 
-    private UnsupportedOperationException unsupportedResourceTransfer() {
-        // TODO: Replace this with real resource movement after Player, Inventory, and BankStorage resource APIs are ready.
-        return new UnsupportedOperationException(
-                "Resource transfer is not implemented yet because Player, Inventory, and BankStorage resource APIs are still incomplete."
-        );
+    private void validatePlayerCanAfford(Player player, Map<ResourceType, Integer> resources, String playerLabel) {
+        for (Map.Entry<ResourceType, Integer> entry : resources.entrySet()) {
+            if (player.getResourceCount(entry.getKey()) < entry.getValue()) {
+                throw new IllegalArgumentException(playerLabel + " does not have enough resources");
+            }
+        }
+    }
+
+    private void addResources(Player player, Map<ResourceType, Integer> resources) {
+        for (Map.Entry<ResourceType, Integer> entry : resources.entrySet()) {
+            player.addResource(entry.getKey(), entry.getValue());
+        }
+    }
+
+    private void removeResources(Player player, Map<ResourceType, Integer> resources) {
+        for (Map.Entry<ResourceType, Integer> entry : resources.entrySet()) {
+            player.removeResource(entry.getKey(), entry.getValue());
+        }
     }
 }
