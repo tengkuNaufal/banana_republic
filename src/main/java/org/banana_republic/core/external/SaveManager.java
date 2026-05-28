@@ -37,6 +37,7 @@ public class SaveManager {
     }
 
     private List<String> createSaveLines(GameStorage storage) {
+        // TODO: Expand this save format once board, player resources, bank stock, deck, robber, and timer state are available.
         return List.of(
                 "version=" + SAVE_VERSION,
                 "currentPlayerIndex=" + storage.getCurrentPlayerIndex(),

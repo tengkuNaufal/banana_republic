@@ -100,6 +100,7 @@ public class TradeManager {
     }
 
     private UnsupportedOperationException unsupportedResourceTransfer() {
+        // TODO: Replace this with real resource movement after Player, Inventory, and BankStorage resource APIs are ready.
         return new UnsupportedOperationException(
                 "Resource transfer is not implemented yet because Player, Inventory, and BankStorage resource APIs are still incomplete."
         );

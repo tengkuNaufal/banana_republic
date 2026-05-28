@@ -136,6 +136,7 @@ public class GameLoader {
     }
 
     private UnsupportedOperationException unsupportedFullReconstruction() {
+        // TODO: Reconstruct GameStorage after Board, Player, BankStorage, and CardDeck expose complete serializable state.
         return new UnsupportedOperationException(
                 "Full GameStorage reconstruction is not implemented yet because board, player, bank, and deck details are still incomplete."
         );
