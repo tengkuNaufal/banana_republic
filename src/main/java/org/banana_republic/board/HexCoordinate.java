@@ -8,4 +8,8 @@ public final class HexCoordinate {
         this.x = x;
         this.y = y;
     }
+
+    public HexCoordinate neighbor(HexDirection direction){
+        return new HexCoordinate(this.x + direction.dx, this.y + direction.dy);
+    }
 }
