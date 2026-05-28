@@ -28,8 +28,6 @@ public final class Board {
         linkTiles();
         generateIntersections();
         generatePath();
-        linkPaths();
-        linkIntersections();
         // placeHarbor(); //TODO: 
     }
 
@@ -70,22 +68,58 @@ public final class Board {
     }
     
     private void generateIntersections(){
-        //TODO: implement
-    }
+        for (Tile tile : this.tiles.values()){
+            for (Tile.Corner corner : Tile.Corner.values()){
+                Intersection intersection = getIntersectionIfExist(tile, corner);
 
-    private void linkIntersections(){
-        //TODO: implement
+                if (intersection == null){
+                    intersection = new Intersection();
+                }
+                
+                tile.setIntersection(corner, intersection);
+                intersection.getAdjTiles().add(tile);
+            }
+        }
     }
 
     private void generatePath(){
-        //TODO: implement
-    }
+        for (Tile tile : this.tiles.values()){
+            for (Tile.Side side : Tile.Side.values()){
+                Intersection intersectionA = tile.getIntersection(Tile.Corner.values()[side.ordinal()]);
+                Intersection intersectionB = tile.getIntersection(Tile.Corner.values()[(side.ordinal()+1) % 6]);
 
-    private void linkPaths(){
-        //TODO: implement
+                if (!intersectionA.getAdjIntersection().contains(intersectionB)){
+                    tile.setPath(side, new Path(intersectionA, intersectionB));
+                    intersectionA.getAdjIntersection().add(intersectionB);
+                    intersectionB.getAdjIntersection().add(intersectionA);
+                }
+            }
+        }
     }
 
     private void placeHarbor(){
         //TODO: implement
+    }
+
+    //Helper Function
+    private Intersection getIntersectionIfExist(Tile tile, Tile.Corner corner){
+        //Cari tile yang bersebelahan dengan intersection
+        HexCoordinate coord = tile.getHexCoordinate();
+
+        Tile tile1 = getTile(coord.neighbor(HexDirection.values()[(corner.ordinal())]));
+        Tile tile2 = getTile(coord.neighbor(HexDirection.values()[((corner.ordinal()) - 1 + 6) % 6]));
+
+        //Cek corner dari tile
+        Intersection intersection1 = tile1.getIntersection(Tile.Corner.values()[(corner.ordinal() + 2) % 6]);
+        if (intersection1 != null){
+            return intersection1;
+        }
+
+        Intersection intersection2 = tile2.getIntersection(Tile.Corner.values()[(corner.ordinal() + 4) % 6]);
+        if (intersection2 != null){
+            return intersection1;
+        }
+
+        return null;
     }
 }
