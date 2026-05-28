@@ -114,6 +114,14 @@ public final class Board {
         }
     }
 
+    private void validateTile(){
+        //TODO:
+    }
+
+    private void validateHarbor(){
+        //TODO:
+    }
+
     //Helper Function
     private Intersection getIntersectionIfExist(Tile tile, Tile.Corner corner){
         //Cari tile yang bersebelahan dengan intersection
