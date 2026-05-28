@@ -6,7 +6,7 @@ import java.util.List;
 import org.banana_republic.board.building.Building;
 import org.banana_republic.board.harbor.Harbor;
 
-public class Intersection {
+public final class Intersection {
     private List<Tile> adjTiles;
     private List<Path> adjPath;
     private List<Intersection> adjIntersection;
