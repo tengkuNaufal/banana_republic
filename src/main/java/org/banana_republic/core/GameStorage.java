@@ -7,6 +7,7 @@ import java.util.Objects;
 
 import org.banana_republic.board.Board;
 import org.banana_republic.card.CardDeck;
+import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.player.Player;
 import org.banana_republic.resource.BankStorage;
 
@@ -14,16 +15,22 @@ public class GameStorage implements GameState {
     private final List<Player> players;
     private final Board board;
     private final BankStorage bank;
-    private final CardDeck deck;
+    private final CardDeck<ExperimentCard> deck;
     private int currentPlayerIndex;
     private boolean gameOver;
     private Player winner;
 
-    public GameStorage(List<Player> players, Board board, BankStorage bank, CardDeck deck) {
+    public GameStorage(List<Player> players, Board board, BankStorage bank, CardDeck<ExperimentCard> deck) {
         this(players, board, bank, deck, 0);
     }
 
-    public GameStorage(List<Player> players, Board board, BankStorage bank, CardDeck deck, int currentPlayerIndex) {
+    public GameStorage(
+            List<Player> players,
+            Board board,
+            BankStorage bank,
+            CardDeck<ExperimentCard> deck,
+            int currentPlayerIndex
+    ) {
         validatePlayers(players);
         this.players = new ArrayList<>(players);
         this.board = Objects.requireNonNull(board, "board must not be null");
@@ -53,7 +60,7 @@ public class GameStorage implements GameState {
     }
 
     @Override
-    public CardDeck getDeck() {
+    public CardDeck<ExperimentCard> getDeck() {
         return deck;
     }
 
