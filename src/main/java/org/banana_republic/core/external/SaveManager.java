@@ -12,6 +12,7 @@ import java.util.Objects;
 import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.core.GameStorage;
 import org.banana_republic.player.Player;
+import org.banana_republic.player.PlayerState;
 import org.banana_republic.resource.ResourceType;
 
 public class SaveManager {
@@ -60,17 +61,29 @@ public class SaveManager {
             for (ResourceType resourceType : ResourceType.values()) {
                 lines.add("player." + i + ".resource." + resourceType.name() + "=" + player.getResourceCount(resourceType));
             }
+            if (player instanceof PlayerState ps) {
+                List<ExperimentCard> heldCards = ps.getCards();
+                lines.add("player." + i + ".cardCount=" + heldCards.size());
+                for (int j = 0; j < heldCards.size(); j++) {
+                    lines.add("player." + i + ".card." + j + "=" + heldCards.get(j).getCardTypeId());
+                }
+                lines.add("player." + i + ".usedKnights=" + ps.getUsedKnights());
+                lines.add("player." + i + ".longestRoad=" + ps.getLongestRoad());
+            }
         }
 
         List<ExperimentCard> deckSnapshot = storage.getDeck().snapshot();
+        lines.add("deckInitialSize=" + storage.getDeck().getInitialSize());
         lines.add("deckRemaining=" + deckSnapshot.size());
         for (int i = 0; i < deckSnapshot.size(); i++) {
             lines.add("deck." + i + "=" + deckSnapshot.get(i).getCardTypeId());
         }
 
-        // TODO: save board tile configuration (blocked: Board does not yet expose serializable tile state — Ashkar's module)
-        // TODO: save robber/Nimon Ungu position (blocked: Board does not yet expose robber location)
-        // TODO: save player building positions on board (blocked: Intersection does not yet expose owner info — Ashkar's module)
+        // TODO: save board tile list and robber position — Board.getTiles() and getRobberTile() are now available,
+        //       but Board constructor has a bug (field 'tiles' not initialized before use → NullPointerException).
+        //       Fix needed in Ashkar's Board module before this can be safely called.
+        // TODO: save player building positions on board — Intersection.getBuilding() is now available,
+        //       but Board.getIntersections() has the same NullPointerException dependency above.
         // TODO: save timer state (blocked: timer is not yet part of GameStorage)
 
         return lines;

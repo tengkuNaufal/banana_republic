@@ -54,17 +54,39 @@ public class GameLoader {
 
         List<String> playerNames = new ArrayList<>();
         List<Map<ResourceType, Integer>> playerResources = new ArrayList<>();
+        List<List<String>> playerCardTypeIds = new ArrayList<>();
+        List<Integer> playerUsedKnights = new ArrayList<>();
+        List<Integer> playerLongestRoads = new ArrayList<>();
         for (int i = 0; i < playerCount; i++) {
             playerNames.add(values.getOrDefault("player." + i + ".name", "Player " + i));
+
             Map<ResourceType, Integer> resources = new EnumMap<>(ResourceType.class);
             for (ResourceType type : ResourceType.values()) {
                 String key = "player." + i + ".resource." + type.name();
                 resources.put(type, values.containsKey(key) ? parseInteger(values, key) : 0);
             }
             playerResources.add(resources);
+
+            int cardCount = values.containsKey("player." + i + ".cardCount")
+                    ? parseInteger(values, "player." + i + ".cardCount") : 0;
+            List<String> cardIds = new ArrayList<>();
+            for (int j = 0; j < cardCount; j++) {
+                String cardKey = "player." + i + ".card." + j;
+                if (values.containsKey(cardKey)) {
+                    cardIds.add(values.get(cardKey));
+                }
+            }
+            playerCardTypeIds.add(cardIds);
+
+            playerUsedKnights.add(values.containsKey("player." + i + ".usedKnights")
+                    ? parseInteger(values, "player." + i + ".usedKnights") : 0);
+            playerLongestRoads.add(values.containsKey("player." + i + ".longestRoad")
+                    ? parseInteger(values, "player." + i + ".longestRoad") : 0);
         }
 
         int deckSize = values.containsKey("deckRemaining") ? parseInteger(values, "deckRemaining") : 0;
+        int deckInitialSize = values.containsKey("deckInitialSize")
+                ? parseInteger(values, "deckInitialSize") : deckSize;
         List<String> deckCardTypeIds = new ArrayList<>();
         for (int i = 0; i < deckSize; i++) {
             String key = "deck." + i;
@@ -74,7 +96,8 @@ public class GameLoader {
         }
 
         return new SaveMetadata(version, currentPlayerIndex, gameOver, playerCount, winnerIndex,
-                playerNames, playerResources, deckCardTypeIds);
+                playerNames, playerResources, playerCardTypeIds, playerUsedKnights, playerLongestRoads,
+                deckInitialSize, deckCardTypeIds);
     }
 
     public GameStorage load(String filePath) throws IOException {
@@ -162,13 +185,20 @@ public class GameLoader {
     }
 
     private UnsupportedOperationException unsupportedFullReconstruction() {
-        // TODO: reconstruct Board from saved tile configuration (blocked: Board has no deserialization API — Ashkar's module)
-        // TODO: reconstruct Player objects with inventory from saved resource data (blocked: no Player factory — Naufal's module)
-        // TODO: reconstruct CardDeck by instantiating card classes from saved type IDs via PluginLoader (blocked: Faiz's module)
-        // TODO: reconstruct BankStorage from saved bank values (blocked: BankStorage has no constructor that accepts pre-set stock — Naufal's module)
-        // TODO: restore robber/Nimon Ungu position on Board (blocked: Board has no setter — Ashkar's module)
+        // Players: reconstruction is now possible — PlayerState(name) constructor exists,
+        //          addResource() restores inventory, updateLongestRoad() and incrementUsedKnights() restore stats.
+        //          Cards restoration is partial: built-in cards can be loaded via Class.forName(),
+        //          but plugin cards require PluginLoader to have the JAR loaded first (Faiz's module).
+        // TODO: reconstruct Board from saved tile data — Tile(HexCoordinate, TerrainType, int) constructor exists,
+        //       but Board constructor has a NullPointerException bug (field 'tiles' not initialized before use).
+        //       Fix needed in Ashkar's Board module.
+        // TODO: reconstruct BankStorage — no constructor accepts preset stock values.
+        //       Workaround: create new BankStorage and use takeResource() to reduce from initial values,
+        //       but blocked by hasResource() bug (uses '>' instead of '>=') in Naufal's BankStorage.
+        // TODO: restore robber/Nimon Ungu position — Board.getRobberTile() exists but no setter is available
+        //       to change the robber tile after construction. Need Board.moveRobber() or equivalent — Ashkar's module.
         return new UnsupportedOperationException(
-                "Full GameStorage reconstruction is not implemented yet. Waiting for Board, Player, CardDeck, and BankStorage to expose deserialization APIs."
+                "Full GameStorage reconstruction is not implemented yet. Remaining blockers: Board constructor NPE, BankStorage preset constructor, robber position setter."
         );
     }
 
@@ -180,6 +210,10 @@ public class GameLoader {
         private final int winnerIndex;
         private final List<String> playerNames;
         private final List<Map<ResourceType, Integer>> playerResources;
+        private final List<List<String>> playerCardTypeIds;
+        private final List<Integer> playerUsedKnights;
+        private final List<Integer> playerLongestRoads;
+        private final int deckInitialSize;
         private final List<String> deckCardTypeIds;
 
         public SaveMetadata(
@@ -190,6 +224,10 @@ public class GameLoader {
                 int winnerIndex,
                 List<String> playerNames,
                 List<Map<ResourceType, Integer>> playerResources,
+                List<List<String>> playerCardTypeIds,
+                List<Integer> playerUsedKnights,
+                List<Integer> playerLongestRoads,
+                int deckInitialSize,
                 List<String> deckCardTypeIds
         ) {
             this.version = Objects.requireNonNull(version, "version must not be null");
@@ -199,39 +237,24 @@ public class GameLoader {
             this.winnerIndex = winnerIndex;
             this.playerNames = List.copyOf(playerNames);
             this.playerResources = List.copyOf(playerResources);
+            this.playerCardTypeIds = List.copyOf(playerCardTypeIds);
+            this.playerUsedKnights = List.copyOf(playerUsedKnights);
+            this.playerLongestRoads = List.copyOf(playerLongestRoads);
+            this.deckInitialSize = deckInitialSize;
             this.deckCardTypeIds = List.copyOf(deckCardTypeIds);
         }
 
-        public String getVersion() {
-            return version;
-        }
-
-        public int getCurrentPlayerIndex() {
-            return currentPlayerIndex;
-        }
-
-        public boolean isGameOver() {
-            return gameOver;
-        }
-
-        public int getPlayerCount() {
-            return playerCount;
-        }
-
-        public int getWinnerIndex() {
-            return winnerIndex;
-        }
-
-        public List<String> getPlayerNames() {
-            return playerNames;
-        }
-
-        public List<Map<ResourceType, Integer>> getPlayerResources() {
-            return playerResources;
-        }
-
-        public List<String> getDeckCardTypeIds() {
-            return deckCardTypeIds;
-        }
+        public String getVersion() { return version; }
+        public int getCurrentPlayerIndex() { return currentPlayerIndex; }
+        public boolean isGameOver() { return gameOver; }
+        public int getPlayerCount() { return playerCount; }
+        public int getWinnerIndex() { return winnerIndex; }
+        public List<String> getPlayerNames() { return playerNames; }
+        public List<Map<ResourceType, Integer>> getPlayerResources() { return playerResources; }
+        public List<List<String>> getPlayerCardTypeIds() { return playerCardTypeIds; }
+        public List<Integer> getPlayerUsedKnights() { return playerUsedKnights; }
+        public List<Integer> getPlayerLongestRoads() { return playerLongestRoads; }
+        public int getDeckInitialSize() { return deckInitialSize; }
+        public List<String> getDeckCardTypeIds() { return deckCardTypeIds; }
     }
 }

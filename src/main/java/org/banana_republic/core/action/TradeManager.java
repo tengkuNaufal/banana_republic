@@ -6,7 +6,7 @@ import java.util.Objects;
 
 import org.banana_republic.board.harbor.Harbor;
 import org.banana_republic.player.Player;
-import org.banana_republic.resource.BankStorage;
+import org.banana_republic.resource.Bank;
 import org.banana_republic.resource.ResourceType;
 
 public class TradeManager {
@@ -33,7 +33,7 @@ public class TradeManager {
             ResourceType offeredResource,
             int offeredAmount,
             ResourceType requestedResource,
-            BankStorage bank,
+            Bank bank,
             Collection<Harbor> availableHarbors
     ) {
         Objects.requireNonNull(player, "player must not be null");
