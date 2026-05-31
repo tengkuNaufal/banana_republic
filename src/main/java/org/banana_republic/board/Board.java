@@ -69,6 +69,7 @@ public final class Board {
         this.robberTile.setRobber(false);
         this.robberTile = getTile(hexCoord);
         this.robberTile.setRobber(true);
+    }
 
     public void setRobberTile(Tile tile) {
         this.robberTile = tile;
@@ -101,6 +102,8 @@ public final class Board {
                     tile.setPath(side, path);
                     intersectionA.getAdjIntersection().add(intersectionB);
                     intersectionB.getAdjIntersection().add(intersectionA);
+                    intersectionA.getAdjPath().add(path);
+                    intersectionB.getAdjPath().add(path);
                     this.paths.add(path);
                 }
                 else{
@@ -145,14 +148,18 @@ public final class Board {
         Tile tile2 = getTile(coord.neighbor(HexDirection.values()[((corner.ordinal()) - 1 + 6) % 6]));
 
         //Cek corner dari tile
-        Intersection intersection1 = tile1.getIntersection(Tile.Corner.values()[(corner.ordinal() + 2) % 6]);
-        if (intersection1 != null){
-            return intersection1;
+        if (tile1 != null) {
+            Intersection intersection1 = tile1.getIntersection(Tile.Corner.values()[(corner.ordinal() + 2) % 6]);
+            if (intersection1 != null){
+                return intersection1;
+            }
         }
 
-        Intersection intersection2 = tile2.getIntersection(Tile.Corner.values()[(corner.ordinal() + 4) % 6]);
-        if (intersection2 != null){
-            return intersection1;
+        if (tile2 != null) {
+            Intersection intersection2 = tile2.getIntersection(Tile.Corner.values()[(corner.ordinal() + 4) % 6]);
+            if (intersection2 != null){
+                return intersection2;
+            }
         }
 
         return null;
