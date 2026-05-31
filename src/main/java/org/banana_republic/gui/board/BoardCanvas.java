@@ -2,6 +2,7 @@ package org.banana_republic.gui.board;
 
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.image.Image;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
@@ -14,6 +15,8 @@ import org.banana_republic.gui.dto.PathRenderDTO;
 import org.banana_republic.gui.dto.TileRenderDTO;
 
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 
 // Menggunakan Canvas daripada banyak Node JavaFX
@@ -28,7 +31,7 @@ public class BoardCanvas extends Canvas {
     private static final double CENTER_X = CANVAS_W / 2.0;
     private static final double CENTER_Y = CANVAS_H / 2.0 + 10;
 
-    // Warna terrain
+    // Fallback warna terrain — dipakai jika gambar tidak tersedia
     private static final Color COLOR_FOREST   = Color.rgb(34,  139, 74);
     private static final Color COLOR_HILL     = Color.rgb(196, 120, 54);
     private static final Color COLOR_FARM     = Color.rgb(224, 195, 60);
@@ -50,6 +53,12 @@ public class BoardCanvas extends Canvas {
     private static final Color COLOR_VALID        = Color.rgb(80, 220, 120, 0.55);
     private static final Color COLOR_VALID_HOVER  = Color.rgb(80, 220, 120, 1.0);
 
+    // Cache gambar terrain — dimuat sekali, fallback null jika tidak ada file
+    private final Map<String, Image> terrainImages   = new HashMap<>();
+    // Cache gambar bangunan per warna
+    private final Map<String, Image> buildingImages  = new HashMap<>();
+    private Image robberImage = null;
+
     private final HexLayout layout;
 
     // State render saat ini — diset oleh redraw()
@@ -61,6 +70,42 @@ public class BoardCanvas extends Canvas {
     public BoardCanvas() {
         super(CANVAS_W, CANVAS_H);
         layout = new HexLayout(HEX_SIZE, CENTER_X, CENTER_Y);
+        loadImages();
+    }
+
+    // Memuat semua gambar dari resources. Tidak crash jika file tidak ada.
+    private void loadImages() {
+        loadTerrainImage("FOREST",   "/assets/images/terrain_forest.png");
+        loadTerrainImage("HILL",     "/assets/images/terrain_hill.png");
+        loadTerrainImage("FARM",     "/assets/images/terrain_farm.png");
+        loadTerrainImage("MOUNTAIN", "/assets/images/terrain_mountain.png");
+        loadTerrainImage("BANANA",   "/assets/images/terrain_banana.png");
+        loadTerrainImage("DESERT",   "/assets/images/terrain_desert.png");
+
+        // Bangunan per warna: green, red, blue, yellow
+        String[] colors = {"green", "red", "blue", "yellow"};
+        for (String c : colors) {
+            buildingImages.put("post_"  + c, loadImage("/assets/images/building_watchpost_" + c + ".png"));
+            buildingImages.put("lab_"   + c, loadImage("/assets/images/building_lab_"       + c + ".png"));
+        }
+
+        robberImage = loadImage("/assets/images/robber.png");
+    }
+
+    private void loadTerrainImage(String key, String path) {
+        Image img = loadImage(path);
+        if (img != null) terrainImages.put(key, img);
+    }
+
+    // Mengembalikan Image atau null jika resource tidak ditemukan.
+    private Image loadImage(String path) {
+        try {
+            var url = getClass().getResource(path);
+            if (url == null) return null;
+            return new Image(url.toExternalForm(), false);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     // Dipanggil GameController saat tidak ada build mode aktif (normal view).
@@ -108,16 +153,39 @@ public class BoardCanvas extends Canvas {
         double[] xs = layout.hexCornersX(px, py);
         double[] ys = layout.hexCornersY(px, py);
 
-        gc.setFill(terrainColor(tile.terrain()));
-        gc.fillPolygon(xs, ys, 6);
+        Image img = terrainImages.get(tile.terrain());
+        if (img != null) {
+            // Clip ke hex lalu gambar texture
+            gc.save();
+            gc.beginPath();
+            gc.moveTo(xs[0], ys[0]);
+            for (int i = 1; i < 6; i++) gc.lineTo(xs[i], ys[i]);
+            gc.closePath();
+            gc.clip();
 
-        gc.setStroke(Color.rgb(0, 0, 0, 0.25));
+            // Hitung bounding box hex untuk fit gambar
+            double minX = xs[0], maxX = xs[0], minY = ys[0], maxY = ys[0];
+            for (int i = 1; i < 6; i++) {
+                if (xs[i] < minX) minX = xs[i];
+                if (xs[i] > maxX) maxX = xs[i];
+                if (ys[i] < minY) minY = ys[i];
+                if (ys[i] > maxY) maxY = ys[i];
+            }
+            gc.drawImage(img, minX, minY, maxX - minX, maxY - minY);
+            gc.restore();
+        } else {
+            // Fallback: warna solid
+            gc.setFill(terrainColor(tile.terrain()));
+            gc.fillPolygon(xs, ys, 6);
+        }
+
+        // Border hex
+        gc.setStroke(Color.rgb(0, 0, 0, 0.30));
         gc.setLineWidth(1.2);
         gc.strokePolygon(xs, ys, 6);
 
         if (tile.token() > 0 && !tile.hasRobber()) drawToken(gc, px, py, tile.token());
         if (tile.hasRobber()) drawRobber(gc, px, py);
-        drawTerrainIcon(gc, px, py, tile.terrain());
     }
 
     private void drawToken(GraphicsContext gc, double px, double py, int token) {
@@ -158,28 +226,19 @@ public class BoardCanvas extends Canvas {
     }
 
     private void drawRobber(GraphicsContext gc, double px, double py) {
-        double r = 14;
-        gc.setFill(COLOR_ROBBER);
-        gc.fillOval(px - r, py - r * 1.4, r * 2, r * 2.4);
-        gc.setFill(Color.rgb(220, 200, 255));
-        gc.setFont(Font.font("System", FontWeight.BOLD, 16));
-        gc.setTextAlign(TextAlignment.CENTER);
-        gc.fillText("👾", px, py + 6);
-    }
-
-    private void drawTerrainIcon(GraphicsContext gc, double px, double py, String terrain) {
-        String icon = switch (terrain) {
-            case "FOREST"   -> "🪵";
-            case "HILL"     -> "🧱";
-            case "FARM"     -> "🌾";
-            case "MOUNTAIN" -> "⛏";
-            case "BANANA"   -> "🍌";
-            default         -> "";
-        };
-        if (icon.isEmpty()) return;
-        gc.setFont(Font.font("System", 13));
-        gc.setTextAlign(TextAlignment.CENTER);
-        gc.fillText(icon, px, py - HEX_SIZE * 0.52);
+        if (robberImage != null) {
+            double size = 28;
+            gc.drawImage(robberImage, px - size / 2, py - size / 2, size, size);
+        } else {
+            // Fallback: bentuk ungu dengan label "R"
+            double r = 14;
+            gc.setFill(COLOR_ROBBER);
+            gc.fillOval(px - r, py - r * 1.4, r * 2, r * 2.4);
+            gc.setFill(Color.rgb(220, 200, 255));
+            gc.setFont(Font.font("Exo2", FontWeight.BOLD, 13));
+            gc.setTextAlign(TextAlignment.CENTER);
+            gc.fillText("R", px, py + 5);
+        }
     }
 
     // ── Paths ────────────────────────────────────────────────────────────
@@ -199,18 +258,14 @@ public class BoardCanvas extends Canvas {
             gc.setLineWidth(5.0);
             gc.setLineDashes(0);
         } else if (isHovered) {
-            // Valid + sedang di-hover — highlight terang
             gc.setStroke(COLOR_VALID_HOVER);
             gc.setLineWidth(5.0);
             gc.setLineDashes(0);
         } else if (isValid) {
-            // Valid placement — glow hijau samar
             gc.setStroke(COLOR_VALID);
             gc.setLineWidth(4.0);
             gc.setLineDashes(0);
         } else {
-            // Path kosong — samar sebagai visual hint
-            // Sedikit lebih redup saat build mode aktif agar valid paths menonjol
             double alpha = inBuildMode ? 0.06 : 0.12;
             gc.setStroke(Color.rgb(255, 255, 255, alpha));
             gc.setLineWidth(2.0);
@@ -233,20 +288,17 @@ public class BoardCanvas extends Canvas {
         boolean isHovered   = isValid && hoveredIndex != null && hoveredIndex == inter.index();
 
         if (inter.buildingType() != null) {
-            // Bangunan sudah ada — gambar seperti biasa
             drawBuilding(gc, inter);
             return;
         }
 
         if (isHovered) {
-            // Valid + hover — lingkaran solid terang dengan ring putih
             gc.setFill(COLOR_VALID_HOVER);
             gc.fillOval(px - 8, py - 8, 16, 16);
             gc.setStroke(Color.WHITE);
             gc.setLineWidth(1.5);
             gc.strokeOval(px - 8, py - 8, 16, 16);
         } else if (isValid) {
-            // Valid placement — outline hijau
             gc.setFill(Color.TRANSPARENT);
             gc.setStroke(COLOR_VALID);
             gc.setLineWidth(2.0);
@@ -254,7 +306,6 @@ public class BoardCanvas extends Canvas {
             gc.setFill(Color.rgb(80, 220, 120, 0.25));
             gc.fillOval(px - 6, py - 6, 12, 12);
         } else {
-            // Intersection kosong — titik kecil sebagai visual hint
             double alpha = inBuildMode ? 0.08 : 0.18;
             gc.setFill(Color.rgb(255, 255, 255, alpha));
             gc.fillOval(px - 4, py - 4, 8, 8);
@@ -263,22 +314,45 @@ public class BoardCanvas extends Canvas {
 
     private void drawBuilding(GraphicsContext gc, IntersectionRenderDTO inter) {
         double px = inter.px(), py = inter.py();
-        Color ownerCol = Color.web(inter.ownerColor());
         boolean isLab = "LABORATORIUM".equals(inter.buildingType());
-        double r = isLab ? 11 : 8;
+        double size = isLab ? 24 : 20;
 
-        gc.setFill(ownerCol);
-        if (isLab) {
-            gc.fillRect(px - r, py - r, r * 2, r * 2);
-            gc.setStroke(Color.WHITE);
-            gc.setLineWidth(1.5);
-            gc.strokeRect(px - r, py - r, r * 2, r * 2);
+        // Tentukan kunci warna untuk lookup gambar
+        String colorKey = colorNameFromHex(inter.ownerColor());
+        String imgKey   = (isLab ? "lab_" : "post_") + colorKey;
+        Image img = buildingImages.get(imgKey);
+
+        if (img != null) {
+            gc.drawImage(img, px - size / 2, py - size / 2, size, size);
         } else {
-            gc.fillOval(px - r, py - r, r * 2, r * 2);
-            gc.setStroke(Color.WHITE);
-            gc.setLineWidth(1.5);
-            gc.strokeOval(px - r, py - r, r * 2, r * 2);
+            // Fallback: bentuk berwarna
+            Color ownerCol = Color.web(inter.ownerColor());
+            gc.setFill(ownerCol);
+            double r = isLab ? 11 : 8;
+            if (isLab) {
+                gc.fillRect(px - r, py - r, r * 2, r * 2);
+                gc.setStroke(Color.WHITE);
+                gc.setLineWidth(1.5);
+                gc.strokeRect(px - r, py - r, r * 2, r * 2);
+            } else {
+                gc.fillOval(px - r, py - r, r * 2, r * 2);
+                gc.setStroke(Color.WHITE);
+                gc.setLineWidth(1.5);
+                gc.strokeOval(px - r, py - r, r * 2, r * 2);
+            }
         }
+    }
+
+    // Memetakan warna hex ke nama file gambar bangunan.
+    // Diperluas sesuai warna pemain yang dipakai di game.
+    private String colorNameFromHex(String hexColor) {
+        if (hexColor == null) return "green";
+        return switch (hexColor.toLowerCase()) {
+            case "#ff4444", "#e53935", "#cc3333" -> "red";
+            case "#4488ff", "#1565c0", "#2979ff" -> "blue";
+            case "#ffcc00", "#f9a825", "#fdd835" -> "yellow";
+            default -> "green";
+        };
     }
 
     // ── Harbors ──────────────────────────────────────────────────────────

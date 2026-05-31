@@ -5,6 +5,8 @@ import javafx.geometry.Pos;
 import javafx.scene.Cursor;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
@@ -17,7 +19,9 @@ import org.banana_republic.gui.bridge.GUIBridge;
 import org.banana_republic.gui.dto.*;
 
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class GameController {
@@ -48,6 +52,9 @@ public class GameController {
     // Cache state terakhir agar tidak perlu memanggil bridge setiap mouse move
     private GameStateDTO cachedState;
 
+    // Cache gambar kartu sumber daya — dimuat sekali saat konstruksi
+    private final Map<String, Image> cardImages = new HashMap<>();
+
     public GameController(GUIBridge bridge) {
         this.bridge = bridge;
         root = new BorderPane();
@@ -56,7 +63,19 @@ public class GameController {
         root.getStylesheets().add(
             getClass().getResource("/css/theme.css").toExternalForm()
         );
+        loadCardImages();
         build();
+    }
+
+    // Memuat gambar kartu sumber daya. Tidak crash jika file tidak ada.
+    private void loadCardImages() {
+        String[] types = {"wood", "brick", "wheat", "iron", "banana"};
+        for (String t : types) {
+            try {
+                var url = getClass().getResource("/assets/images/card_" + t + ".png");
+                if (url != null) cardImages.put(t.toUpperCase(), new Image(url.toExternalForm(), false));
+            } catch (Exception ignored) {}
+        }
     }
 
     public BorderPane getRoot() { return root; }
@@ -284,8 +303,8 @@ public class GameController {
         HBox resRow = new HBox(10);
         resRow.setAlignment(Pos.CENTER_LEFT);
         resRow.getChildren().addAll(
-            iconLabel("🃏 " + player.resourceTotal()),
-            iconLabel("🧪 " + player.devCardCount())
+            iconLabel("Res: " + player.resourceTotal()),
+            iconLabel("Dev: " + player.devCardCount())
         );
 
         card.getChildren().addAll(nameRow, statsRow, resRow);
@@ -356,30 +375,69 @@ public class GameController {
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.setPadding(new Insets(0, 0, 0, 16));
 
-        String[] types = {"WOOD", "BRICK", "WHEAT", "IRON", "BANANA"};
-        String[] icons = {"🪵", "🧱", "🌾", "⛏", "🍌"};
+        // Urutan sesuai spesifikasi resource: Wood, Brick, Wheat, Iron/Ore, Banana
+        String[] types     = {"WOOD",  "BRICK", "WHEAT", "IRON",  "BANANA"};
+        String[] labels    = {"WOOD",  "BRICK", "WHEAT", "ORE",   "BANANA"};
         for (int i = 0; i < types.length; i++) {
             int count = active.resources().getOrDefault(types[i], 0);
-            bar.getChildren().add(buildResourceCard(icons[i], types[i], count));
+            bar.getChildren().add(buildResourceCard(types[i], labels[i], count));
         }
         return bar;
     }
 
-    private VBox buildResourceCard(String icon, String label, int count) {
-        VBox card = new VBox(2);
-        card.setAlignment(Pos.CENTER);
-        card.setPadding(new Insets(8, 12, 8, 12));
-        card.setStyle("-fx-background-color: #0D1E38; -fx-background-radius: 6; -fx-min-width: 60;");
+    // Kartu sumber daya berbasis gambar.
+    // Jika gambar tidak ada, fallback ke kotak berwarna solid.
+    // Teks (jumlah + nama) selalu ditampilkan dengan overlay gelap agar tetap terbaca.
+    private StackPane buildResourceCard(String resourceKey, String displayLabel, int count) {
+        // Ukuran render kartu di bottom bar
+        double cardW = 60, cardH = 80;
 
-        Label iconL  = new Label(icon);
-        iconL.setStyle("-fx-font-size: 18px;");
+        StackPane stack = new StackPane();
+        stack.setPrefSize(cardW, cardH);
+        stack.setMaxSize(cardW, cardH);
+        stack.setStyle("-fx-background-radius: 6; -fx-background-color: #0D1E38;");
+
+        Image img = cardImages.get(resourceKey);
+        if (img != null) {
+            ImageView iv = new ImageView(img);
+            iv.setFitWidth(cardW);
+            iv.setFitHeight(cardH);
+            iv.setPreserveRatio(false);
+            // Clip ImageView ke radius yang sama dengan kartu
+            javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle(cardW, cardH);
+            clip.setArcWidth(6);
+            clip.setArcHeight(6);
+            iv.setClip(clip);
+            stack.getChildren().add(iv);
+        }
+
+        // Overlay gelap di bagian bawah kartu agar teks tetap terbaca
+        VBox overlay = new VBox(1);
+        overlay.setAlignment(Pos.BOTTOM_CENTER);
+        overlay.setPadding(new Insets(0, 0, 6, 0));
+        overlay.setStyle(
+            "-fx-background-color: rgba(0,0,0,0.55); " +
+            "-fx-background-radius: 0 0 6 6; "
+        );
+        overlay.setMaxHeight(36);
+        overlay.setMinHeight(36);
+        StackPane.setAlignment(overlay, Pos.BOTTOM_CENTER);
+
         Label countL = new Label(String.valueOf(count));
-        countL.setStyle("-fx-font-family: 'Exo2'; -fx-font-size: 16px; -fx-font-weight: 700; -fx-text-fill: #E8EDF5;");
-        Label nameL  = new Label(label);
-        nameL.setStyle("-fx-font-family: 'Exo2'; -fx-font-size: 9px; -fx-text-fill: #4A6080;");
+        countL.setStyle("-fx-font-family: 'Exo2'; -fx-font-size: 15px; -fx-font-weight: 700; " +
+            "-fx-text-fill: #FFFFFF; -fx-alignment: center;");
+        countL.setMaxWidth(cardW);
+        countL.setAlignment(Pos.CENTER);
 
-        card.getChildren().addAll(iconL, countL, nameL);
-        return card;
+        Label nameL = new Label(displayLabel);
+        nameL.setStyle("-fx-font-family: 'Exo2'; -fx-font-size: 8px; -fx-font-weight: 600; " +
+            "-fx-text-fill: #C8D8F0; -fx-alignment: center;");
+        nameL.setMaxWidth(cardW);
+        nameL.setAlignment(Pos.CENTER);
+
+        overlay.getChildren().addAll(countL, nameL);
+        stack.getChildren().add(overlay);
+        return stack;
     }
 
     private HBox buildActionArea(ActivePlayerDTO active) {
@@ -407,10 +465,10 @@ public class GameController {
         HBox iconBtns = new HBox(8);
         iconBtns.setAlignment(Pos.CENTER);
         iconBtns.getChildren().addAll(
-            iconButton("⇄", "Trade"),
-            iconButton("🃏", "Cards"),
-            iconButton("💾", "Save"),
-            iconButton("⚙", "Settings")
+            iconButton("Trade",    "Trade"),
+            iconButton("Cards",    "Cards"),
+            iconButton("Save",     "Save"),
+            iconButton("Settings", "Settings")
         );
 
         // End Turn button
