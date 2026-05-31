@@ -5,13 +5,18 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import org.banana_republic.board.HexCoordinate;
 import org.banana_republic.board.Intersection;
 import org.banana_republic.board.Tile;
 import org.banana_republic.board.building.Building;
+import org.banana_republic.board.building.TransportPipe;
+import org.banana_republic.board.harbor.Harbor;
 import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.core.GameStorage;
 import org.banana_republic.player.Player;
@@ -65,7 +70,9 @@ public class SaveManager {
         root.add("deck", buildDeckObject(storage));
         root.add("mapConfig", buildMapConfigObject(storage));
         root.add("robberPosition", buildRobberObject(storage));
+        root.add("harbors", buildHarborsArray(storage));
         root.add("buildings", buildBuildingsArray(storage));
+        root.add("pipes", buildPipesArray(storage));
         root.add("plugins", buildPluginsArray());
 
         // TODO: save timer state — blocked until TurnManager implements turn timer (Ashkar's module)
@@ -152,13 +159,62 @@ public class SaveManager {
         JsonObject robber = new JsonObject();
         Tile robberTile = storage.getBoard().getRobberTile();
         if (robberTile != null && robberTile.getHexCoordinate() != null) {
+            robber.addProperty("present", true);
             robber.addProperty("x", robberTile.getHexCoordinate().x);
             robber.addProperty("y", robberTile.getHexCoordinate().y);
         } else {
+            robber.addProperty("present", false);
             robber.addProperty("x", -1);
             robber.addProperty("y", -1);
         }
         return robber;
+    }
+
+    private JsonArray buildHarborsArray(GameStorage storage) {
+        JsonArray harbors = new JsonArray();
+        List<Harbor> harborList = storage.getBoard().getHarbors();
+        if (harborList == null || harborList.isEmpty()) {
+            return harbors;
+        }
+
+        for (Harbor harbor : harborList) {
+            if (harbor == null) {
+                continue;
+            }
+
+            JsonObject h = new JsonObject();
+            h.addProperty("x", harbor.getCoordinate().x);
+            h.addProperty("y", harbor.getCoordinate().y);
+            h.addProperty("type", harbor.getType().name());
+
+            addHarborTileAccess(storage, harbor, h);
+            harbors.add(h);
+        }
+        return harbors;
+    }
+
+    private void addHarborTileAccess(GameStorage storage, Harbor harbor, JsonObject h) {
+        for (Tile tile : storage.getBoard().getTiles()) {
+            JsonArray corners = new JsonArray();
+            for (Tile.Corner corner : Tile.Corner.values()) {
+                Intersection intersection = tile.getIntersection(corner);
+                if (intersection != null && harbor.hasAccessPoint(intersection)) {
+                    corners.add(corner.name());
+                }
+            }
+
+            if (corners.size() == harbor.getAccessPoints().size()) {
+                HexCoordinate coord = tile.getHexCoordinate();
+                h.addProperty("tileX", coord.x);
+                h.addProperty("tileY", coord.y);
+                h.add("corners", corners);
+                return;
+            }
+        }
+
+        h.addProperty("tileX", -1);
+        h.addProperty("tileY", -1);
+        h.add("corners", new JsonArray());
     }
 
     private JsonArray buildBuildingsArray(GameStorage storage) {
@@ -180,6 +236,46 @@ public class SaveManager {
             }
         }
         return buildings;
+    }
+
+    private JsonArray buildPipesArray(GameStorage storage) {
+        JsonArray pipes = new JsonArray();
+        Set<org.banana_republic.board.Path> visitedPaths =
+                Collections.newSetFromMap(new IdentityHashMap<>());
+        List<Player> playerList = storage.getAllPlayers();
+
+        for (Tile tile : storage.getBoard().getTiles()) {
+            if (tile == null || tile.getHexCoordinate() == null) {
+                continue;
+            }
+
+            for (Tile.Side side : Tile.Side.values()) {
+                org.banana_republic.board.Path path = tile.getPath(side);
+                if (path == null || !visitedPaths.add(path)) {
+                    continue;
+                }
+
+                TransportPipe pipe = path.getPipe();
+                if (pipe == null) {
+                    continue;
+                }
+
+                int ownerIndex = playerList.indexOf(pipe.getOwner());
+                if (ownerIndex < 0) {
+                    continue;
+                }
+
+                HexCoordinate coord = tile.getHexCoordinate();
+                JsonObject p = new JsonObject();
+                p.addProperty("tileX", coord.x);
+                p.addProperty("tileY", coord.y);
+                p.addProperty("side", side.name());
+                p.addProperty("ownerIndex", ownerIndex);
+                pipes.add(p);
+            }
+        }
+
+        return pipes;
     }
 
     private JsonArray buildPluginsArray() {

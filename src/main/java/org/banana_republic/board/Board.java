@@ -1,18 +1,18 @@
 package org.banana_republic.board;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 import org.banana_republic.board.harbor.Harbor;
 import org.banana_republic.board.harbor.HarborConfig;
 
 public final class Board {
-    private Map<HexCoordinate, Tile> tiles;
-    private List<Intersection> intersections;
-    private List<Path> paths;
-    private List<Harbor> harbors;
+    private final Map<HexCoordinate, Tile> tiles = new HashMap<>();
+    private final List<Intersection> intersections = new ArrayList<>();
+    private final List<Path> paths = new ArrayList<>();
+    private final List<Harbor> harbors = new ArrayList<>();
     private Tile robberTile;
 
     public Board(List<Tile> tileDefinitions, List<HarborConfig> harborDefinitions){
@@ -23,7 +23,7 @@ public final class Board {
 
             this.tiles.put(tile.getHexCoordinate(), tile);
             if (tile.hasRobber()){
-                robberTile = tile;
+                this.robberTile = tile;
             }
         }
 
@@ -64,23 +64,17 @@ public final class Board {
         return this.robberTile;
     }
 
-    public void moveRobber(Tile targetTile){
-        Objects.requireNonNull(targetTile, "targetTile tidak boleh null");
-        if (tiles.get(targetTile.getHexCoordinate()) != targetTile){
-            throw new IllegalArgumentException("targetTile bukan bagian dari papan");
-        }
-        if (targetTile == this.robberTile){
-            throw new IllegalArgumentException("robber harus dipindah ke petak yang berbeda");
-        }
 
-        if (this.robberTile != null){
-            this.robberTile.setRobber(false);
-        }
-        targetTile.setRobber(true);
-        this.robberTile = targetTile;
+    public void moveRobber(HexCoordinate hexCoord){
+        this.robberTile.setRobber(false);
+        this.robberTile = getTile(hexCoord);
+        this.robberTile.setRobber(true);
     }
 
-
+    public void setRobberTile(Tile tile) {
+        this.robberTile = tile;
+    }
+    
     private void generateIntersections(){
         for (Tile tile : this.tiles.values()){
             for (Tile.Corner corner : Tile.Corner.values()){
@@ -88,6 +82,7 @@ public final class Board {
 
                 if (intersection == null){
                     intersection = new Intersection();
+                    this.intersections.add(intersection);
                 }
                 
                 tile.setIntersection(corner, intersection);
@@ -103,9 +98,13 @@ public final class Board {
                 Intersection intersectionB = tile.getIntersection(Tile.Corner.values()[(side.ordinal()+1) % 6]);
 
                 if (!intersectionA.getAdjIntersection().contains(intersectionB)){
-                    tile.setPath(side, new Path(intersectionA, intersectionB));
+                    Path path = new Path(intersectionA, intersectionB);
+                    tile.setPath(side, path);
                     intersectionA.getAdjIntersection().add(intersectionB);
                     intersectionB.getAdjIntersection().add(intersectionA);
+                    intersectionA.getAdjPath().add(path);
+                    intersectionB.getAdjPath().add(path);
+                    this.paths.add(path);
                 }
                 else{
                     Path path = intersectionA.getAdjPath().stream()
@@ -120,11 +119,11 @@ public final class Board {
         for (HarborConfig harbor : harbors){
             List<Intersection> accessPoints = new ArrayList<>();
             for (Tile.Corner corner : harbor.tileCorners){
-                Intersection intersection = getIntersection(harbor.coordinate, corner);
+                Intersection intersection = getIntersection(harbor.tileCoordinate, corner);
                 accessPoints.add(intersection);
             }
 
-            Harbor newHarbor = new Harbor(harbor.coordinate, harbor.type, accessPoints);
+            Harbor newHarbor = new Harbor(harbor.tileCoordinate, harbor.type, accessPoints);
             this.harbors.add(newHarbor);
             for (Intersection point : accessPoints){
                 point.setHarbor(newHarbor);
@@ -149,14 +148,18 @@ public final class Board {
         Tile tile2 = getTile(coord.neighbor(HexDirection.values()[((corner.ordinal()) - 1 + 6) % 6]));
 
         //Cek corner dari tile
-        Intersection intersection1 = tile1.getIntersection(Tile.Corner.values()[(corner.ordinal() + 2) % 6]);
-        if (intersection1 != null){
-            return intersection1;
+        if (tile1 != null) {
+            Intersection intersection1 = tile1.getIntersection(Tile.Corner.values()[(corner.ordinal() + 2) % 6]);
+            if (intersection1 != null){
+                return intersection1;
+            }
         }
 
-        Intersection intersection2 = tile2.getIntersection(Tile.Corner.values()[(corner.ordinal() + 4) % 6]);
-        if (intersection2 != null){
-            return intersection1;
+        if (tile2 != null) {
+            Intersection intersection2 = tile2.getIntersection(Tile.Corner.values()[(corner.ordinal() + 4) % 6]);
+            if (intersection2 != null){
+                return intersection2;
+            }
         }
 
         return null;
