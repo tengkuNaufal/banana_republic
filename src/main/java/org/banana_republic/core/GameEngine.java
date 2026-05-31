@@ -1,5 +1,6 @@
 package org.banana_republic.core;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -10,8 +11,12 @@ import org.banana_republic.board.Board;
 import org.banana_republic.board.Dice;
 import org.banana_republic.board.HexCoordinate;
 import org.banana_republic.board.Intersection;
+import org.banana_republic.board.Path;
 import org.banana_republic.board.Tile;
 import org.banana_republic.board.building.Building;
+import org.banana_republic.board.building.BuildingType;
+import org.banana_republic.board.building.TransportPipe;
+import org.banana_republic.board.building.WatchPost;
 import org.banana_republic.board.harbor.Harbor;
 import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.card.KnightCard;
@@ -21,6 +26,7 @@ import org.banana_republic.core.resource.ResourceManager;
 import org.banana_republic.core.resource.ScoreManager;
 import org.banana_republic.player.Player;
 import org.banana_republic.player.PlayerState;
+import org.banana_republic.resource.Bank;
 import org.banana_republic.resource.BankStorage;
 import org.banana_republic.resource.ResourceBundle;
 import org.banana_republic.resource.ResourceType;
@@ -28,6 +34,12 @@ import org.banana_republic.utils.CardDeckEmptyException;
 
 public class GameEngine {
     public static final int ROBBER_ROLL = 7;
+
+    private static final ResourceBundle CARD_COST = new ResourceBundle.Builder()
+            .add(ResourceType.IRON, 1)
+            .add(ResourceType.BANANA, 1)
+            .add(ResourceType.WHEAT, 1)
+            .build();
 
     private final GameStorage state;
     private final TurnManager turnManager;
@@ -37,13 +49,16 @@ public class GameEngine {
     private final MaritimeTradeManager maritimeTradeManager;
     private final DomesticTradeManager domesticTradeManager;
 
-    private TurnPhase phase = TurnPhase.SETUP;
     private int lastRoll;
+
+    private List<Integer> setupOrder;
+    private int setupPointer;
+    private int firstPlayerIndex;
 
     public GameEngine(GameStorage state) {
         this(
                 state,
-                new TurnManager(),
+                new TurnManager(state),
                 new Dice(),
                 new ResourceManager(),
                 new ScoreManager(),
@@ -68,22 +83,97 @@ public class GameEngine {
         this.scoreManager = Objects.requireNonNull(scoreManager, "scoreManager must not be null");
         this.maritimeTradeManager = Objects.requireNonNull(maritimeTradeManager, "maritimeTradeManager must not be null");
         this.domesticTradeManager = Objects.requireNonNull(domesticTradeManager, "domesticTradeManager must not be null");
+        this.turnManager.setOnTimeout(this::handleTimeout);
     }
 
-    public void startGame() {
+    public synchronized void startGame() {
         if (state.isGameOver()) {
-            phase = TurnPhase.GAME_OVER;
+            turnManager.setPhase(TurnPhase.GAME_OVER);
             return;
         }
-        phase = TurnPhase.ROLL_DICE;
+        turnManager.startTurn();
     }
 
-    public int rollDice() {
+    public synchronized void beginSetup(int firstPlayerIndex) {
+        int playerCount = state.getAllPlayers().size();
+        if (firstPlayerIndex < 0 || firstPlayerIndex >= playerCount) {
+            throw new IllegalArgumentException("firstPlayerIndex is outside player list");
+        }
+
+        this.firstPlayerIndex = firstPlayerIndex;
+        this.setupOrder = new ArrayList<>(playerCount * 2);
+        for (int i = 0; i < playerCount; i++) {
+            setupOrder.add((firstPlayerIndex + i) % playerCount);
+        }
+        for (int i = 0; i < playerCount; i++) {
+            setupOrder.add((firstPlayerIndex + (playerCount - 1 - i)) % playerCount);
+        }
+
+        this.setupPointer = 0;
+        state.setCurrentPlayerIndex(setupOrder.get(0));
+        turnManager.setPhase(TurnPhase.SETUP);
+    }
+
+    public synchronized void placeInitialSettlement(Intersection intersection, Path pipe) {
+        requirePhase(TurnPhase.SETUP);
+        Objects.requireNonNull(intersection, "intersection must not be null");
+        Objects.requireNonNull(pipe, "pipe must not be null");
+
+        if (intersection.getBuilding() != null) {
+            throw new IllegalArgumentException("intersection already occupied");
+        }
+        if (violatesDistanceRule(intersection)) {
+            throw new IllegalArgumentException("distance rule violated");
+        }
+        if (!intersection.getAdjPath().contains(pipe)) {
+            throw new IllegalArgumentException("pipe must connect to the placed settlement");
+        }
+        if (pipe.getPipe() != null) {
+            throw new IllegalArgumentException("path already has a pipe");
+        }
+
+        Player player = state.getCurrentPlayer();
+        intersection.setBuilding(new WatchPost(player));
+        pipe.setPipe(new TransportPipe(player));
+        if (player instanceof PlayerState ps) {
+            ps.takeBuilding(BuildingType.WATCHPOST);
+            ps.takeBuilding(BuildingType.TRANSPORT_PIPE);
+        }
+
+        boolean secondRound = setupPointer >= state.getAllPlayers().size();
+        if (secondRound) {
+            grantInitialResources(intersection, player);
+        }
+
+        setupPointer++;
+        if (setupPointer >= setupOrder.size()) {
+            state.setCurrentPlayerIndex(firstPlayerIndex);
+            turnManager.startTurn();
+        } else {
+            state.setCurrentPlayerIndex(setupOrder.get(setupPointer));
+        }
+    }
+
+    private void grantInitialResources(Intersection intersection, Player player) {
+        Bank bank = state.getBank();
+        for (Tile tile : intersection.getAdjTiles()) {
+            if (tile == null) {
+                continue;
+            }
+            ResourceType resource = tile.getResource();
+            if (resource != null && bank.hasResource(resource, 1)) {
+                bank.takeResource(resource, 1);
+                player.addResource(resource, 1);
+            }
+        }
+    }
+
+    public synchronized int rollDice() {
         requirePhase(TurnPhase.ROLL_DICE);
         return resolveRoll(dice.roll());
     }
 
-    public int rollDice(int dice1, int dice2) {
+    public synchronized int rollDice(int dice1, int dice2) {
         requirePhase(TurnPhase.ROLL_DICE);
         return resolveRoll(dice.setDice(dice1, dice2));
     }
@@ -91,28 +181,38 @@ public class GameEngine {
     private int resolveRoll(int roll) {
         this.lastRoll = roll;
         if (roll == ROBBER_ROLL) {
-            // Pemain dengan kartu berlebih harus membuang; lalu robber dipindah.
-            phase = TurnPhase.DISCARD;
+            turnManager.setPhase(TurnPhase.DISCARD);
         } else {
             produceResources(roll);
-            phase = TurnPhase.TRADE_BUILD;
+            enterTradeBuild();
         }
         return roll;
     }
 
-    public Map<Player, ResourceBundle> produceResources(int roll) {
+    public synchronized Map<Player, ResourceBundle> produceResources(int roll) {
         return resourceManager.produce(roll, state.getBoard(), bankStorage());
     }
 
-    public Map<Player, ResourceBundle> applyDiscards(Map<Player, ResourceBundle> chosen) {
+    public synchronized Map<Player, Integer> getDiscardRequirements() {
+        Map<Player, Integer> requirements = new LinkedHashMap<>();
+        for (Player player : state.getAllPlayers()) {
+            int total = totalResources(player);
+            if (total > ResourceManager.DISCARD_THRESHOLD) {
+                requirements.put(player, total / 2);
+            }
+        }
+        return requirements;
+    }
+
+    public synchronized Map<Player, ResourceBundle> applyDiscards(Map<Player, ResourceBundle> chosen) {
         requirePhase(TurnPhase.DISCARD);
         Map<Player, ResourceBundle> discarded =
                 resourceManager.discardOnSeven(state.getAllPlayers(), chosen, bankStorage());
-        phase = TurnPhase.ROBBER_MOVE;
+        turnManager.setPhase(TurnPhase.ROBBER_MOVE);
         return discarded;
     }
 
-    public ResourceType moveRobberAndSteal(HexCoordinate targetCoord, Player victim) {
+    public synchronized ResourceType moveRobberAndSteal(HexCoordinate targetCoord, Player victim) {
         requirePhase(TurnPhase.ROBBER_MOVE);
         Objects.requireNonNull(targetCoord, "targetCoord must not be null");
 
@@ -134,24 +234,38 @@ public class GameEngine {
             stolen = resourceManager.steal(victim, getCurrentPlayer());
         }
 
-        phase = TurnPhase.TRADE_BUILD;
+        enterTradeBuild();
         return stolen;
     }
 
-    private boolean hasBuildingAdjacentTo(Tile tile, Player player) {
+    public synchronized List<Player> getStealTargets(HexCoordinate robberCoord) {
+        Tile tile = state.getBoard().getTile(robberCoord);
+        List<Player> targets = new ArrayList<>();
+        if (tile == null) {
+            return targets;
+        }
+        Player current = getCurrentPlayer();
         for (Intersection intersection : tile.getAdjIntersections()) {
             if (intersection == null) {
                 continue;
             }
             Building building = intersection.getBuilding();
-            if (building != null && building.getOwner() == player) {
-                return true;
+            if (building == null) {
+                continue;
+            }
+            Player owner = building.getOwner();
+            if (owner != current && totalResources(owner) > 0 && !targets.contains(owner)) {
+                targets.add(owner);
             }
         }
-        return false;
+        return targets;
     }
 
-    public void domesticTrade(
+    public synchronized List<Player> getEligibleTradeTargets(Map<ResourceType, Integer> requested) {
+        return domesticTradeManager.getEligibleTargets(getCurrentPlayer(), requested, state.getAllPlayers());
+    }
+
+    public synchronized void domesticTrade(
             Player targetPlayer,
             Map<ResourceType, Integer> offeredResources,
             Map<ResourceType, Integer> requestedResources
@@ -160,7 +274,7 @@ public class GameEngine {
         domesticTradeManager.domesticTrade(getCurrentPlayer(), targetPlayer, offeredResources, requestedResources);
     }
 
-    public void maritimeTrade(
+    public synchronized void maritimeTrade(
             ResourceType offeredResource,
             int offeredAmount,
             ResourceType requestedResource
@@ -171,18 +285,44 @@ public class GameEngine {
                 getCurrentPlayer(), offeredResource, offeredAmount, requestedResource, state.getBank(), harbors);
     }
 
-    public ExperimentCard drawExperimentCard() throws CardDeckEmptyException {
+    public synchronized void buildSettlement(Intersection intersection) {
         requirePhase(TurnPhase.TRADE_BUILD);
+        GameState.placementManager.buildPost(state, intersection);
+    }
+
+    public synchronized void upgradeToLab(Intersection intersection) {
+        requirePhase(TurnPhase.TRADE_BUILD);
+        GameState.placementManager.buildLab(state, intersection);
+    }
+    public synchronized void buildPipe(Path path) {
+        requirePhase(TurnPhase.TRADE_BUILD);
+        GameState.placementManager.buildPipe(state, path);
+    }
+
+    public synchronized ExperimentCard drawExperimentCard() throws CardDeckEmptyException {
+        requirePhase(TurnPhase.TRADE_BUILD);
+        if (state.getDeck().size() <= 0) {
+            throw new IllegalStateException("deck is empty");
+        }
+        resourceManager.payCost(getCurrentPlayer(), CARD_COST, bankStorage());
         ExperimentCard card = state.getDeck().remove();
         if (getCurrentPlayer() instanceof PlayerState ps) {
             ps.addCard(card);
         }
+        turnManager.markCardBought(card);
         return card;
     }
 
-    public void playCard(ExperimentCard card) {
+    public synchronized void playCard(ExperimentCard card, Player effectTarget) {
         requirePhase(TurnPhase.TRADE_BUILD);
         Objects.requireNonNull(card, "card must not be null");
+
+        if (turnManager.hasCardPlayedThisTurn()) {
+            throw new IllegalStateException("only one card may be played per turn");
+        }
+        if (turnManager.wasBoughtThisTurn(card)) {
+            throw new IllegalStateException("a card bought this turn cannot be played");
+        }
 
         Player current = getCurrentPlayer();
         if (!(current instanceof PlayerState ps)) {
@@ -192,8 +332,9 @@ public class GameEngine {
             throw new IllegalArgumentException("current player does not own this card");
         }
 
-        card.applyEffect(state, current);
+        card.applyEffect(state, effectTarget);
         ps.removeCard(card);
+        turnManager.markCardPlayed();
 
         if (card instanceof KnightCard) {
             ps.incrementUsedKnights();
@@ -201,61 +342,73 @@ public class GameEngine {
         }
     }
 
-    public Player endTurn() {
-        requirePhase(TurnPhase.TRADE_BUILD, TurnPhase.END_TURN);
-        phase = TurnPhase.END_TURN;
+    public synchronized void playCard(ExperimentCard card) {
+        playCard(card, getCurrentPlayer());
+    }
 
+    public synchronized Player endTurn() {
+        requirePhase(TurnPhase.TRADE_BUILD, TurnPhase.END_TURN);
+        turnManager.endTurn();
         updateStandings();
 
-        Player winner = scoreManager.findWinner(state.getAllPlayers(), state.getBoard());
-        if (winner != null) {
-            state.declareWinner(winner);
-            phase = TurnPhase.GAME_OVER;
-            return winner;
+        Player current = state.getCurrentPlayer();
+        if (scoreManager.calculateScore(current, state.getBoard()) >= ScoreManager.WINNING_SCORE) {
+            state.declareWinner(current);
+            turnManager.setPhase(TurnPhase.GAME_OVER);
+            turnManager.getTimer().shutdown();
+            return current;
         }
 
-        state.nextPlayer();
-        phase = TurnPhase.ROLL_DICE;
+        turnManager.advanceToNextPlayer();
+        turnManager.startTurn();
         return null;
     }
 
-    public void updateStandings() {
+    public synchronized void updateStandings() {
         List<Player> players = state.getAllPlayers();
         Board board = state.getBoard();
         scoreManager.updateLongestRoad(players, board);
         scoreManager.updateLargestArmy(players);
     }
 
-    public int getScore(Player player) {
+    private void handleTimeout() {
+        synchronized (this) {
+            if (turnManager.getPhase() == TurnPhase.TRADE_BUILD) {
+                endTurn();
+            }
+        }
+    }
+
+    public synchronized TurnPhase getPhase() {
+        return turnManager.getPhase();
+    }
+
+    public synchronized int getLastRoll() {
+        return lastRoll;
+    }
+
+    public synchronized Player getCurrentPlayer() {
+        return state.getCurrentPlayer();
+    }
+
+    public synchronized boolean isGameOver() {
+        return turnManager.getPhase() == TurnPhase.GAME_OVER || state.isGameOver();
+    }
+
+    public synchronized Player getWinner() {
+        return state.getWinner();
+    }
+
+    public synchronized int getScore(Player player) {
         return scoreManager.calculateScore(player, state.getBoard());
     }
 
-    public Map<Player, Integer> getScores() {
+    public synchronized Map<Player, Integer> getScores() {
         Map<Player, Integer> scores = new LinkedHashMap<>();
         for (Player player : state.getAllPlayers()) {
             scores.put(player, getScore(player));
         }
         return scores;
-    }
-
-    public TurnPhase getPhase() {
-        return phase;
-    }
-
-    public int getLastRoll() {
-        return lastRoll;
-    }
-
-    public Player getCurrentPlayer() {
-        return state.getCurrentPlayer();
-    }
-
-    public boolean isGameOver() {
-        return phase == TurnPhase.GAME_OVER || state.isGameOver();
-    }
-
-    public Player getWinner() {
-        return state.getWinner();
     }
 
     public GameStorage getState() {
@@ -286,13 +439,49 @@ public class GameEngine {
         return domesticTradeManager;
     }
 
+    private void enterTradeBuild() {
+        turnManager.setPhase(TurnPhase.TRADE_BUILD);
+        turnManager.startTimer();
+    }
+
+    private boolean violatesDistanceRule(Intersection intersection) {
+        for (Intersection neighbor : intersection.getAdjIntersection()) {
+            if (neighbor != null && neighbor.getBuilding() != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasBuildingAdjacentTo(Tile tile, Player player) {
+        for (Intersection intersection : tile.getAdjIntersections()) {
+            if (intersection == null) {
+                continue;
+            }
+            Building building = intersection.getBuilding();
+            if (building != null && building.getOwner() == player) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int totalResources(Player player) {
+        int total = 0;
+        for (ResourceType type : ResourceType.values()) {
+            total += player.getResourceCount(type);
+        }
+        return total;
+    }
+
     private BankStorage bankStorage() {
         return (BankStorage) state.getBank();
     }
 
     private void requirePhase(TurnPhase... allowed) {
+        TurnPhase current = turnManager.getPhase();
         for (TurnPhase candidate : allowed) {
-            if (phase == candidate) {
+            if (current == candidate) {
                 return;
             }
         }
@@ -304,6 +493,6 @@ public class GameEngine {
             expected.append(allowed[i]);
         }
         throw new IllegalStateException(
-                "action requires phase " + expected + " but current phase is " + phase);
+                "action requires phase " + expected + " but current phase is " + current);
     }
 }
