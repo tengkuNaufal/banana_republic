@@ -88,30 +88,26 @@ public class DummyGUIBridge implements GUIBridge {
         return tiles;
     }
 
-    // ── Harbors — posisi dan label dari StandardMapGenerator ────────────
+    // ── Harbors — posisi label diambil langsung dari koordinat sea-hex ───
 
     private List<HarborRenderDTO> buildHarbors() {
-        // {tileX, tileY, angleDeg, label}
-        // angleDeg: arah keluar dari tile menuju lautan
         Object[][] raw = {
-            { 0, -2, -90.0, "3:1"    },
-            { 1, -2,   0.0, "2:1 🌾" },
-            { 2, -1,  30.0, "2:1 🧱" },
-            { 2,  0,  30.0, "3:1"    },
-            { 1,  1,  90.0, "2:1 🪵" },
-            {-1,  2, 150.0, "3:1"    },
-            {-2,  2, 210.0, "3:1"    },
-            {-2,  1, 210.0, "2:1 ⛏"  },
-            {-1, -1, 210.0, "2:1 🍌" },
+            { 0, -3, "3:1"    },   // laut di atas (0,-2)
+            { 2, -3, "2:1 🌾" },   // laut di atas-kanan (1,-2)
+            { 3, -2, "2:1 🧱" },   // laut di kanan (2,-1)
+            { 3,  0, "3:1"    },   // laut di kanan (2,0)
+            { 1,  2, "2:1 🪵" },   // laut di bawah-kanan (1,1)
+            {-1,  3, "3:1"    },   // laut di bawah (-1,2)
+            {-3,  3, "3:1"    },   // laut di bawah-kiri (-2,2)
+            {-3,  1, "2:1 ⛏"  },  // laut di kiri (-2,1)
+            {-2, -1, "2:1 🍌" },   // laut di kiri-atas (-1,-1)
         };
 
         List<HarborRenderDTO> harbors = new ArrayList<>();
         for (Object[] h : raw) {
-            int tx = (int) h[0], ty = (int) h[1];
-            double angle = (double) h[2];
-            String label = (String) h[3];
-            double[] c = LAYOUT.tileCenter(tx, ty);
-            double[] pos = LAYOUT.harborLabelPos(c[0], c[1], angle);
+            int sx = (int) h[0], sy = (int) h[1];
+            String label = (String) h[2];
+            double[] pos = LAYOUT.tileCenter(sx, sy);
             harbors.add(new HarborRenderDTO(label, pos[0], pos[1]));
         }
         return harbors;
