@@ -57,13 +57,14 @@ public class MainMenuController {
         return root;
     }
 
+    // ── Background ──────────────────────────────────────────────────────────
+
     private void buildBackground() {
         URL bgUrl = getClass().getResource("/assets/images/mainmenubg.jpg");
         if (bgUrl != null) {
             ImageView bg = new ImageView(new Image(bgUrl.toExternalForm(), W, H, false, true));
             bg.setFitWidth(W);
             bg.setFitHeight(H);
-            // Blur ringan agar teks di atas lebih terbaca
             bg.setEffect(new GaussianBlur(8));
             root.getChildren().add(bg);
         }
@@ -72,6 +73,8 @@ public class MainMenuController {
         darkOverlay.setFill(Color.rgb(11, 26, 46, 0.78));
         root.getChildren().add(darkOverlay);
     }
+
+    // ── Image Slider ────────────────────────────────────────────────────────
 
     private void buildSlider() {
         StackPane sliderPane = new StackPane();
@@ -96,8 +99,9 @@ public class MainMenuController {
         root.getChildren().add(sliderPane);
     }
 
+    // ── Gradient overlay ────────────────────────────────────────────────────
+
     private void buildOverlayGradient() {
-        // Gradient kiri-ke-kanan agar panel menu kiri tetap terbaca
         Rectangle leftGrad = new Rectangle(W, H);
         leftGrad.setFill(new LinearGradient(
             0, 0, 1, 0, true, CycleMethod.NO_CYCLE,
@@ -107,6 +111,8 @@ public class MainMenuController {
         ));
         root.getChildren().add(leftGrad);
     }
+
+    // ── Main content ────────────────────────────────────────────────────────
 
     private void buildContent() {
         BorderPane layout = new BorderPane();
@@ -119,20 +125,25 @@ public class MainMenuController {
         leftPanel.setSpacing(0);
         leftPanel.setPrefWidth(480);
 
+        // ── Title block ──
+        // Title uses br-title (Orbitron Bold) — H1, the only Orbitron usage
         Label title = new Label("BANANA\nREPUBLIC");
         title.getStyleClass().add("br-title");
-        title.setStyle("-fx-font-size: 52px; -fx-line-spacing: 4px;");
 
-        Label subtitle = new Label("A NIMONS CIVILIZATION GAME");
+        // Subtitle uses br-subtitle (Exo2 Regular) — tracking via inline style
+        // JavaFX does not support letter-spacing in CSS, so we set it inline
+        Label subtitle = new Label("A  N I M O N S  C I V I L I Z A T I O N  G A M E");
         subtitle.getStyleClass().add("br-subtitle");
-        VBox.setMargin(subtitle, new Insets(10, 0, 0, 4));
+        VBox.setMargin(subtitle, new Insets(10, 0, 0, 2));
 
+        // ── Separator ──
         Region sep = new Region();
         sep.getStyleClass().add("br-separator");
         sep.setPrefWidth(200);
         sep.setMaxWidth(200);
-        VBox.setMargin(sep, new Insets(22, 0, 28, 0));
+        VBox.setMargin(sep, new Insets(24, 0, 32, 0));
 
+        // ── Buttons — three visual weight levels ──
         Button btnNew  = menuButton("NEW GAME",  "br-btn-primary");
         Button btnLoad = menuButton("LOAD GAME", "br-btn-secondary");
         Button btnExit = menuButton("EXIT",       "br-btn-ghost");
@@ -141,19 +152,21 @@ public class MainMenuController {
         btnLoad.setPrefWidth(220);
         btnExit.setPrefWidth(220);
 
-        VBox.setMargin(btnLoad, new Insets(12, 0, 0, 0));
-        VBox.setMargin(btnExit, new Insets(8, 0, 0, 0));
+        VBox.setMargin(btnLoad, new Insets(10, 0, 0, 0));
+        // Tighter gap before EXIT — it reads as "leave" not a peer action
+        VBox.setMargin(btnExit, new Insets(4, 0, 0, 0));
 
+        // ── Dot indicators ──
         HBox dotRow = buildDotRow();
-        VBox.setMargin(dotRow, new Insets(36, 0, 0, 4));
+        VBox.setMargin(dotRow, new Insets(38, 0, 0, 4));
 
+        // ── Actions ──
         btnNew.setOnAction(e ->
             org.banana_republic.gui.scene.SceneManager.getInstance().showLobby()
         );
-        btnLoad.setOnAction(e -> {
-            // Load game akan diimplementasikan setelah layar game selesai
-            System.out.println("[MainMenu] Load Game — belum diimplementasikan");
-        });
+        btnLoad.setOnAction(e ->
+            System.out.println("[MainMenu] Load Game — coming soon")
+        );
         btnExit.setOnAction(e -> Platform.exit());
 
         leftPanel.getChildren().addAll(title, subtitle, sep, btnNew, btnLoad, btnExit, dotRow);
@@ -169,6 +182,8 @@ public class MainMenuController {
         btn.getStyleClass().add(styleClass);
         return btn;
     }
+
+    // ── Dot row ─────────────────────────────────────────────────────────────
 
     private HBox buildDotRow() {
         HBox row = new HBox(6);
@@ -192,6 +207,8 @@ public class MainMenuController {
         }
     }
 
+    // ── Version label ────────────────────────────────────────────────────────
+
     private void buildVersionLabel() {
         Label ver = new Label("v0.1-alpha  ·  IF2010 OOP");
         ver.getStyleClass().add("br-version");
@@ -199,6 +216,8 @@ public class MainMenuController {
         StackPane.setMargin(ver, new Insets(0, 16, 12, 0));
         root.getChildren().add(ver);
     }
+
+    // ── Auto-slide ───────────────────────────────────────────────────────────
 
     private void startAutoSlide() {
         autoSlideTimer = new Timeline(
@@ -230,9 +249,11 @@ public class MainMenuController {
         new ParallelTransition(fadeOut, fadeIn).play();
     }
 
+    // ── Entrance animation ───────────────────────────────────────────────────
+
     private void playEntranceAnimation() {
-        // Panel fade + slide dari kiri untuk kesan cinematic saat layar muncul
         root.setOpacity(0);
+
         FadeTransition ft = new FadeTransition(Duration.millis(800), root);
         ft.setFromValue(0);
         ft.setToValue(1);
