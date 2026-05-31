@@ -98,7 +98,7 @@ public class PlacementManager {
             throw new IllegalArgumentException("You can only upgrade your own post");
         }
 
-        if ("Watch Post".equals(selectedIntersect.getBuilding().getBuildingName())) {
+        if (!"Watch Post".equals(selectedIntersect.getBuilding().getBuildingName())) {
             throw new IllegalArgumentException("Only post can be upgraded to lab");
         }
 
@@ -119,6 +119,8 @@ public class PlacementManager {
 
         if (state.getCurrentPlayer() instanceof PlayerState playerState) {
             playerState.takeBuilding(BuildingType.LABORATORY);
+            // Pos Pantau yang di-upgrade dikembalikan ke supply pemain.
+            playerState.giveBackBuilding(BuildingType.WATCHPOST);
         }
     }
 
