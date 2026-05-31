@@ -1,14 +1,14 @@
 package org.banana_republic.player;
 
-import org.banana_republic.board.building.BuildingSupply;
-import org.banana_republic.board.building.BuildingType;
-import org.banana_republic.card.ExperimentCard;
-import org.banana_republic.resource.ResourceType;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+
+import org.banana_republic.board.building.BuildingSupply;
+import org.banana_republic.board.building.BuildingType;
+import org.banana_republic.card.ExperimentCard;
+import org.banana_republic.resource.ResourceType;
 
 public class PlayerState implements Player{
     private final String name;
@@ -45,6 +45,7 @@ public class PlayerState implements Player{
 
     public int getRemaining(BuildingType type){ return supply.remaining(type); }
     public void takeBuilding(BuildingType type){ supply.take(type); }
+    public void giveBackBuilding(BuildingType type){ supply.giveBack(type); }
 
     public List<ExperimentCard> getCards(){ return Collections.unmodifiableList(cards); }
     public void addCard(ExperimentCard c){ cards.add(Objects.requireNonNull(c)); }
