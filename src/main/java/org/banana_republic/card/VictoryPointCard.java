@@ -16,6 +16,6 @@ public class VictoryPointCard implements ExperimentCard{
 
     @Override
     public void applyEffect(GameState state, Player player) {
-        // TODO:
+        // TODO: Tunggu Score Manager
     };  
 }

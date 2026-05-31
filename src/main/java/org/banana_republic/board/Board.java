@@ -61,6 +61,10 @@ public final class Board {
         return this.robberTile;
     }
 
+    public void setRobberTile(Tile tile) {
+        this.robberTile = tile;
+    }
+
     private void linkTiles(){
         //TODO: implement
     }
