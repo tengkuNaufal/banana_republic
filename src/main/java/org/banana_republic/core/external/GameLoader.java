@@ -259,10 +259,7 @@ public class GameLoader {
             }
             player.updateLongestRoad(metadata.getPlayerLongestRoads().get(i));
             for (String cardTypeId : metadata.getPlayerCardTypeIds().get(i)) {
-                ExperimentCard card = loadCardByTypeId(cardTypeId);
-                if (card != null) {
-                    player.addCard(card);
-                }
+                player.addCard(requireCardByTypeId(cardTypeId));
             }
             players.add(player);
         }
@@ -369,12 +366,17 @@ public class GameLoader {
     private CardDeck<ExperimentCard> reconstructDeck(SaveMetadata metadata) {
         Stack<ExperimentCard> stack = new Stack<>();
         for (String typeId : metadata.getDeckCardTypeIds()) {
-            ExperimentCard card = loadCardByTypeId(typeId);
-            if (card != null) {
-                stack.push(card);
-            }
+            stack.push(requireCardByTypeId(typeId));
         }
         return new CardDeck<>(stack, metadata.getDeckInitialSize());
+    }
+
+    private ExperimentCard requireCardByTypeId(String typeId) {
+        ExperimentCard card = loadCardByTypeId(typeId);
+        if (card == null) {
+            throw new IllegalArgumentException("could not reconstruct card of type: " + typeId);
+        }
+        return card;
     }
 
     private ExperimentCard loadCardByTypeId(String typeId) {
@@ -394,7 +396,6 @@ public class GameLoader {
             } catch (ReflectiveOperationException ignored) {
             }
         }
-        System.err.println("GameLoader: could not reconstruct card of type: " + typeId);
         return null;
     }
 
