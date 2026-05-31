@@ -99,4 +99,8 @@ public final class Tile {
     public void setPath(Side side, Path path){
         this.adjPath[side.ordinal()] = path;
     }
+
+    public void setRobber(boolean hasRobber){
+        this.hasRobber = hasRobber;
+    }
 }

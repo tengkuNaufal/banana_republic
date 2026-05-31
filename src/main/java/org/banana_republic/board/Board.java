@@ -64,12 +64,14 @@ public final class Board {
         return this.robberTile;
     }
 
+
+    public void moveRobber(HexCoordinate hexCoord){
+        this.robberTile.setRobber(false);
+        this.robberTile = getTile(hexCoord);
+        this.robberTile.setRobber(true);
+
     public void setRobberTile(Tile tile) {
         this.robberTile = tile;
-    }
-
-    private void linkTiles(){
-        //TODO: implement
     }
     
     private void generateIntersections(){
