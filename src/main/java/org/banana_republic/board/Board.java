@@ -106,11 +106,11 @@ public final class Board {
         for (HarborConfig harbor : harbors){
             List<Intersection> accessPoints = new ArrayList<>();
             for (Tile.Corner corner : harbor.tileCorners){
-                Intersection intersection = getIntersection(harbor.coordinate, corner);
+                Intersection intersection = getIntersection(harbor.tileCoordinate, corner);
                 accessPoints.add(intersection);
             }
 
-            Harbor newHarbor = new Harbor(harbor.coordinate, harbor.type, accessPoints);
+            Harbor newHarbor = new Harbor(harbor.tileCoordinate, harbor.type, accessPoints);
             this.harbors.add(newHarbor);
             for (Intersection point : accessPoints){
                 point.setHarbor(newHarbor);
