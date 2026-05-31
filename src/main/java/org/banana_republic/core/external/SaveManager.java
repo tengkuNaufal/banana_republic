@@ -159,9 +159,11 @@ public class SaveManager {
         JsonObject robber = new JsonObject();
         Tile robberTile = storage.getBoard().getRobberTile();
         if (robberTile != null && robberTile.getHexCoordinate() != null) {
+            robber.addProperty("present", true);
             robber.addProperty("x", robberTile.getHexCoordinate().x);
             robber.addProperty("y", robberTile.getHexCoordinate().y);
         } else {
+            robber.addProperty("present", false);
             robber.addProperty("x", -1);
             robber.addProperty("y", -1);
         }

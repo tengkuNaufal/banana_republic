@@ -153,8 +153,10 @@ public class GameLoader {
 
         int robberX = -1;
         int robberY = -1;
+        boolean robberPositionPresent = false;
         if (root.has("robberPosition")) {
             JsonObject robber = root.getAsJsonObject("robberPosition");
+            robberPositionPresent = !robber.has("present") || robber.get("present").getAsBoolean();
             robberX = robber.has("x") ? robber.get("x").getAsInt() : -1;
             robberY = robber.has("y") ? robber.get("y").getAsInt() : -1;
         }
@@ -223,7 +225,7 @@ public class GameLoader {
                 playerNames, playerResources, playerCardTypeIds, playerUsedKnights, playerLongestRoads,
                 deckInitialSize, deckCardTypeIds,
                 tileCount, tileX, tileY, tileTerrain, tileTokens, tileHasRobber,
-                robberX, robberY,
+                robberX, robberY, robberPositionPresent,
                 harborX, harborY, harborTypes, harborTileX, harborTileY, harborCorners,
                 buildingIntersectionIndices, buildingTypes, buildingOwnerIndices,
                 pipeTileX, pipeTileY, pipeSides, pipeOwnerIndices,
@@ -378,7 +380,7 @@ public class GameLoader {
     }
 
     private void restoreRobber(Board board, SaveMetadata metadata) {
-        if (metadata.getRobberX() < 0 || metadata.getRobberY() < 0) {
+        if (!metadata.hasRobberPosition()) {
             return;
         }
 
@@ -513,6 +515,7 @@ public class GameLoader {
         private final List<Boolean> tileHasRobber;
         private final int robberX;
         private final int robberY;
+        private final boolean robberPositionPresent;
         private final List<Integer> harborX;
         private final List<Integer> harborY;
         private final List<String> harborTypes;
@@ -550,6 +553,7 @@ public class GameLoader {
                 List<Boolean> tileHasRobber,
                 int robberX,
                 int robberY,
+                boolean robberPositionPresent,
                 List<Integer> harborX,
                 List<Integer> harborY,
                 List<String> harborTypes,
@@ -586,6 +590,7 @@ public class GameLoader {
             this.tileHasRobber = List.copyOf(tileHasRobber);
             this.robberX = robberX;
             this.robberY = robberY;
+            this.robberPositionPresent = robberPositionPresent;
             this.harborX = List.copyOf(harborX);
             this.harborY = List.copyOf(harborY);
             this.harborTypes = List.copyOf(harborTypes);
@@ -623,6 +628,7 @@ public class GameLoader {
         public List<Boolean> getTileHasRobber() { return tileHasRobber; }
         public int getRobberX() { return robberX; }
         public int getRobberY() { return robberY; }
+        public boolean hasRobberPosition() { return robberPositionPresent; }
         public List<Integer> getHarborX() { return harborX; }
         public List<Integer> getHarborY() { return harborY; }
         public List<String> getHarborTypes() { return harborTypes; }
