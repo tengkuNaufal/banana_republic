@@ -1,40 +1,106 @@
 package org.banana_republic.core;
 
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
+
+import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.player.Player;
 
 public class TurnManager {
-    /** Memulai giliran pemain aktif (set fase awal & mulai timer). */
+
+    private final GameStorage state;
+    private final TurnTimer timer;
+
+    private TurnPhase phase = TurnPhase.SETUP;
+    private boolean cardPlayedThisTurn;
+    private final Set<ExperimentCard> cardsBoughtThisTurn = new HashSet<>();
+
+    public TurnManager(GameStorage state) {
+        this(state, new TurnTimer());
+    }
+
+    public TurnManager(GameStorage state, TurnTimer timer) {
+        this.state = Objects.requireNonNull(state, "state must not be null");
+        this.timer = Objects.requireNonNull(timer, "timer must not be null");
+    }
+
     public void startTurn() {
-        throw new UnsupportedOperationException("TurnManager.startTurn belum diimplementasi");
+        phase = TurnPhase.ROLL_DICE;
+        resetTurnState();
     }
 
-    /** Mengakhiri giliran pemain aktif. */
     public void endTurn() {
-        throw new UnsupportedOperationException("TurnManager.endTurn belum diimplementasi");
+        phase = TurnPhase.END_TURN;
+        timer.resetTimer();
     }
 
-    /** Memajukan giliran ke pemain berikutnya (searah jarum jam). */
     public void advanceToNextPlayer() {
-        throw new UnsupportedOperationException("TurnManager.advanceToNextPlayer belum diimplementasi");
+        state.nextPlayer();
     }
 
-    /** @return pemain yang sedang mendapat giliran. */
     public Player getCurrentPlayer() {
-        throw new UnsupportedOperationException("TurnManager.getCurrentPlayer belum diimplementasi");
+        return state.getCurrentPlayer();
     }
 
-    /** @return fase aktif di dalam giliran sekarang. */
     public TurnPhase getPhase() {
-        throw new UnsupportedOperationException("TurnManager.getPhase belum diimplementasi");
+        return phase;
     }
 
-    /** Mengubah fase giliran aktif. */
     public void setPhase(TurnPhase phase) {
-        throw new UnsupportedOperationException("TurnManager.setPhase belum diimplementasi");
+        this.phase = Objects.requireNonNull(phase, "phase must not be null");
     }
 
-    /** Mereset state per-giliran (kartu dimainkan, kartu dibeli, dsb.). */
     public void resetTurnState() {
-        throw new UnsupportedOperationException("TurnManager.resetTurnState belum diimplementasi");
+        cardPlayedThisTurn = false;
+        cardsBoughtThisTurn.clear();
+    }
+
+    public boolean hasCardPlayedThisTurn() {
+        return cardPlayedThisTurn;
+    }
+
+    public void markCardPlayed() {
+        cardPlayedThisTurn = true;
+    }
+
+    public void markCardBought(ExperimentCard card) {
+        cardsBoughtThisTurn.add(Objects.requireNonNull(card, "card must not be null"));
+    }
+
+    public boolean wasBoughtThisTurn(ExperimentCard card) {
+        return cardsBoughtThisTurn.contains(card);
+    }
+    
+    public TurnTimer getTimer() {
+        return timer;
+    }
+
+    public void setOnTimeout(Runnable callback) {
+        timer.setOnTimeout(callback);
+    }
+
+    public void startTimer() {
+        timer.startTimer();
+    }
+
+    public void pauseTimer() {
+        timer.pauseTimer();
+    }
+
+    public void resumeTimer() {
+        timer.resumeTimer();
+    }
+
+    public void resetTimer() {
+        timer.resetTimer();
+    }
+
+    public long getRemainingTimeMillis() {
+        return timer.getRemainingTimeMillis();
+    }
+
+    public boolean isTimeUp() {
+        return timer.isTimeUp();
     }
 }
