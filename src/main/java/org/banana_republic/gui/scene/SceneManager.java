@@ -31,50 +31,35 @@ public class SceneManager {
         primaryStage.setTitle("Banana Republic");
     }
 
-    public GUIBridge getBridge() {
-        return bridge;
-    }
-
-    public Stage getStage() {
-        return primaryStage;
-    }
+    public GUIBridge getBridge() { return bridge; }
+    public Stage getStage()      { return primaryStage; }
 
     // Tampilkan splash screen (video), lalu otomatis lanjut ke main menu.
     public void showSplash() {
         try {
-            var scene = SceneFactory.createSplash();
-            primaryStage.setScene(scene);
+            primaryStage.setScene(SceneFactory.createSplash());
             primaryStage.show();
         } catch (Exception e) {
-            System.err.println("[SceneManager] Splash gagal dimuat, langsung ke main menu: " + e.getMessage());
+            System.err.println("[SceneManager] Splash gagal dimuat: " + e.getMessage());
             showMainMenu();
         }
     }
 
-    // Tampilkan layar Main Menu.
     public void showMainMenu() {
-        try {
-            Scene scene = SceneFactory.createMainMenu();
-            switchScene(scene);
-        } catch (Exception e) {
-            throw new RuntimeException("Gagal memuat Main Menu", e);
-        }
+        switchScene(SceneFactory.createMainMenu());
     }
 
-    // Tampilkan layar Lobby.
     public void showLobby() {
-        try {
-            Scene scene = SceneFactory.createLobby(bridge);
-            switchScene(scene);
-        } catch (Exception e) {
-            throw new RuntimeException("Gagal memuat Lobby", e);
-        }
+        switchScene(SceneFactory.createLobby(bridge));
+    }
+
+    // Dipanggil dari LobbyController setelah startGame() sukses.
+    public void showGame() {
+        switchScene(SceneFactory.createGame(bridge));
     }
 
     private void switchScene(Scene scene) {
         primaryStage.setScene(scene);
-        if (!primaryStage.isShowing()) {
-            primaryStage.show();
-        }
+        if (!primaryStage.isShowing()) primaryStage.show();
     }
 }

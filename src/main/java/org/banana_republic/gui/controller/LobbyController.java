@@ -421,6 +421,6 @@ public class LobbyController {
 
         LobbyConfigDTO config = new LobbyConfigDTO(players, mapPluginPath, botPluginPath);
         bridge.startGame(config);
-        System.out.println("[LobbyController] startGame dispatched — game screen coming soon");
+        SceneManager.getInstance().showGame();
     }
 }
