@@ -6,6 +6,7 @@ import org.banana_republic.gui.dto.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 // Implementasi dummy GUIBridge — mengembalikan fake data.
 // Digunakan selama pengembangan GUI sebelum backend siap.
@@ -52,6 +53,38 @@ public class DummyGUIBridge implements GUIBridge {
         return new GameStateDTO(tiles, intersections, paths, harbors, players, active, logbook);
     }
 
+    // ── Valid placement sets — indeks dummy untuk testing highlight ──────
+
+    @Override
+    public Set<Integer> getValidPipePaths() {
+        return Set.of(0, 5, 10, 20, 30, 40, 50, 60, 70);
+    }
+
+    @Override
+    public Set<Integer> getValidWatchPostIntersections() {
+        return Set.of(0, 5, 10, 15, 20, 25, 30);
+    }
+
+    @Override
+    public Set<Integer> getValidLabIntersections() {
+        return Set.of(35, 40, 45);
+    }
+
+    @Override
+    public void buildPipe(int pathIndex) {
+        System.out.println("[DummyGUIBridge] buildPipe at path " + pathIndex);
+    }
+
+    @Override
+    public void buildWatchPost(int intersectionIndex) {
+        System.out.println("[DummyGUIBridge] buildWatchPost at intersection " + intersectionIndex);
+    }
+
+    @Override
+    public void buildLab(int intersectionIndex) {
+        System.out.println("[DummyGUIBridge] buildLab at intersection " + intersectionIndex);
+    }
+
     // ── Tiles — identik dengan StandardMapGenerator ─────────────────────
 
     private List<TileRenderDTO> buildTiles() {
@@ -89,8 +122,12 @@ public class DummyGUIBridge implements GUIBridge {
     }
 
     // ── Harbors — posisi label diambil langsung dari koordinat sea-hex ───
+    // Sea-hex coordinates dari StandardMapGenerator (HarborConfig pertama
+    // setiap HarborConfig adalah hex laut fiktif di luar pulau).
+    // Dengan tileCenter(seaX, seaY) label selalu jatuh di laut, tidak di atas terrain.
 
     private List<HarborRenderDTO> buildHarbors() {
+        // {seaHexX, seaHexY, label}
         Object[][] raw = {
             { 0, -3, "3:1"    },   // laut di atas (0,-2)
             { 2, -3, "2:1 🌾" },   // laut di atas-kanan (1,-2)
