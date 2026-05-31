@@ -62,6 +62,14 @@ public final class Board {
     public Tile getRobberTile(){
         return this.robberTile;
     }
+
+    public void setRobberTile(Tile tile) {
+        this.robberTile = tile;
+    }
+
+    private void linkTiles(){
+        //TODO: implement
+    }
     
     private void generateIntersections(){
         for (Tile tile : this.tiles.values()){
