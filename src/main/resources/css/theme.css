@@ -1,0 +1,166 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Banana Republic — Global Theme
+   Fonts  : Orbitron (display/titles), Exo 2 (body/UI)
+   Palette: Minions-inspired — deep navy, banana yellow, sky blue
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Font faces ──────────────────────────────────────────────────────── */
+@font-face {
+    font-family: 'Orbitron';
+    src: url('/assets/fonts/Orbitron-Bold.ttf');
+    font-weight: 700;
+}
+@font-face {
+    font-family: 'Orbitron';
+    src: url('/assets/fonts/Orbitron-Regular.ttf');
+    font-weight: 400;
+}
+@font-face {
+    font-family: 'Exo2';
+    src: url('/assets/fonts/Exo2-Regular.ttf');
+    font-weight: 400;
+}
+@font-face {
+    font-family: 'Exo2';
+    src: url('/assets/fonts/Exo2-Bold.ttf');
+    font-weight: 700;
+}
+@font-face {
+    font-family: 'Exo2';
+    src: url('/assets/fonts/Exo2-SemiBold.ttf');
+    font-weight: 600;
+}
+
+/* ── CSS Variables (via root pane style) ─────────────────────────────── */
+.root {
+    -fx-font-family: 'Exo2';
+    /* Color tokens as named colors — referenced throughout */
+    COL_NAVY:       #0B1A2E;
+    COL_NAVY_MID:   #112240;
+    COL_NAVY_LIGHT: #1B3461;
+    COL_YELLOW:     #E8C42A;
+    COL_YELLOW_DIM: #B8961A;
+    COL_BLUE:       #2A7FE8;
+    COL_BLUE_LIGHT: #5AABFF;
+    COL_WHITE:      #F0F4FF;
+    COL_MUTED:      #7A93B8;
+}
+
+/* ── Base pane ───────────────────────────────────────────────────────── */
+.br-root {
+    -fx-background-color: #0B1A2E;
+}
+
+/* ── Typography ──────────────────────────────────────────────────────── */
+.br-title {
+    -fx-font-family: 'Orbitron';
+    -fx-font-size: 42px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #E8C42A;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.6), 20, 0.4, 0, 0);
+}
+
+.br-subtitle {
+    -fx-font-family: 'Orbitron';
+    -fx-font-size: 13px;
+    -fx-font-weight: 400;
+    -fx-text-fill: #7A93B8;
+    -fx-letter-spacing: 4px;
+}
+
+.br-label {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 14px;
+    -fx-text-fill: #F0F4FF;
+}
+
+.br-label-muted {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 12px;
+    -fx-text-fill: #7A93B8;
+}
+
+/* ── Primary button (yellow) ─────────────────────────────────────────── */
+.br-btn-primary {
+    -fx-font-family: 'Orbitron';
+    -fx-font-size: 13px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #0B1A2E;
+    -fx-background-color: #E8C42A;
+    -fx-background-radius: 4px;
+    -fx-cursor: hand;
+    -fx-padding: 12px 32px;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.4), 12, 0.3, 0, 3);
+}
+.br-btn-primary:hover {
+    -fx-background-color: #F5D440;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.7), 18, 0.4, 0, 4);
+    -fx-scale-x: 1.03;
+    -fx-scale-y: 1.03;
+}
+.br-btn-primary:pressed {
+    -fx-scale-x: 0.97;
+    -fx-scale-y: 0.97;
+}
+
+/* ── Secondary button (outlined blue) ───────────────────────────────── */
+.br-btn-secondary {
+    -fx-font-family: 'Orbitron';
+    -fx-font-size: 13px;
+    -fx-font-weight: 400;
+    -fx-text-fill: #5AABFF;
+    -fx-background-color: transparent;
+    -fx-border-color: #2A7FE8;
+    -fx-border-width: 1.5px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-cursor: hand;
+    -fx-padding: 11px 32px;
+}
+.br-btn-secondary:hover {
+    -fx-background-color: rgba(42,127,232,0.12);
+    -fx-border-color: #5AABFF;
+    -fx-text-fill: #F0F4FF;
+}
+
+/* ── Ghost button (for EXIT etc.) ────────────────────────────────────── */
+.br-btn-ghost {
+    -fx-font-family: 'Orbitron';
+    -fx-font-size: 11px;
+    -fx-font-weight: 400;
+    -fx-text-fill: #7A93B8;
+    -fx-background-color: transparent;
+    -fx-cursor: hand;
+    -fx-padding: 10px 28px;
+}
+.br-btn-ghost:hover {
+    -fx-text-fill: #F0F4FF;
+}
+
+/* ── Separator ───────────────────────────────────────────────────────── */
+.br-separator {
+    -fx-background-color: rgba(232,196,42,0.3);
+    -fx-pref-height: 1px;
+    -fx-max-height: 1px;
+}
+
+/* ── Slider dots (for image carousel) ───────────────────────────────── */
+.br-dot {
+    -fx-background-color: rgba(240,244,255,0.3);
+    -fx-background-radius: 50%;
+    -fx-pref-width: 7px;
+    -fx-pref-height: 7px;
+    -fx-cursor: hand;
+}
+.br-dot-active {
+    -fx-background-color: #E8C42A;
+    -fx-pref-width: 22px;
+    -fx-background-radius: 4px;
+}
+
+/* ── Version label ───────────────────────────────────────────────────── */
+.br-version {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 10px;
+    -fx-text-fill: rgba(122,147,184,0.5);
+}

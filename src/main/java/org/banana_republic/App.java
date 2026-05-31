@@ -1,19 +1,17 @@
 package org.banana_republic;
+
 import javafx.application.Application;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.Parent;
-import javafx.scene.Scene;
 import javafx.stage.Stage;
+import org.banana_republic.gui.bridge.DummyGUIBridge;
+import org.banana_republic.gui.scene.SceneManager;
 
-import java.util.Objects;
+public class App extends Application {
 
-public class App extends Application{
     @Override
-    public void start(Stage primaryStage) throws Exception {
-        Parent root = FXMLLoader.load(Objects.requireNonNull(getClass().getResource("/fxml/main.fxml")));
-        primaryStage.setTitle("LabPro Courier App");
-        primaryStage.setScene(new Scene(root));
-        primaryStage.show();
+    public void start(Stage primaryStage) {
+        SceneManager sm = SceneManager.getInstance();
+        sm.init(primaryStage, new DummyGUIBridge());
+        sm.showSplash();
     }
 
     public static void main(String[] args) {
