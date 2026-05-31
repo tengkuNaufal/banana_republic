@@ -9,6 +9,7 @@ import org.banana_republic.board.Board;
 import org.banana_republic.card.CardDeck;
 import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.player.Player;
+import org.banana_republic.resource.Bank;
 import org.banana_republic.resource.BankStorage;
 
 public class GameStorage implements GameState {
@@ -55,7 +56,7 @@ public class GameStorage implements GameState {
     }
 
     @Override
-    public BankStorage getBank() {
+    public Bank getBank() {
         return bank;
     }
 

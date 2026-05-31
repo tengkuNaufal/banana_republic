@@ -20,7 +20,7 @@ public enum HarborType {
         this.ratio = ratio;
     }
 
-    public ResourceType getResourceType() {
+    public ResourceType getResource() {
         return resourceType;
     }
 

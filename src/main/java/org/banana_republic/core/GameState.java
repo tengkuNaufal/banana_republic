@@ -7,7 +7,7 @@ import org.banana_republic.card.CardDeck;
 import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.core.action.PlacementManager;
 import org.banana_republic.player.Player;
-import org.banana_republic.resource.BankStorage;
+import org.banana_republic.resource.Bank;
 
 public interface GameState {
     public static final PlacementManager placementManager = new PlacementManager();
@@ -18,7 +18,7 @@ public interface GameState {
 
     Board getBoard();
 
-    BankStorage getBank();
+    Bank getBank();
 
     CardDeck<ExperimentCard> getDeck();
 

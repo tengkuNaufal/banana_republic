@@ -1,8 +1,10 @@
 package org.banana_republic.board.building;
 
+import java.util.Map;
 import java.util.Objects;
 
 import org.banana_republic.player.Player;
+import org.banana_republic.resource.ResourceType;
 
 public abstract class Building {
     private final Player owner;
@@ -18,4 +20,6 @@ public abstract class Building {
     public abstract int getVictoryPointValue();
 
     public abstract String getBuildingName();
+
+    public abstract Map<ResourceType, Integer> getResourceNeeded();
 }
