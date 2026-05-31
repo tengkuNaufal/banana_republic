@@ -1,8 +1,9 @@
 package org.banana_republic.card;
 
 import org.banana_republic.core.GameState;
+import org.banana_republic.core.GameStorage;
+import org.banana_republic.core.resource.ScoreManager;
 import org.banana_republic.player.Player;
-import org.banana_republic.core.resource.*;
 
 public class VictoryPointCard implements ExperimentCard{
     @Override
@@ -32,7 +33,8 @@ public class VictoryPointCard implements ExperimentCard{
             throw new IllegalStateException("Victory Point Card masih rahasia dan hanya boleh diungkap saat mencapai 10 poin");
         }
 
-        // TODO: Set winner
-
-    };  
+        if (state instanceof GameStorage storage) {
+            storage.declareWinner(player);
+        }
+    };
 }
