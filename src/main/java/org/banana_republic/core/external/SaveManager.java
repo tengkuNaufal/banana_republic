@@ -5,13 +5,17 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import org.banana_republic.board.HexCoordinate;
 import org.banana_republic.board.Intersection;
 import org.banana_republic.board.Tile;
 import org.banana_republic.board.building.Building;
+import org.banana_republic.board.building.TransportPipe;
 import org.banana_republic.board.harbor.Harbor;
 import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.core.GameStorage;
@@ -68,6 +72,7 @@ public class SaveManager {
         root.add("robberPosition", buildRobberObject(storage));
         root.add("harbors", buildHarborsArray(storage));
         root.add("buildings", buildBuildingsArray(storage));
+        root.add("pipes", buildPipesArray(storage));
         root.add("plugins", buildPluginsArray());
 
         // TODO: save timer state — blocked until TurnManager implements turn timer (Ashkar's module)
@@ -229,6 +234,46 @@ public class SaveManager {
             }
         }
         return buildings;
+    }
+
+    private JsonArray buildPipesArray(GameStorage storage) {
+        JsonArray pipes = new JsonArray();
+        Set<org.banana_republic.board.Path> visitedPaths =
+                Collections.newSetFromMap(new IdentityHashMap<>());
+        List<Player> playerList = storage.getAllPlayers();
+
+        for (Tile tile : storage.getBoard().getTiles()) {
+            if (tile == null || tile.getHexCoordinate() == null) {
+                continue;
+            }
+
+            for (Tile.Side side : Tile.Side.values()) {
+                org.banana_republic.board.Path path = tile.getPath(side);
+                if (path == null || !visitedPaths.add(path)) {
+                    continue;
+                }
+
+                TransportPipe pipe = path.getPipe();
+                if (pipe == null) {
+                    continue;
+                }
+
+                int ownerIndex = playerList.indexOf(pipe.getOwner());
+                if (ownerIndex < 0) {
+                    continue;
+                }
+
+                HexCoordinate coord = tile.getHexCoordinate();
+                JsonObject p = new JsonObject();
+                p.addProperty("tileX", coord.x);
+                p.addProperty("tileY", coord.y);
+                p.addProperty("side", side.name());
+                p.addProperty("ownerIndex", ownerIndex);
+                pipes.add(p);
+            }
+        }
+
+        return pipes;
     }
 
     private JsonArray buildPluginsArray() {

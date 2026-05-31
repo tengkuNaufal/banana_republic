@@ -196,6 +196,20 @@ public class GameLoader {
             }
         }
 
+        List<Integer> pipeTileX = new ArrayList<>();
+        List<Integer> pipeTileY = new ArrayList<>();
+        List<String> pipeSides = new ArrayList<>();
+        List<Integer> pipeOwnerIndices = new ArrayList<>();
+        if (root.has("pipes")) {
+            for (JsonElement el : root.getAsJsonArray("pipes")) {
+                JsonObject p = el.getAsJsonObject();
+                pipeTileX.add(p.has("tileX") ? p.get("tileX").getAsInt() : -1);
+                pipeTileY.add(p.has("tileY") ? p.get("tileY").getAsInt() : -1);
+                pipeSides.add(p.has("side") ? p.get("side").getAsString() : "");
+                pipeOwnerIndices.add(p.has("ownerIndex") ? p.get("ownerIndex").getAsInt() : -1);
+            }
+        }
+
         List<String> pluginPaths = new ArrayList<>();
         if (root.has("plugins")) {
             for (JsonElement el : root.getAsJsonArray("plugins")) {
@@ -212,6 +226,7 @@ public class GameLoader {
                 robberX, robberY,
                 harborX, harborY, harborTypes, harborTileX, harborTileY, harborCorners,
                 buildingIntersectionIndices, buildingTypes, buildingOwnerIndices,
+                pipeTileX, pipeTileY, pipeSides, pipeOwnerIndices,
                 pluginPaths
         );
     }
@@ -279,6 +294,8 @@ public class GameLoader {
         }
         Board board = new Board(tiles, reconstructHarborConfigs(metadata));
         restoreBuildings(board, players, metadata);
+        restorePipes(board, players, metadata);
+        restoreRobber(board, metadata);
         return board;
     }
 
@@ -331,6 +348,50 @@ public class GameLoader {
                 }
             }
         }
+    }
+
+    private void restorePipes(Board board, List<Player> players, SaveMetadata metadata) {
+        for (int i = 0; i < metadata.getPipeSides().size(); i++) {
+            int ownerIndex = metadata.getPipeOwnerIndices().get(i);
+            if (ownerIndex < 0 || ownerIndex >= players.size()) {
+                continue;
+            }
+
+            HexCoordinate coord = new HexCoordinate(metadata.getPipeTileX().get(i), metadata.getPipeTileY().get(i));
+            Tile tile = board.getTile(coord);
+            if (tile == null) {
+                continue;
+            }
+
+            Tile.Side side = Tile.Side.valueOf(metadata.getPipeSides().get(i));
+            org.banana_republic.board.Path path = tile.getPath(side);
+            if (path == null) {
+                continue;
+            }
+
+            Player owner = players.get(ownerIndex);
+            path.setPipe(new TransportPipe(owner));
+            if (owner instanceof PlayerState ps) {
+                ps.takeBuilding(BuildingType.TRANSPORT_PIPE);
+            }
+        }
+    }
+
+    private void restoreRobber(Board board, SaveMetadata metadata) {
+        if (metadata.getRobberX() < 0 || metadata.getRobberY() < 0) {
+            return;
+        }
+
+        HexCoordinate coord = new HexCoordinate(metadata.getRobberX(), metadata.getRobberY());
+        Tile target = board.getTile(coord);
+        if (target == null) {
+            throw new IllegalArgumentException("saved robber position is not present on board");
+        }
+        if (board.getRobberTile() == target) {
+            return;
+        }
+
+        board.moveRobber(coord);
     }
 
     private Building createBuilding(String buildingName, Player owner) {
@@ -461,6 +522,10 @@ public class GameLoader {
         private final List<Integer> buildingIntersectionIndices;
         private final List<String> buildingTypes;
         private final List<Integer> buildingOwnerIndices;
+        private final List<Integer> pipeTileX;
+        private final List<Integer> pipeTileY;
+        private final List<String> pipeSides;
+        private final List<Integer> pipeOwnerIndices;
         private final List<String> pluginPaths;
 
         public SaveMetadata(
@@ -494,6 +559,10 @@ public class GameLoader {
                 List<Integer> buildingIntersectionIndices,
                 List<String> buildingTypes,
                 List<Integer> buildingOwnerIndices,
+                List<Integer> pipeTileX,
+                List<Integer> pipeTileY,
+                List<String> pipeSides,
+                List<Integer> pipeOwnerIndices,
                 List<String> pluginPaths
         ) {
             this.version = Objects.requireNonNull(version, "version must not be null");
@@ -526,6 +595,10 @@ public class GameLoader {
             this.buildingIntersectionIndices = List.copyOf(buildingIntersectionIndices);
             this.buildingTypes = List.copyOf(buildingTypes);
             this.buildingOwnerIndices = List.copyOf(buildingOwnerIndices);
+            this.pipeTileX = List.copyOf(pipeTileX);
+            this.pipeTileY = List.copyOf(pipeTileY);
+            this.pipeSides = List.copyOf(pipeSides);
+            this.pipeOwnerIndices = List.copyOf(pipeOwnerIndices);
             this.pluginPaths = List.copyOf(pluginPaths);
         }
 
@@ -559,6 +632,10 @@ public class GameLoader {
         public List<Integer> getBuildingIntersectionIndices() { return buildingIntersectionIndices; }
         public List<String> getBuildingTypes() { return buildingTypes; }
         public List<Integer> getBuildingOwnerIndices() { return buildingOwnerIndices; }
+        public List<Integer> getPipeTileX() { return pipeTileX; }
+        public List<Integer> getPipeTileY() { return pipeTileY; }
+        public List<String> getPipeSides() { return pipeSides; }
+        public List<Integer> getPipeOwnerIndices() { return pipeOwnerIndices; }
         public List<String> getPluginPaths() { return pluginPaths; }
     }
 }

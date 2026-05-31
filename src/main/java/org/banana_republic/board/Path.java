@@ -26,6 +26,6 @@ public final class Path {
     }
 
     public Intersection getIntersectionB(){
-        return this.intersectionA;
+        return this.intersectionB;
     }
 }
