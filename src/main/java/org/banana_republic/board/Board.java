@@ -3,6 +3,7 @@ package org.banana_republic.board;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.banana_republic.board.harbor.Harbor;
 import org.banana_republic.board.harbor.HarborConfig;
@@ -62,7 +63,24 @@ public final class Board {
     public Tile getRobberTile(){
         return this.robberTile;
     }
-    
+
+    public void moveRobber(Tile targetTile){
+        Objects.requireNonNull(targetTile, "targetTile tidak boleh null");
+        if (tiles.get(targetTile.getHexCoordinate()) != targetTile){
+            throw new IllegalArgumentException("targetTile bukan bagian dari papan");
+        }
+        if (targetTile == this.robberTile){
+            throw new IllegalArgumentException("robber harus dipindah ke petak yang berbeda");
+        }
+
+        if (this.robberTile != null){
+            this.robberTile.setRobber(false);
+        }
+        targetTile.setRobber(true);
+        this.robberTile = targetTile;
+    }
+
+
     private void generateIntersections(){
         for (Tile tile : this.tiles.values()){
             for (Tile.Corner corner : Tile.Corner.values()){
