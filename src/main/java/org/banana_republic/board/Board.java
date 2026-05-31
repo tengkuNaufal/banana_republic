@@ -1,6 +1,7 @@
 package org.banana_republic.board;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -8,10 +9,10 @@ import org.banana_republic.board.harbor.Harbor;
 import org.banana_republic.board.harbor.HarborConfig;
 
 public final class Board {
-    private Map<HexCoordinate, Tile> tiles;
-    private List<Intersection> intersections;
-    private List<Path> paths;
-    private List<Harbor> harbors;
+    private final Map<HexCoordinate, Tile> tiles = new HashMap<>();
+    private final List<Intersection> intersections = new ArrayList<>();
+    private final List<Path> paths = new ArrayList<>();
+    private final List<Harbor> harbors = new ArrayList<>();
     private Tile robberTile;
 
     public Board(List<Tile> tileDefinitions, List<HarborConfig> harborDefinitions){
@@ -22,7 +23,7 @@ public final class Board {
 
             this.tiles.put(tile.getHexCoordinate(), tile);
             if (tile.hasRobber()){
-                robberTile = tile;
+                this.robberTile = tile;
             }
         }
 
@@ -78,6 +79,7 @@ public final class Board {
 
                 if (intersection == null){
                     intersection = new Intersection();
+                    this.intersections.add(intersection);
                 }
                 
                 tile.setIntersection(corner, intersection);
@@ -93,9 +95,11 @@ public final class Board {
                 Intersection intersectionB = tile.getIntersection(Tile.Corner.values()[(side.ordinal()+1) % 6]);
 
                 if (!intersectionA.getAdjIntersection().contains(intersectionB)){
-                    tile.setPath(side, new Path(intersectionA, intersectionB));
+                    Path path = new Path(intersectionA, intersectionB);
+                    tile.setPath(side, path);
                     intersectionA.getAdjIntersection().add(intersectionB);
                     intersectionB.getAdjIntersection().add(intersectionA);
+                    this.paths.add(path);
                 }
                 else{
                     Path path = intersectionA.getAdjPath().stream()
@@ -110,11 +114,11 @@ public final class Board {
         for (HarborConfig harbor : harbors){
             List<Intersection> accessPoints = new ArrayList<>();
             for (Tile.Corner corner : harbor.tileCorners){
-                Intersection intersection = getIntersection(harbor.coordinate, corner);
+                Intersection intersection = getIntersection(harbor.tileCoordinate, corner);
                 accessPoints.add(intersection);
             }
 
-            Harbor newHarbor = new Harbor(harbor.coordinate, harbor.type, accessPoints);
+            Harbor newHarbor = new Harbor(harbor.tileCoordinate, harbor.type, accessPoints);
             this.harbors.add(newHarbor);
             for (Intersection point : accessPoints){
                 point.setHarbor(newHarbor);
