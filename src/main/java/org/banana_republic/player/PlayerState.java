@@ -45,6 +45,7 @@ public class PlayerState implements Player{
 
     public int getRemaining(BuildingType type){ return supply.remaining(type); }
     public void takeBuilding(BuildingType type){ supply.take(type); }
+    public void giveBackBuilding(BuildingType type){ supply.giveBack(type); }
 
     public List<ExperimentCard> getCards(){ return Collections.unmodifiableList(cards); }
     public void addCard(ExperimentCard c){ cards.add(Objects.requireNonNull(c)); }
