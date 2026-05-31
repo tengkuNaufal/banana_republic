@@ -1,0 +1,272 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Banana Republic — Lobby CSS
+   Theme  : Techy / Sci-Fi — same language as mainmenu.css
+   Prefix : lb- (Lobby) to avoid conflicts
+   Fonts  : Exo2 everywhere (no Orbitron — lobby has no H1 title)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Root ────────────────────────────────────────────────────────────── */
+.lb-root {
+    -fx-background-color: #060D1A;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   CARD CONTAINER
+   ══════════════════════════════════════════════════════════════════════ */
+.lb-card {
+    -fx-background-color: rgba(11, 22, 44, 0.94);
+    -fx-background-radius: 6px;
+    -fx-border-color:
+        rgba(74,158,219,0.22)
+        rgba(74,158,219,0.10)
+        rgba(74,158,219,0.22)
+        rgba(74,158,219,0.10);
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-effect:
+        dropshadow(gaussian, rgba(74,158,219,0.12), 24, 0.2, 0, 0),
+        dropshadow(gaussian, rgba(0,0,0,0.7), 40, 0.4, 0, 12);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   TYPOGRAPHY
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* Section headers: SESSION SETUP / PLUGIN MATRIX */
+.lb-section-title {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 11px;
+    -fx-font-weight: 700;
+    -fx-text-fill: rgba(122,147,184,0.7);
+    -fx-letter-spacing: 3px;
+}
+
+/* Field labels: NUMBER OF PLAYERS / PLAYERS NAME */
+.lb-field-label {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 10px;
+    -fx-font-weight: 600;
+    -fx-text-fill: rgba(74,158,219,0.55);
+    -fx-letter-spacing: 1px;
+}
+
+/* General body text */
+.lb-label {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 13px;
+    -fx-text-fill: #C8D8F0;
+}
+
+.lb-label-muted {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 11px;
+    -fx-text-fill: rgba(122,147,184,0.6);
+}
+
+/* Validation message */
+.lb-validation {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 11px;
+    -fx-text-fill: rgba(232,76,42,0.85);
+}
+.lb-validation-ok {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 11px;
+    -fx-text-fill: rgba(42,232,127,0.85);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   INPUTS
+   ══════════════════════════════════════════════════════════════════════ */
+.lb-text-field {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 13px;
+    -fx-text-fill: #F0F4FF;
+    -fx-prompt-text-fill: rgba(122,147,184,0.4);
+    -fx-background-color: rgba(20,40,76,0.7);
+    -fx-border-color: rgba(74,158,219,0.20);
+    -fx-border-width: 1px;
+    -fx-border-radius: 3px;
+    -fx-background-radius: 3px;
+    -fx-padding: 7px 10px;
+    -fx-highlight-fill: rgba(74,158,219,0.3);
+}
+.lb-text-field:focused {
+    -fx-border-color: rgba(74,158,219,0.6);
+    -fx-background-color: rgba(20,40,76,0.9);
+    -fx-effect: dropshadow(gaussian, rgba(74,158,219,0.2), 8, 0.3, 0, 0);
+}
+.lb-text-field-error {
+    -fx-border-color: rgba(232,76,42,0.7);
+    -fx-effect: dropshadow(gaussian, rgba(232,76,42,0.2), 6, 0.3, 0, 0);
+}
+
+/* ComboBox */
+.lb-combo-box {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 13px;
+    -fx-background-color: rgba(20,40,76,0.7);
+    -fx-border-color: rgba(74,158,219,0.20);
+    -fx-border-width: 1px;
+    -fx-border-radius: 3px;
+    -fx-background-radius: 3px;
+    -fx-cursor: hand;
+}
+.lb-combo-box .list-cell {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 13px;
+    -fx-text-fill: #F0F4FF;
+    -fx-background-color: rgba(11,22,44,0.97);
+    -fx-padding: 6px 10px;
+}
+.lb-combo-box .list-cell:hover {
+    -fx-background-color: rgba(74,158,219,0.15);
+}
+.lb-combo-box:focused {
+    -fx-border-color: rgba(74,158,219,0.55);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   BUTTONS
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* Start Game — primary yellow */
+.lb-btn-start {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 13px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #060D1A;
+    -fx-background-color: #E8C42A;
+    -fx-background-radius: 3px;
+    -fx-cursor: hand;
+    -fx-padding: 12px 0px;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.5), 14, 0.35, 0, 3);
+}
+.lb-btn-start:hover {
+    -fx-background-color: #F5D440;
+    -fx-effect:
+        dropshadow(gaussian, rgba(232,196,42,0.85), 20, 0.5, 0, 0),
+        dropshadow(gaussian, rgba(232,196,42,0.3), 36, 0.2, 0, 0);
+    -fx-scale-x: 1.02;
+    -fx-scale-y: 1.02;
+}
+.lb-btn-start:pressed {
+    -fx-scale-x: 0.97;
+    -fx-scale-y: 0.97;
+    -fx-background-color: #C8A818;
+}
+.lb-btn-start:disabled {
+    -fx-background-color: rgba(232,196,42,0.25);
+    -fx-text-fill: rgba(6,13,26,0.4);
+    -fx-effect: none;
+    -fx-cursor: default;
+}
+
+/* Back — ghost */
+.lb-btn-back {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 12px;
+    -fx-font-weight: 400;
+    -fx-text-fill: rgba(122,147,184,0.5);
+    -fx-background-color: transparent;
+    -fx-cursor: hand;
+    -fx-padding: 8px 0px;
+}
+.lb-btn-back:hover {
+    -fx-text-fill: rgba(160,185,220,0.85);
+}
+
+/* Browse plugin button — icon style */
+.lb-btn-browse {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 11px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #4A9EDB;
+    -fx-background-color: rgba(42,127,232,0.10);
+    -fx-border-color: rgba(42,127,232,0.30);
+    -fx-border-width: 1px;
+    -fx-border-radius: 3px;
+    -fx-background-radius: 3px;
+    -fx-cursor: hand;
+    -fx-padding: 5px 10px;
+}
+.lb-btn-browse:hover {
+    -fx-background-color: rgba(42,127,232,0.22);
+    -fx-border-color: rgba(74,158,219,0.6);
+    -fx-text-fill: #7ABFED;
+    -fx-effect: dropshadow(gaussian, rgba(74,158,219,0.25), 8, 0.3, 0, 0);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   PLUGIN SLOT
+   ══════════════════════════════════════════════════════════════════════ */
+.lb-plugin-slot {
+    -fx-background-color: rgba(20,40,76,0.45);
+    -fx-border-color: rgba(74,158,219,0.16);
+    -fx-border-width: 1px;
+    -fx-border-style: dashed;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-padding: 10px 12px;
+}
+.lb-plugin-slot-loaded {
+    -fx-background-color: rgba(42,232,127,0.05);
+    -fx-border-color: rgba(42,232,127,0.25);
+    -fx-border-style: solid;
+}
+
+/* Plugin name text */
+.lb-plugin-name {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 12px;
+    -fx-text-fill: #C8D8F0;
+}
+
+/* Plugin status: "No plugin loaded" vs filename */
+.lb-plugin-status {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 11px;
+    -fx-text-fill: rgba(122,147,184,0.55);
+}
+.lb-plugin-status-loaded {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 11px;
+    -fx-text-fill: rgba(42,232,127,0.8);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   DIVIDER
+   ══════════════════════════════════════════════════════════════════════ */
+.lb-divider {
+    -fx-background-color: rgba(74,158,219,0.10);
+    -fx-pref-width: 1px;
+    -fx-min-width: 1px;
+    -fx-max-width: 1px;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   HUD CORNERS 
+   ══════════════════════════════════════════════════════════════════════ */
+.lb-corner-tl {
+    -fx-border-color: rgba(232,196,42,0.3) transparent transparent rgba(232,196,42,0.3);
+    -fx-border-width: 2px;
+    -fx-pref-width: 16px;
+    -fx-pref-height: 16px;
+}
+.lb-corner-br {
+    -fx-border-color: transparent rgba(74,158,219,0.3) rgba(74,158,219,0.3) transparent;
+    -fx-border-width: 2px;
+    -fx-pref-width: 16px;
+    -fx-pref-height: 16px;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   SCREEN TITLE
+   ══════════════════════════════════════════════════════════════════════ */
+.lb-screen-title {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 11px;
+    -fx-font-weight: 700;
+    -fx-text-fill: rgba(74,158,219,0.45);
+    -fx-letter-spacing: 5px;
+}

@@ -20,97 +20,116 @@ import java.util.List;
 
 public class LobbyController {
 
-    // ── Available player colors (hex, display name) ──────────────────────
-    private static final String[] COLOR_HEX   = { "#E84C2A", "#2A7FE8", "#E8C42A", "#2AE87F" };
+    private static final String[] COLOR_HEX = {
+        "#E84C2A", "#2A7FE8", "#E8C42A", "#2AE87F"
+    };
 
     private final GUIBridge bridge;
     private final StackPane root;
 
     // ── Mutable UI state ──────────────────────────────────────────────────
     private int playerCount = 3;
-
-    // Per-slot: name field, selected color index, dot buttons
-    private final TextField[]   nameFields   = new TextField[4];
-    private final int[]         selectedColor = new int[]{ 0, 1, 2, 3 };
-    private final Circle[][]    colorDots    = new Circle[4][4];
+    private final TextField[]  nameFields    = new TextField[4];
+    private final int[]        selectedColor = new int[]{ 0, 1, 2, 3 };
+    private final Circle[][]   colorDots     = new Circle[4][4];
+    private final HBox[]       playerRows    = new HBox[4];
+    private VBox               playerSlotsBox;
 
     // Plugin paths (null = not loaded)
     private String mapPluginPath = null;
     private String botPluginPath = null;
 
-    // Plugin status labels
-    private Label mapPluginLabel;
-    private Label botPluginLabel;
+    // Plugin status labels (updated after browse)
+    private Label mapStatusLabel;
+    private Label botStatusLabel;
+    private VBox  mapSlot;
+    private VBox  botSlot;
 
-    // Player rows — shown/hidden when count changes
-    private final HBox[] playerRows = new HBox[4];
-
-    // Container rebuilt when player count changes
-    private VBox playerSlotsBox;
+    // Start button — disabled until validation passes
+    private Button btnStart;
 
     public LobbyController(GUIBridge bridge) {
         this.bridge = bridge;
         root = new StackPane();
         root.setPrefSize(1100, 700);
         root.setMinSize(1100, 700);
-        root.getStylesheets().add(
-            getClass().getResource("/css/theme.css").toExternalForm()
+        root.getStyleClass().add("lb-root");
+        root.getStylesheets().addAll(
+            getClass().getResource("/css/theme.css").toExternalForm(),
+            getClass().getResource("/css/lobby.css").toExternalForm()
         );
 
         buildBackground();
+        buildHudCorners();
+        buildScreenTitle();
         buildContent(bridge.getLobbyState());
+        buildBackButton();
     }
 
-    public StackPane getRoot() {
-        return root;
-    }
+    public StackPane getRoot() { return root; }
 
     // ── Background ────────────────────────────────────────────────────────
 
     private void buildBackground() {
-        // Hex-tile pattern: repeated small rectangles to evoke the game board
-        Pane patternPane = new Pane();
-        patternPane.setPrefSize(1100, 700);
-        patternPane.setStyle("-fx-background-color: #0D1F38;");
-
-        // Subtle dot-grid overlay for depth
-        for (int x = 0; x < 1100; x += 48) {
-            for (int y = 0; y < 700; y += 48) {
-                Circle dot = new Circle(x, y, 1.2);
-                dot.setFill(Color.rgb(255, 255, 255, 0.04));
-                patternPane.getChildren().add(dot);
+        Pane dotGrid = new Pane();
+        dotGrid.setPrefSize(1100, 700);
+        dotGrid.setStyle("-fx-background-color: #060D1A;");
+        for (int x = 0; x < 1100; x += 44) {
+            for (int y = 0; y < 700; y += 44) {
+                Circle dot = new Circle(x, y, 1.0);
+                dot.setFill(Color.rgb(74, 158, 219, 0.045));
+                dotGrid.getChildren().add(dot);
             }
         }
-        root.getChildren().add(patternPane);
+        root.getChildren().add(dotGrid);
 
-        // Radial vignette — darker edges, lighter center
-        Rectangle vignette = new Rectangle(1100, 700);
-        vignette.setStyle(
-            "-fx-fill: radial-gradient(center 50% 50%, radius 70%, " +
-            "transparent 0%, rgba(5,12,24,0.55) 100%);"
+        // Radial vignette
+        Rectangle vig = new Rectangle(1100, 700);
+        vig.setStyle(
+            "-fx-fill: radial-gradient(center 50% 50%, radius 72%, " +
+            "transparent 0%, rgba(4,9,18,0.6) 100%);"
         );
-        root.getChildren().add(vignette);
+        root.getChildren().add(vig);
+    }
+
+    // ── HUD corners ───────────────────────────────────────────────────────
+
+    private void buildHudCorners() {
+        Region tl = new Region();
+        tl.getStyleClass().add("lb-corner-tl");
+        StackPane.setAlignment(tl, Pos.TOP_LEFT);
+        StackPane.setMargin(tl, new Insets(14, 0, 0, 14));
+
+        Region br = new Region();
+        br.getStyleClass().add("lb-corner-br");
+        StackPane.setAlignment(br, Pos.BOTTOM_RIGHT);
+        StackPane.setMargin(br, new Insets(0, 14, 14, 0));
+
+        root.getChildren().addAll(tl, br);
+    }
+
+    // ── Screen title ──────────────────────────────────────────────────────
+
+    private void buildScreenTitle() {
+        Label title = new Label("G A M E  S E T U P");
+        title.getStyleClass().add("lb-screen-title");
+        StackPane.setAlignment(title, Pos.TOP_CENTER);
+        StackPane.setMargin(title, new Insets(28, 0, 0, 0));
+        root.getChildren().add(title);
     }
 
     // ── Main content ──────────────────────────────────────────────────────
 
     private void buildContent(LobbyStateDTO state) {
-        // Outer centering wrapper
         VBox outerWrapper = new VBox();
         outerWrapper.setAlignment(Pos.CENTER);
         outerWrapper.setPrefSize(1100, 700);
 
-        // Card container
-        HBox card = new HBox(48);
+        HBox card = new HBox(44);
+        card.getStyleClass().add("lb-card");
         card.setAlignment(Pos.TOP_LEFT);
-        card.setMaxWidth(760);
-        card.setMaxHeight(440);
-        card.setPadding(new Insets(40, 44, 40, 44));
-        card.setStyle(
-            "-fx-background-color: rgba(17,34,64,0.92);" +
-            "-fx-background-radius: 8px;" +
-            "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.55), 32, 0.2, 0, 8);"
-        );
+        card.setMaxWidth(780);
+        card.setPadding(new Insets(38, 44, 38, 44));
 
         card.getChildren().addAll(
             buildSessionPanel(state),
@@ -122,55 +141,51 @@ public class LobbyController {
         root.getChildren().add(outerWrapper);
     }
 
-    // ── Left panel: Session Setup ─────────────────────────────────────────
+    // ── Session panel (left) ──────────────────────────────────────────────
 
     private VBox buildSessionPanel(LobbyStateDTO state) {
         VBox panel = new VBox(0);
-        panel.setPrefWidth(300);
+        panel.setPrefWidth(310);
         panel.setAlignment(Pos.TOP_LEFT);
 
-        Label sectionTitle = sectionLabel("SESSION SETUP");
-        panel.getChildren().add(sectionTitle);
+        Label sectionTitle = new Label("SESSION SETUP");
+        sectionTitle.getStyleClass().add("lb-section-title");
 
-        // ── Number of players ──
-        Label countLabel = fieldLabel("NUMBER OF PLAYERS");
-        VBox.setMargin(countLabel, new Insets(20, 0, 6, 0));
+        // Player count
+        Label countLabel = new Label("NUMBER OF PLAYERS");
+        countLabel.getStyleClass().add("lb-field-label");
+        VBox.setMargin(countLabel, new Insets(22, 0, 7, 0));
 
         ComboBox<String> countBox = new ComboBox<>();
         countBox.getItems().addAll("3 PLAYERS", "4 PLAYERS");
         countBox.setValue("3 PLAYERS");
-        countBox.setPrefWidth(260);
-        countBox.setStyle(
-            "-fx-font-family: 'Exo2'; -fx-font-size: 13px;" +
-            "-fx-background-color: rgba(27,52,97,0.8);" +
-            "-fx-border-color: rgba(90,171,255,0.25); -fx-border-width: 1px;" +
-            "-fx-border-radius: 3px; -fx-background-radius: 3px;" +
-            "-fx-text-fill: #F0F4FF; -fx-cursor: hand;"
-        );
+        countBox.setPrefWidth(268);
+        countBox.getStyleClass().add("lb-combo-box");
         countBox.setOnAction(e -> {
             playerCount = countBox.getValue().startsWith("3") ? 3 : 4;
             refreshPlayerRows();
+            validate();
         });
 
-        // ── Player name + color rows ──
-        Label nameLabel = fieldLabel("PLAYERS NAME");
-        VBox.setMargin(nameLabel, new Insets(20, 0, 8, 0));
+        // Player rows
+        Label nameLabel = new Label("PLAYERS NAME");
+        nameLabel.getStyleClass().add("lb-field-label");
+        VBox.setMargin(nameLabel, new Insets(20, 0, 9, 0));
 
-        playerSlotsBox = new VBox(8);
-        buildPlayerRows(state);
+        playerSlotsBox = new VBox(9);
+        buildAllPlayerRows(state);
 
-        panel.getChildren().addAll(countLabel, countBox, nameLabel, playerSlotsBox);
+        panel.getChildren().addAll(
+            sectionTitle, countLabel, countBox, nameLabel, playerSlotsBox
+        );
         return panel;
     }
 
     // ── Player rows ───────────────────────────────────────────────────────
 
-    private void buildPlayerRows(LobbyStateDTO state) {
-        playerSlotsBox.getChildren().clear();
-
+    private void buildAllPlayerRows(LobbyStateDTO state) {
         for (int i = 0; i < 4; i++) {
-            HBox row = buildPlayerRow(i, state.players().get(i));
-            playerRows[i] = row;
+            playerRows[i] = buildPlayerRow(i, state.players().get(i));
         }
         refreshPlayerRows();
     }
@@ -179,33 +194,28 @@ public class LobbyController {
         HBox row = new HBox(10);
         row.setAlignment(Pos.CENTER_LEFT);
 
-        // Name field
         TextField nameField = new TextField(slot.name());
-        nameField.setPromptText("Enter Name...");
-        nameField.setPrefWidth(160);
-        nameField.setStyle(
-            "-fx-font-family: 'Exo2'; -fx-font-size: 13px;" +
-            "-fx-background-color: rgba(27,52,97,0.6);" +
-            "-fx-border-color: rgba(90,171,255,0.20); -fx-border-width: 1px;" +
-            "-fx-border-radius: 3px; -fx-background-radius: 3px;" +
-            "-fx-text-fill: #F0F4FF; -fx-prompt-text-fill: rgba(122,147,184,0.5);"
-        );
+        nameField.setPromptText(index == 0 ? "El Presidente..." : "Enter Name...");
+        nameField.setPrefWidth(168);
+        nameField.getStyleClass().add("lb-text-field");
+        nameField.textProperty().addListener((obs, o, n) -> {
+            nameField.getStyleClass().remove("lb-text-field-error");
+            validate();
+        });
         nameFields[index] = nameField;
 
-        // Color dots
-        HBox dotRow = new HBox(6);
+        HBox dotRow = new HBox(7);
         dotRow.setAlignment(Pos.CENTER_LEFT);
-
         for (int c = 0; c < 4; c++) {
-            Circle dot = new Circle(8);
+            Circle dot = new Circle(7);
             colorDots[index][c] = dot;
-            final int colorIdx = c;
-            dot.setOnMouseClicked(e -> onColorSelected(index, colorIdx));
+            final int ci = c;
+            dot.setOnMouseClicked(e -> onColorSelected(index, ci));
             dot.setStyle("-fx-cursor: hand;");
             dotRow.getChildren().add(dot);
         }
-
         refreshColorDots(index);
+
         row.getChildren().addAll(nameField, dotRow);
         return row;
     }
@@ -217,29 +227,20 @@ public class LobbyController {
         }
     }
 
-    // ── Color selection logic (exclusive) ────────────────────────────────
+    // ── Color selection ───────────────────────────────────────────────────
 
     private void onColorSelected(int playerIndex, int colorIndex) {
-        // Check if this color is already taken by another active player
         for (int i = 0; i < playerCount; i++) {
-            if (i != playerIndex && selectedColor[i] == colorIndex) {
-                return; // color taken — ignore click
-            }
+            if (i != playerIndex && selectedColor[i] == colorIndex) return;
         }
         selectedColor[playerIndex] = colorIndex;
-
-        // Refresh dots for all active rows so taken colors dim correctly
-        for (int i = 0; i < playerCount; i++) {
-            refreshColorDots(i);
-        }
+        for (int i = 0; i < playerCount; i++) refreshColorDots(i);
     }
 
     private void refreshColorDots(int playerIndex) {
         for (int c = 0; c < 4; c++) {
             Circle dot = colorDots[playerIndex][c];
-            boolean isSelected = (selectedColor[playerIndex] == c);
-
-            // Check if this color is taken by another active player
+            boolean isSelected   = (selectedColor[playerIndex] == c);
             boolean takenByOther = false;
             for (int i = 0; i < playerCount; i++) {
                 if (i != playerIndex && selectedColor[i] == c) {
@@ -247,90 +248,71 @@ public class LobbyController {
                     break;
                 }
             }
-
+            dot.setFill(Color.web(COLOR_HEX[c]));
             if (isSelected) {
-                dot.setFill(Color.web(COLOR_HEX[c]));
                 dot.setStroke(Color.WHITE);
                 dot.setStrokeWidth(2);
                 dot.setOpacity(1.0);
             } else if (takenByOther) {
-                // Dimmed — unavailable
-                dot.setFill(Color.web(COLOR_HEX[c]));
                 dot.setStroke(Color.TRANSPARENT);
                 dot.setStrokeWidth(0);
-                dot.setOpacity(0.2);
+                dot.setOpacity(0.18);
             } else {
-                // Available but not selected
-                dot.setFill(Color.web(COLOR_HEX[c]));
                 dot.setStroke(Color.TRANSPARENT);
                 dot.setStrokeWidth(0);
-                dot.setOpacity(0.55);
+                dot.setOpacity(0.5);
             }
         }
     }
 
-    // ── Vertical divider ─────────────────────────────────────────────────
+    // ── Divider ───────────────────────────────────────────────────────────
 
     private Region buildDivider() {
         Region div = new Region();
-        div.setPrefWidth(1);
-        div.setStyle("-fx-background-color: rgba(90,171,255,0.12);");
-        VBox.setVgrow(div, Priority.ALWAYS);
-        HBox.setHgrow(div, Priority.NEVER);
+        div.getStyleClass().add("lb-divider");
         div.setMinHeight(360);
+        HBox.setHgrow(div, Priority.NEVER);
         return div;
     }
 
-    // ── Right panel: Plugin Matrix ────────────────────────────────────────
+    // ── Plugin panel (right) ──────────────────────────────────────────────
 
     private VBox buildPluginPanel(LobbyStateDTO state) {
         VBox panel = new VBox(0);
-        panel.setPrefWidth(300);
+        panel.setPrefWidth(310);
         panel.setAlignment(Pos.TOP_LEFT);
 
-        Label sectionTitle = sectionLabel("PLUGIN MATRIX");
-        panel.getChildren().add(sectionTitle);
+        Label sectionTitle = new Label("PLUGIN MATRIX");
+        sectionTitle.getStyleClass().add("lb-section-title");
 
-        // ── Map plugin ──
-        Label envLabel = fieldLabel("ENVIRONMENT DATA");
-        VBox.setMargin(envLabel, new Insets(20, 0, 8, 0));
+        // Map plugin
+        Label envLabel = new Label("ENVIRONMENT DATA");
+        envLabel.getStyleClass().add("lb-field-label");
+        VBox.setMargin(envLabel, new Insets(22, 0, 8, 0));
 
-        mapPluginLabel = new Label(state.mapPluginLoaded()
-            ? state.mapPluginName() : "No plugin loaded");
-        VBox mapSlot = buildPluginSlot("Load Map Plugin (.jar)", mapPluginLabel, () -> {
-            File f = openJarChooser("Load Map Generator Plugin");
-            if (f != null) {
-                mapPluginPath = f.getAbsolutePath();
-                mapPluginLabel.setText(f.getName());
-                mapPluginLabel.setStyle(mapPluginLabel.getStyle()
-                    .replace("#7A93B8", "#2AE87F"));
-            }
-        });
+        mapStatusLabel = new Label("No plugin loaded");
+        mapStatusLabel.getStyleClass().add("lb-plugin-status");
+        mapSlot = buildPluginSlot("Load Map Plugin (.jar)", mapStatusLabel, this::onLoadMapPlugin);
 
-        // ── Bot plugin ──
-        Label botLabel = fieldLabel("AUTOMATON INTELLIGENCE");
-        VBox.setMargin(botLabel, new Insets(20, 0, 8, 0));
+        // Bot plugin
+        Label botLabel = new Label("AUTOMATON INTELLIGENCE");
+        botLabel.getStyleClass().add("lb-field-label");
+        VBox.setMargin(botLabel, new Insets(18, 0, 8, 0));
 
-        botPluginLabel = new Label(state.botPluginLoaded()
-            ? state.botPluginName() : "No plugin loaded");
-        VBox botSlot = buildPluginSlot("Load Bot Plugin (.jar)", botPluginLabel, () -> {
-            File f = openJarChooser("Load Bot Plugin");
-            if (f != null) {
-                botPluginPath = f.getAbsolutePath();
-                botPluginLabel.setText(f.getName());
-                botPluginLabel.setStyle(botPluginLabel.getStyle()
-                    .replace("#7A93B8", "#2AE87F"));
-            }
-        });
+        botStatusLabel = new Label("No plugin loaded");
+        botStatusLabel.getStyleClass().add("lb-plugin-status");
+        botSlot = buildPluginSlot("Load Bot Plugin (.jar)", botStatusLabel, this::onLoadBotPlugin);
 
-        // ── Start Game button ──
-        Button btnStart = new Button("START GAME");
-        btnStart.getStyleClass().add("br-btn-primary");
-        btnStart.setPrefWidth(220);
-        VBox.setMargin(btnStart, new Insets(32, 0, 0, 0));
+        // Start button
+        btnStart = new Button("START GAME");
+        btnStart.getStyleClass().add("lb-btn-start");
+        btnStart.setPrefWidth(240);
+        btnStart.setDisable(true);
+        VBox.setMargin(btnStart, new Insets(30, 0, 0, 0));
         btnStart.setOnAction(e -> onStartGame());
 
         panel.getChildren().addAll(
+            sectionTitle,
             envLabel, mapSlot,
             botLabel, botSlot,
             btnStart
@@ -338,67 +320,93 @@ public class LobbyController {
         return panel;
     }
 
-    private VBox buildPluginSlot(String slotLabel, Label statusLabel, Runnable onBrowse) {
-        VBox slot = new VBox(6);
-        slot.setPadding(new Insets(12, 14, 12, 14));
-        slot.setStyle(
-            "-fx-background-color: rgba(27,52,97,0.5);" +
-            "-fx-border-color: rgba(90,171,255,0.18);" +
-            "-fx-border-width: 1px; -fx-border-style: dashed;" +
-            "-fx-border-radius: 4px; -fx-background-radius: 4px;"
-        );
+    private VBox buildPluginSlot(String label, Label statusLabel, Runnable onBrowse) {
+        VBox slot = new VBox(7);
+        slot.getStyleClass().add("lb-plugin-slot");
 
         HBox row = new HBox(10);
         row.setAlignment(Pos.CENTER_LEFT);
 
-        Label nameLabel = new Label(slotLabel);
-        nameLabel.setStyle(
-            "-fx-font-family: 'Exo2'; -fx-font-size: 13px; -fx-text-fill: #F0F4FF;"
-        );
+        Label nameLabel = new Label(label);
+        nameLabel.getStyleClass().add("lb-plugin-name");
         HBox.setHgrow(nameLabel, Priority.ALWAYS);
 
-        // Browse icon button
-        Button browseBtn = new Button("⬆");
-        browseBtn.setStyle(
-            "-fx-font-size: 12px; -fx-text-fill: #5AABFF;" +
-            "-fx-background-color: rgba(42,127,232,0.15);" +
-            "-fx-border-color: rgba(42,127,232,0.35); -fx-border-width: 1px;" +
-            "-fx-border-radius: 3px; -fx-background-radius: 3px;" +
-            "-fx-cursor: hand; -fx-padding: 4px 8px;"
-        );
+        Button browseBtn = new Button("BROWSE");
+        browseBtn.getStyleClass().add("lb-btn-browse");
         browseBtn.setOnAction(e -> onBrowse.run());
 
         row.getChildren().addAll(nameLabel, browseBtn);
-
-        statusLabel.setStyle(
-            "-fx-font-family: 'Exo2'; -fx-font-size: 11px; -fx-text-fill: #7A93B8;"
-        );
-
         slot.getChildren().addAll(row, statusLabel);
         return slot;
     }
 
+    // ── Plugin loading ────────────────────────────────────────────────────
+
+    private void onLoadMapPlugin() {
+        File f = openJarChooser("Load Map Generator Plugin");
+        if (f == null) return;
+        mapPluginPath = f.getAbsolutePath();
+        mapStatusLabel.setText(f.getName());
+        mapStatusLabel.getStyleClass().setAll("lb-plugin-status-loaded");
+        mapSlot.getStyleClass().setAll("lb-plugin-slot", "lb-plugin-slot-loaded");
+    }
+
+    private void onLoadBotPlugin() {
+        File f = openJarChooser("Load Bot Strategy Plugin");
+        if (f == null) return;
+        botPluginPath = f.getAbsolutePath();
+        botStatusLabel.setText(f.getName());
+        botStatusLabel.getStyleClass().setAll("lb-plugin-status-loaded");
+        botSlot.getStyleClass().setAll("lb-plugin-slot", "lb-plugin-slot-loaded");
+    }
+
     private File openJarChooser(String title) {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle(title);
-        chooser.getExtensionFilters().add(
+        FileChooser fc = new FileChooser();
+        fc.setTitle(title);
+        fc.getExtensionFilters().add(
             new FileChooser.ExtensionFilter("JAR Files", "*.jar")
         );
-        return chooser.showOpenDialog(SceneManager.getInstance().getStage());
+        return fc.showOpenDialog(SceneManager.getInstance().getStage());
+    }
+
+    // ── Validation ────────────────────────────────────────────────────────
+
+    private void validate() {
+        for (int i = 0; i < playerCount; i++) {
+            if (nameFields[i] == null) { btnStart.setDisable(true); return; }
+            if (nameFields[i].getText().trim().isEmpty()) {
+                btnStart.setDisable(true);
+                return;
+            }
+        }
+        btnStart.setDisable(false);
+    }
+
+    // ── Back button ───────────────────────────────────────────────────────
+
+    private void buildBackButton() {
+        Button btnBack = new Button("← BACK");
+        btnBack.getStyleClass().add("lb-btn-back");
+        StackPane.setAlignment(btnBack, Pos.BOTTOM_LEFT);
+        StackPane.setMargin(btnBack, new Insets(0, 0, 22, 28));
+        btnBack.setOnAction(e ->
+            SceneManager.getInstance().showMainMenu()
+        );
+        root.getChildren().add(btnBack);
     }
 
     // ── Start Game ────────────────────────────────────────────────────────
 
     private void onStartGame() {
-        // Validate: all active players must have a name
+        // Re-validate and highlight empty fields
+        boolean valid = true;
         for (int i = 0; i < playerCount; i++) {
-            String name = nameFields[i].getText().trim();
-            if (name.isEmpty()) {
-                nameFields[i].setStyle(nameFields[i].getStyle() +
-                    "-fx-border-color: #E84C2A;");
-                return;
+            if (nameFields[i].getText().trim().isEmpty()) {
+                nameFields[i].getStyleClass().add("lb-text-field-error");
+                valid = false;
             }
         }
+        if (!valid) return;
 
         List<PlayerSlotDTO> players = new ArrayList<>();
         for (int i = 0; i < playerCount; i++) {
@@ -413,27 +421,6 @@ public class LobbyController {
 
         LobbyConfigDTO config = new LobbyConfigDTO(players, mapPluginPath, botPluginPath);
         bridge.startGame(config);
-        // Navigation to game screen goes here once GameController is ready
         System.out.println("[LobbyController] startGame dispatched — game screen coming soon");
-    }
-
-    // ── Style helpers ─────────────────────────────────────────────────────
-
-    private Label sectionLabel(String text) {
-        Label lbl = new Label(text);
-        lbl.setStyle(
-            "-fx-font-family: 'Exo2-Bold'; -fx-font-size: 11px;" +
-            "-fx-text-fill: #7A93B8; -fx-letter-spacing: 2px;"
-        );
-        return lbl;
-    }
-
-    private Label fieldLabel(String text) {
-        Label lbl = new Label(text);
-        lbl.setStyle(
-            "-fx-font-family: 'Exo2-Bold'; -fx-font-size: 10px;" +
-            "-fx-text-fill: #5A7399;"
-        );
-        return lbl;
     }
 }
