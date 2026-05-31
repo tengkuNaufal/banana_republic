@@ -8,6 +8,7 @@ import java.util.Objects;
 
 import org.banana_republic.board.Board;
 import org.banana_republic.board.Dice;
+import org.banana_republic.board.HexCoordinate;
 import org.banana_republic.board.Intersection;
 import org.banana_republic.board.Tile;
 import org.banana_republic.board.building.Building;
@@ -111,11 +112,16 @@ public class GameEngine {
         return discarded;
     }
 
-    public ResourceType moveRobberAndSteal(Tile targetTile, Player victim) {
+    public ResourceType moveRobberAndSteal(HexCoordinate targetCoord, Player victim) {
         requirePhase(TurnPhase.ROBBER_MOVE);
-        Objects.requireNonNull(targetTile, "targetTile must not be null");
+        Objects.requireNonNull(targetCoord, "targetCoord must not be null");
 
-        state.getBoard().moveRobber(targetTile);
+        Board board = state.getBoard();
+        Tile targetTile = board.getTile(targetCoord);
+        if (targetTile == null) {
+            throw new IllegalArgumentException("targetCoord is not part of the board");
+        }
+        board.moveRobber(targetCoord);
 
         ResourceType stolen = null;
         if (victim != null) {
