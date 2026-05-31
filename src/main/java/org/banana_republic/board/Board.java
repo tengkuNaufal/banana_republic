@@ -63,6 +63,12 @@ public final class Board {
     public Tile getRobberTile(){
         return this.robberTile;
     }
+
+    public void moveRobber(HexCoordinate hexCoord){
+        this.robberTile.setRobber(false);
+        this.robberTile = getTile(hexCoord);
+        this.robberTile.setRobber(true);
+    }
     
     private void generateIntersections(){
         for (Tile tile : this.tiles.values()){
