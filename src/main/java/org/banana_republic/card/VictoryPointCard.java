@@ -2,6 +2,7 @@ package org.banana_republic.card;
 
 import org.banana_republic.core.GameState;
 import org.banana_republic.player.Player;
+import org.banana_republic.core.resource.*;
 
 public class VictoryPointCard implements ExperimentCard{
     @Override
@@ -16,6 +17,22 @@ public class VictoryPointCard implements ExperimentCard{
 
     @Override
     public void applyEffect(GameState state, Player player) {
-        // TODO:
+        if (state == null) {
+            throw new IllegalArgumentException("GameState cannot be null");
+        }
+
+        if (player == null) {
+            throw new IllegalArgumentException("Player cannot be null");
+        }
+
+        ScoreManager scoreManager = new ScoreManager();
+        int currentScore = scoreManager.calculateScore(player, state.getBoard());
+
+        if (currentScore < ScoreManager.WINNING_SCORE) {
+            throw new IllegalStateException("Victory Point Card masih rahasia dan hanya boleh diungkap saat mencapai 10 poin");
+        }
+
+        // TODO: Set winner
+
     };  
 }
