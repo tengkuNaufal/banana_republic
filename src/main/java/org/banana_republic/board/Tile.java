@@ -88,6 +88,10 @@ public final class Tile {
         return this.hasRobber;
     }
 
+    public void setHasRobber(boolean condition) {
+        this.hasRobber = condition;
+    }
+
     public void setIntersection(Corner corner, Intersection intersection){
         this.adjIntersections[corner.ordinal()] = intersection;
     }
