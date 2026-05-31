@@ -7,11 +7,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.Stack;
 
 import org.banana_republic.board.Board;
@@ -61,13 +59,12 @@ public class GameLoader {
 
         JsonObject root;
         try (Reader reader = Files.newBufferedReader(filePath, StandardCharsets.UTF_8)) {
-            root = parseRootObject(reader);
+            root = JsonParser.parseReader(reader).getAsJsonObject();
         }
 
         validateRequiredFields(root);
 
         String version = root.get("version").getAsString();
-        validateVersion(version);
         int currentPlayerIndex = root.get("currentPlayerIndex").getAsInt();
         boolean gameOver = root.get("gameOver").getAsBoolean();
         int playerCount;
@@ -91,7 +88,6 @@ public class GameLoader {
                 bankStock.put(type, BankStorage.INITIAL_PER_TYPE);
             }
         }
-        validateBankStock(bankStock);
 
         List<String> playerNames = new ArrayList<>();
         List<Map<ResourceType, Integer>> playerResources = new ArrayList<>();
@@ -120,8 +116,6 @@ public class GameLoader {
             playerUsedKnights.add(p.has("usedKnights") ? p.get("usedKnights").getAsInt() : 0);
             playerLongestRoads.add(p.has("longestRoad") ? p.get("longestRoad").getAsInt() : 0);
         }
-        validatePlayerData(playerCount, playerNames, playerResources, playerCardTypeIds,
-                playerUsedKnights, playerLongestRoads);
 
         int deckInitialSize = 0;
         List<String> deckCardTypeIds = new ArrayList<>();
@@ -134,7 +128,6 @@ public class GameLoader {
                 }
             }
         }
-        validateDeckData(deckInitialSize, deckCardTypeIds);
 
         int tileCount = 0;
         List<Integer> tileX = new ArrayList<>();
@@ -157,7 +150,6 @@ public class GameLoader {
                 }
             }
         }
-        validateTileData(tileCount, tileX, tileY, tileTerrain, tileTokens, tileHasRobber);
 
         int robberX = -1;
         int robberY = -1;
@@ -191,7 +183,6 @@ public class GameLoader {
                 harborCorners.add(corners);
             }
         }
-        validateHarborData(harborX, harborY, harborTypes, harborTileX, harborTileY, harborCorners);
 
         List<Integer> buildingIntersectionIndices = new ArrayList<>();
         List<String> buildingTypes = new ArrayList<>();
@@ -204,7 +195,6 @@ public class GameLoader {
                 buildingOwnerIndices.add(b.has("ownerIndex") ? b.get("ownerIndex").getAsInt() : -1);
             }
         }
-        validateBuildingData(playerCount, buildingIntersectionIndices, buildingTypes, buildingOwnerIndices);
 
         List<String> pluginPaths = new ArrayList<>();
         if (root.has("plugins")) {
@@ -408,14 +398,6 @@ public class GameLoader {
         return null;
     }
 
-    private JsonObject parseRootObject(Reader reader) {
-        JsonElement root = JsonParser.parseReader(reader);
-        if (root == null || !root.isJsonObject()) {
-            throw new IllegalArgumentException("save file root must be a JSON object");
-        }
-        return root.getAsJsonObject();
-    }
-
     private void validateRequiredFields(JsonObject root) {
         requireField(root, "version");
         requireField(root, "currentPlayerIndex");
@@ -432,12 +414,6 @@ public class GameLoader {
         }
     }
 
-    private void validateVersion(String version) {
-        if (!SaveManager.SAVE_VERSION.equals(version)) {
-            throw new IllegalArgumentException("unsupported save version: " + version);
-        }
-    }
-
     private void validateMetadata(int playerCount, int currentPlayerIndex, boolean gameOver, int winnerIndex) {
         if (playerCount <= 0) {
             throw new IllegalArgumentException("playerCount must be positive");
@@ -450,164 +426,6 @@ public class GameLoader {
         }
         if (gameOver && winnerIndex == -1) {
             throw new IllegalArgumentException("game over save must include winnerIndex");
-        }
-    }
-
-    private void validateBankStock(Map<ResourceType, Integer> bankStock) {
-        for (ResourceType type : ResourceType.values()) {
-            int amount = bankStock.getOrDefault(type, BankStorage.INITIAL_PER_TYPE);
-            if (amount < 0 || amount > BankStorage.INITIAL_PER_TYPE) {
-                throw new IllegalArgumentException("invalid bank stock for " + type + ": " + amount);
-            }
-        }
-    }
-
-    private void validatePlayerData(
-            int playerCount,
-            List<String> playerNames,
-            List<Map<ResourceType, Integer>> playerResources,
-            List<List<String>> playerCardTypeIds,
-            List<Integer> playerUsedKnights,
-            List<Integer> playerLongestRoads
-    ) {
-        requireSize(playerNames, playerCount, "player names");
-        requireSize(playerResources, playerCount, "player resources");
-        requireSize(playerCardTypeIds, playerCount, "player card lists");
-        requireSize(playerUsedKnights, playerCount, "player used knights");
-        requireSize(playerLongestRoads, playerCount, "player longest roads");
-
-        for (int i = 0; i < playerCount; i++) {
-            if (playerNames.get(i) == null || playerNames.get(i).isBlank()) {
-                throw new IllegalArgumentException("player name must not be blank at index " + i);
-            }
-            for (ResourceType type : ResourceType.values()) {
-                int amount = playerResources.get(i).getOrDefault(type, 0);
-                if (amount < 0) {
-                    throw new IllegalArgumentException("negative player resource at index " + i + ": " + type);
-                }
-            }
-            if (playerUsedKnights.get(i) < 0) {
-                throw new IllegalArgumentException("usedKnights must not be negative at player index " + i);
-            }
-            if (playerLongestRoads.get(i) < 0) {
-                throw new IllegalArgumentException("longestRoad must not be negative at player index " + i);
-            }
-        }
-    }
-
-    private void validateDeckData(int deckInitialSize, List<String> deckCardTypeIds) {
-        if (deckInitialSize < 0) {
-            throw new IllegalArgumentException("deck initialSize must not be negative");
-        }
-        if (deckCardTypeIds.size() > deckInitialSize) {
-            throw new IllegalArgumentException("deck remaining cards exceed initialSize");
-        }
-        if (deckCardTypeIds.stream().anyMatch(typeId -> typeId == null || typeId.isBlank())) {
-            throw new IllegalArgumentException("deck card type id must not be blank");
-        }
-    }
-
-    private void validateTileData(
-            int tileCount,
-            List<Integer> tileX,
-            List<Integer> tileY,
-            List<String> tileTerrain,
-            List<Integer> tileTokens,
-            List<Boolean> tileHasRobber
-    ) {
-        requireSize(tileX, tileCount, "tile x coordinates");
-        requireSize(tileY, tileCount, "tile y coordinates");
-        requireSize(tileTerrain, tileCount, "tile terrain values");
-        requireSize(tileTokens, tileCount, "tile tokens");
-        requireSize(tileHasRobber, tileCount, "tile robber flags");
-
-        Set<String> coordinates = new HashSet<>();
-        int robberCount = 0;
-        for (int i = 0; i < tileCount; i++) {
-            String coordinateKey = tileX.get(i) + "," + tileY.get(i);
-            if (!coordinates.add(coordinateKey)) {
-                throw new IllegalArgumentException("duplicate tile coordinate in save: " + coordinateKey);
-            }
-            validateEnumValue(TerrainType.class, tileTerrain.get(i), "tile terrain at index " + i);
-            if (tileTokens.get(i) < 0) {
-                throw new IllegalArgumentException("tile token must not be negative at index " + i);
-            }
-            if (tileHasRobber.get(i)) {
-                robberCount++;
-            }
-        }
-        if (robberCount > 1) {
-            throw new IllegalArgumentException("save file must not contain more than one robber tile");
-        }
-    }
-
-    private void validateHarborData(
-            List<Integer> harborX,
-            List<Integer> harborY,
-            List<String> harborTypes,
-            List<Integer> harborTileX,
-            List<Integer> harborTileY,
-            List<List<String>> harborCorners
-    ) {
-        int harborCount = harborTypes.size();
-        requireSize(harborX, harborCount, "harbor x coordinates");
-        requireSize(harborY, harborCount, "harbor y coordinates");
-        requireSize(harborTileX, harborCount, "harbor tile x coordinates");
-        requireSize(harborTileY, harborCount, "harbor tile y coordinates");
-        requireSize(harborCorners, harborCount, "harbor corners");
-
-        for (int i = 0; i < harborCount; i++) {
-            validateEnumValue(HarborType.class, harborTypes.get(i), "harbor type at index " + i);
-            for (String corner : harborCorners.get(i)) {
-                validateEnumValue(Tile.Corner.class, corner, "harbor corner at index " + i);
-            }
-        }
-    }
-
-    private void validateBuildingData(
-            int playerCount,
-            List<Integer> buildingIntersectionIndices,
-            List<String> buildingTypes,
-            List<Integer> buildingOwnerIndices
-    ) {
-        int buildingCount = buildingTypes.size();
-        requireSize(buildingIntersectionIndices, buildingCount, "building intersection indices");
-        requireSize(buildingOwnerIndices, buildingCount, "building owner indices");
-
-        for (int i = 0; i < buildingCount; i++) {
-            if (buildingIntersectionIndices.get(i) < 0) {
-                throw new IllegalArgumentException("building intersectionIndex must not be negative at index " + i);
-            }
-            int ownerIndex = buildingOwnerIndices.get(i);
-            if (ownerIndex < 0 || ownerIndex >= playerCount) {
-                throw new IllegalArgumentException("building ownerIndex is outside player count at index " + i);
-            }
-            if (!isKnownBuildingName(buildingTypes.get(i))) {
-                throw new IllegalArgumentException("unknown building type at index " + i + ": " + buildingTypes.get(i));
-            }
-        }
-    }
-
-    private boolean isKnownBuildingName(String buildingName) {
-        return "Watch Post".equals(buildingName)
-                || "Laboratorium".equals(buildingName)
-                || "Transport Pipe".equals(buildingName);
-    }
-
-    private <T> void requireSize(List<T> values, int expectedSize, String name) {
-        if (values.size() != expectedSize) {
-            throw new IllegalArgumentException(name + " size does not match expected size " + expectedSize);
-        }
-    }
-
-    private <E extends Enum<E>> void validateEnumValue(Class<E> enumType, String value, String label) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(label + " must not be blank");
-        }
-        try {
-            Enum.valueOf(enumType, value);
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("invalid " + label + ": " + value, e);
         }
     }
 
