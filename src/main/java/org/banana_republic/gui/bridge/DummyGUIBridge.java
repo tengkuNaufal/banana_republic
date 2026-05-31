@@ -12,12 +12,12 @@ import java.util.List;
 public class DummyGUIBridge implements GUIBridge {
 
     private static final String[] COLORS = {
-        "#E8C42A",
-        "#2A7FE8",
         "#E84C2A",
+        "#2A7FE8",
+        "#E8C42A",
         "#2AE87F"
     };
-
+ 
     @Override
     public LobbyStateDTO getLobbyState() {
         return new LobbyStateDTO(
