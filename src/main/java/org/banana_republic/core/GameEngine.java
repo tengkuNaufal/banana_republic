@@ -24,6 +24,7 @@ import org.banana_republic.card.KnightCard;
 import org.banana_republic.card.MonopolyCard;
 import org.banana_republic.card.RoadBuildingCard;
 import org.banana_republic.card.VictoryPointCard;
+import org.banana_republic.core.action.Action;
 import org.banana_republic.core.action.DomesticTradeManager;
 import org.banana_republic.core.action.MaritimeTradeManager;
 import org.banana_republic.core.resource.ResourceManager;
@@ -52,6 +53,8 @@ public class GameEngine {
     private final ScoreManager scoreManager;
     private final MaritimeTradeManager maritimeTradeManager;
     private final DomesticTradeManager domesticTradeManager;
+
+    private final Map<Player, PlayerStrategy> botStrategies = new LinkedHashMap<>();
 
     private int lastRoll;
 
@@ -420,6 +423,105 @@ public class GameEngine {
             scores.put(player, getScore(player));
         }
         return scores;
+    }
+
+    public void registerBotStrategy(Player player, PlayerStrategy strategy) {
+        Objects.requireNonNull(player, "player must not be null");
+        Objects.requireNonNull(strategy, "strategy must not be null");
+        botStrategies.put(player, strategy);
+    }
+
+    public boolean isBotPlayer(Player player) {
+        return botStrategies.containsKey(player);
+    }
+
+    public synchronized void runBotTurnIfNeeded() {
+        if (getPhase() != TurnPhase.ROLL_DICE) {
+            return;
+        }
+        PlayerStrategy strategy = botStrategies.get(getCurrentPlayer());
+        if (strategy == null) {
+            return;
+        }
+        executeBotTurn(strategy);
+    }
+
+    private void executeBotTurn(PlayerStrategy strategy) {
+        int roll = rollDice();
+        if (roll == ROBBER_ROLL) {
+            handleBotDiscard();
+            handleBotRobberMove();
+        }
+
+        if (getPhase() != TurnPhase.TRADE_BUILD) {
+            return;
+        }
+
+        int maxActions = 30;
+        int failCount = 0;
+        for (int i = 0; i < maxActions && getPhase() == TurnPhase.TRADE_BUILD; i++) {
+            Action action = strategy.takeTurn(state);
+            if (action == null) {
+                break;
+            }
+            try {
+                action.execute(this);
+                failCount = 0;
+            } catch (Exception e) {
+                System.err.println("Bot action failed: " + e.getMessage());
+                if (++failCount >= 3) {
+                    break;
+                }
+            }
+        }
+
+        if (getPhase() == TurnPhase.TRADE_BUILD) {
+            endTurn();
+        }
+    }
+
+    private void handleBotDiscard() {
+        if (getPhase() != TurnPhase.DISCARD) {
+            return;
+        }
+        Map<Player, Integer> requirements = getDiscardRequirements();
+        Map<Player, ResourceBundle> discards = new LinkedHashMap<>();
+        for (Map.Entry<Player, Integer> entry : requirements.entrySet()) {
+            discards.put(entry.getKey(), buildAutoDiscard(entry.getKey(), entry.getValue()));
+        }
+        applyDiscards(discards);
+    }
+
+    private ResourceBundle buildAutoDiscard(Player player, int count) {
+        ResourceBundle.Builder builder = new ResourceBundle.Builder();
+        int remaining = count;
+        for (ResourceType type : ResourceType.values()) {
+            if (remaining <= 0) {
+                break;
+            }
+            int toDiscard = Math.min(player.getResourceCount(type), remaining);
+            if (toDiscard > 0) {
+                builder.add(type, toDiscard);
+                remaining -= toDiscard;
+            }
+        }
+        return builder.build();
+    }
+
+    private void handleBotRobberMove() {
+        if (getPhase() != TurnPhase.ROBBER_MOVE) {
+            return;
+        }
+        Board board = state.getBoard();
+        HexCoordinate currentRobber = board.getRobberTile().getHexCoordinate();
+        HexCoordinate target = board.getTiles().stream()
+            .map(Tile::getHexCoordinate)
+            .filter(coord -> !coord.equals(currentRobber))
+            .findFirst()
+            .orElse(null);
+        if (target != null) {
+            moveRobberAndSteal(target, null);
+        }
     }
 
     public GameStorage getState() {

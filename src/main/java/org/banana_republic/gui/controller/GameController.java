@@ -18,6 +18,7 @@ import org.banana_republic.gui.dto.GameStateDTO;
 import org.banana_republic.gui.dto.IntersectionRenderDTO;
 import org.banana_republic.gui.dto.PathRenderDTO;
 import org.banana_republic.gui.dto.PlayerSummaryDTO;
+import org.banana_republic.gui.dto.TileRenderDTO;
 import org.banana_republic.gui.scene.SceneManager;
 
 import javafx.animation.KeyFrame;
@@ -107,6 +108,7 @@ public class GameController {
         );
         loadCardImages();
         build();
+        refreshUI();   // sinkronkan state awal + aktifkan mode SETUP bila perlu
         startTimerTimeline();
     }
 
@@ -130,7 +132,24 @@ public class GameController {
         refreshLogbook(cachedState);
         refreshResourceBar(cachedState.activePlayer());
         refreshPhaseArea(bridge.getTurnPhase());
+        maybeAutoSetupMode();
         boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
+    }
+
+    // Selama fase SETUP, masuk otomatis ke mode build yang tepat (Pos Pantau lalu Pipa)
+    // sehingga pemain cukup mengklik titik lalu jalur — tanpa menekan tombol mode dulu.
+    private void maybeAutoSetupMode() {
+        if (!"SETUP".equals(bridge.getTurnPhase())) return;
+        Set<Integer> posts = bridge.getValidWatchPostIntersections();
+        if (!posts.isEmpty()) {
+            currentMode  = BuildMode.WATCHPOST;
+            validIndices = posts;
+        } else {
+            currentMode  = BuildMode.PIPE;
+            validIndices = bridge.getValidPipePaths();
+        }
+        hoveredIndex = null;
+        updateBuildButtonStyles();
     }
 
     private void refreshAfterDialogAction() {
@@ -670,7 +689,9 @@ public class GameController {
     private Label makeBuildBtn(String text, BuildMode mode) {
         Label btn = new Label(text);
         btn.setOnMouseClicked(e -> {
-            if (!"TRADE_BUILD".equals(bridge.getTurnPhase())) return;
+            String phase = bridge.getTurnPhase();
+            // Build aktif saat fase TRADE_BUILD, juga saat SETUP (penempatan awal interaktif).
+            if (!"TRADE_BUILD".equals(phase) && !"SETUP".equals(phase)) return;
             enterOrToggleBuildMode(mode);
         });
         return btn;
@@ -766,11 +787,12 @@ public class GameController {
     // Shows rollDiceArea or tradeBuildArea depending on current phase.
     private void refreshPhaseArea(String phase) {
         boolean isRollPhase = "ROLL_DICE".equals(phase);
-        boolean isTradeBuildPhase = "TRADE_BUILD".equals(phase);
+        // Build area juga tampil saat SETUP agar pemain bisa menempatkan Pos Pantau & Pipa awal.
+        boolean isBuildPhase = "TRADE_BUILD".equals(phase) || "SETUP".equals(phase);
         rollDiceArea.setVisible(isRollPhase);
         rollDiceArea.setManaged(isRollPhase);
-        tradeBuildArea.setVisible(isTradeBuildPhase);
-        tradeBuildArea.setManaged(isTradeBuildPhase);
+        tradeBuildArea.setVisible(isBuildPhase);
+        tradeBuildArea.setManaged(isBuildPhase);
     }
 
     // ── Build button styles ───────────────────────────────────────────────
@@ -808,9 +830,25 @@ public class GameController {
             timerValLabel.setText(formatTimer(remaining));
             boolean warn = remaining <= TIMER_WARN_SEC && remaining > 0;
             timerValLabel.getStyleClass().setAll(warn ? "gm-timer-value-warn" : "gm-timer-value");
+            // Timer habis saat giliran build → akhiri giliran & tampilkan Transisi Turn.
+            if (remaining <= 0 && "TRADE_BUILD".equals(bridge.getTurnPhase())) {
+                onTimerExpired();
+            }
         }));
         timerTimeline.setCycleCount(Timeline.INDEFINITE);
         timerTimeline.play();
+    }
+
+    private void onTimerExpired() {
+        if (timerTimeline != null) timerTimeline.stop();
+        exitBuildMode();
+        bridge.endTurn();
+        javafx.animation.FadeTransition ft =
+            new javafx.animation.FadeTransition(Duration.millis(280), root);
+        ft.setFromValue(1.0);
+        ft.setToValue(0.0);
+        ft.setOnFinished(ev -> SceneManager.getInstance().showTurnTransition());
+        ft.play();
     }
 
     // ── Dice popup — shown briefly on board after a roll ────────────────────

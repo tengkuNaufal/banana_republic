@@ -10,11 +10,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.Stack;
 
+import org.banana_republic.audio.AudioEngine;
+import org.banana_republic.audio.SfxEvent;
 import org.banana_republic.board.map.StandardMapGenerator;
 import org.banana_republic.card.CardDeck;
 import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.core.GameEngine;
 import org.banana_republic.core.GameStorage;
+import org.banana_republic.core.PlayerStrategy;
+import org.banana_republic.core.external.BotPluginLoader;
 import org.banana_republic.core.external.GameLoader;
 import org.banana_republic.core.external.PluginLoader;
 import org.banana_republic.core.external.SaveManager;
@@ -56,6 +60,7 @@ public class DummyGUIBridge implements GUIBridge {
     };
 
     private static final HexLayout LAYOUT = new HexLayout(46.0, 280.0, 300.0);
+    private static final double HARBOR_SEA_OFFSET = LAYOUT.size * 1.05;
     private static final int HAND_LIMIT = 7;
 
     private String phase = "ROLL_DICE";
@@ -141,6 +146,38 @@ public class DummyGUIBridge implements GUIBridge {
     @Override
     public void startGame(LobbyConfigDTO config) {
         System.out.println("[DummyGUIBridge] startGame: " + config.players().size() + " players");
+
+        if (config.botPluginPath() != null) {
+            try {
+                List<PlayerStrategy> strategies = BotPluginLoader.loadFromJar(
+                    java.nio.file.Path.of(config.botPluginPath())
+                );
+                System.out.println("[DummyGUIBridge] Loaded " + strategies.size() + " bot strategy(ies)");
+
+                // Buat map nama → strategi untuk lookup cepat
+                java.util.Map<String, PlayerStrategy> byName = new java.util.LinkedHashMap<>();
+                for (PlayerStrategy s : strategies) {
+                    byName.put(s.getClass().getSimpleName(), s);
+                }
+
+                // Pasangkan strategi sesuai pilihan per player di lobby
+                java.util.Map<Integer, String> selection = config.botStrategyNames();
+                for (PlayerSlotDTO slot : config.players()) {
+                    if (!slot.isBot()) continue;
+                    String chosen = (selection != null) ? selection.get(slot.index()) : null;
+                    PlayerStrategy strategy = (chosen != null && byName.containsKey(chosen))
+                        ? byName.get(chosen)
+                        : (!strategies.isEmpty() ? strategies.get(0) : null);
+                    if (strategy != null) {
+                        // real bridge: engine.registerBotStrategy(players.get(slot.index()), strategy)
+                        System.out.println("[DummyGUIBridge] Slot \"" + slot.name()
+                            + "\" → strategy: " + strategy.getClass().getSimpleName());
+                    }
+                }
+            } catch (Exception e) {
+                System.err.println("[DummyGUIBridge] Failed to load bot plugin: " + e.getMessage());
+            }
+        }
     }
 
     @Override
@@ -148,7 +185,7 @@ public class DummyGUIBridge implements GUIBridge {
         List<TileRenderDTO>         tiles         = buildTiles();
         List<IntersectionRenderDTO> intersections = buildDummyIntersections(tiles);
         List<PathRenderDTO>         paths         = buildDummyPaths(tiles);
-        List<HarborRenderDTO>       harbors       = buildHarbors();
+        List<HarborRenderDTO>       harbors       = buildHarbors(tiles);
         List<PlayerSummaryDTO>      players       = buildDummyPlayers();
         ActivePlayerDTO             active        = buildDummyActivePlayer();
         return new GameStateDTO(tiles, intersections, paths, harbors, players, active, List.copyOf(logbook));
@@ -169,6 +206,7 @@ public class DummyGUIBridge implements GUIBridge {
     @Override
     public int rollDice(int d1, int d2) {
         System.out.println("[DummyGUIBridge] rollDice manual: " + d1 + "+" + d2);
+        AudioEngine.getInstance().playSfx(SfxEvent.DICE_ROLL);
         int total = d1 + d2;
         addLog(DUMMY_NAMES[activePlayerIndex] + " rolled a " + total + ".");
         if (total == 7) {
@@ -192,6 +230,7 @@ public class DummyGUIBridge implements GUIBridge {
     @Override
     public void endTurn() {
         System.out.println("[DummyGUIBridge] endTurn");
+        AudioEngine.getInstance().playSfx(SfxEvent.TURN_END);
         previousPlayerName = DUMMY_NAMES[activePlayerIndex % DUMMY_NAMES.length];
         activePlayerIndex  = (activePlayerIndex + 1) % DUMMY_NAMES.length;
         turnNumber++;
@@ -218,18 +257,21 @@ public class DummyGUIBridge implements GUIBridge {
     @Override
     public void buildPipe(int pathIndex) {
         System.out.println("[DummyGUIBridge] buildPipe at path " + pathIndex);
+        AudioEngine.getInstance().playSfx(SfxEvent.BUILD);
         addLog(DUMMY_NAMES[activePlayerIndex] + " built a Transport Pipe.");
     }
 
     @Override
     public void buildWatchPost(int intersectionIndex) {
         System.out.println("[DummyGUIBridge] buildWatchPost at intersection " + intersectionIndex);
+        AudioEngine.getInstance().playSfx(SfxEvent.BUILD);
         addLog(DUMMY_NAMES[activePlayerIndex] + " built a Watch Post.");
     }
 
     @Override
     public void buildLab(int intersectionIndex) {
         System.out.println("[DummyGUIBridge] buildLab at intersection " + intersectionIndex);
+        AudioEngine.getInstance().playSfx(SfxEvent.BUILD);
         addLog(DUMMY_NAMES[activePlayerIndex] + " upgraded a Watch Post into a Lab.");
     }
 
@@ -317,6 +359,21 @@ public class DummyGUIBridge implements GUIBridge {
     }
 
     @Override
+    public void moveRobber(int coordX, int coordY) {
+        System.out.println("[DummyGUIBridge] moveRobber to (" + coordX + "," + coordY + ")");
+    }
+
+    @Override
+    public void buyExperimentCard() {
+        System.out.println("[DummyGUIBridge] buyExperimentCard");
+    }
+
+    @Override
+    public Map<String, Integer> getBankResources() {
+        return resourceMap(19, 19, 19, 19, 19);
+    }
+
+    @Override
     public List<StealTargetDTO> getStealTargets() {
         if (!"ROBBER_MOVE".equals(phase)) {
             return Collections.emptyList();
@@ -337,6 +394,7 @@ public class DummyGUIBridge implements GUIBridge {
         if (!"ROBBER_MOVE".equals(phase)) {
             throw new IllegalStateException("Steal can only be confirmed during ROBBER_MOVE phase");
         }
+        AudioEngine.getInstance().playSfx(SfxEvent.STEAL);
         if (targetPlayerIndex >= 0) {
             if (targetPlayerIndex >= resourceHands.size() || targetPlayerIndex == activePlayerIndex) {
                 throw new IllegalArgumentException("Invalid steal target");
@@ -538,7 +596,7 @@ public class DummyGUIBridge implements GUIBridge {
         return tiles;
     }
 
-    private List<HarborRenderDTO> buildHarbors() {
+    private List<HarborRenderDTO> buildHarbors(List<TileRenderDTO> tiles) {
         Object[][] raw = {
             { 0,-3, "GENERIC_3_1" },
             { 2,-3, "WHEAT_2_1"   },
@@ -553,9 +611,40 @@ public class DummyGUIBridge implements GUIBridge {
         List<HarborRenderDTO> harbors = new ArrayList<>();
         for (Object[] h : raw) {
             double[] pos = LAYOUT.tileCenter((int)h[0], (int)h[1]);
-            harbors.add(new HarborRenderDTO((String)h[2], pos[0], pos[1]));
+            pos = pushHarborToSea(pos);
+            harbors.add(new HarborRenderDTO((String)h[2], pos[0], pos[1], nearestAccessPoints(pos, tiles)));
         }
         return harbors;
+    }
+
+    private double[] pushHarborToSea(double[] pos) {
+        double dx = pos[0] - LAYOUT.cx;
+        double dy = pos[1] - LAYOUT.cy;
+        double len = Math.hypot(dx, dy);
+        if (len < 1e-6) return pos;
+        return new double[]{
+            pos[0] + dx / len * HARBOR_SEA_OFFSET,
+            pos[1] + dy / len * HARBOR_SEA_OFFSET
+        };
+    }
+
+    private List<double[]> nearestAccessPoints(double[] pos, List<TileRenderDTO> tiles) {
+        List<double[]> corners = new ArrayList<>();
+        for (TileRenderDTO tile : tiles) {
+            for (double[] corner : LAYOUT.hexCorners(tile.px(), tile.py())) {
+                if (isNewPoint(corners, corner[0], corner[1])) {
+                    corners.add(new double[]{corner[0], corner[1]});
+                }
+            }
+        }
+        corners.sort((a, b) -> Double.compare(distanceSq(pos, a), distanceSq(pos, b)));
+        return corners.size() <= 2 ? corners : List.of(corners.get(0), corners.get(1));
+    }
+
+    private double distanceSq(double[] a, double[] b) {
+        double dx = a[0] - b[0];
+        double dy = a[1] - b[1];
+        return dx * dx + dy * dy;
     }
 
     private List<IntersectionRenderDTO> buildDummyIntersections(List<TileRenderDTO> tiles) {

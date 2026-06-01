@@ -5,6 +5,8 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
+import org.banana_republic.audio.AudioEngine;
+import org.banana_republic.audio.BgmTrack;
 import org.banana_republic.gui.bridge.GUIBridge;
 import org.banana_republic.gui.controller.DiscardCardDialogController;
 import org.banana_republic.gui.controller.ExperimentCardsDialogController;
@@ -54,6 +56,7 @@ public class SceneManager {
     }
 
     public void showMainMenu() {
+        AudioEngine.getInstance().playBGM(BgmTrack.MAIN_MENU);
         switchScene(SceneFactory.createMainMenu());
     }
 
@@ -63,6 +66,7 @@ public class SceneManager {
 
     // Dipanggil dari LobbyController setelah startGame() sukses.
     public void showGame() {
+        AudioEngine.getInstance().playBGM(BgmTrack.GAME);
         switchScene(SceneFactory.createGame(bridge));
     }
 
@@ -74,6 +78,7 @@ public class SceneManager {
     // Dipanggil dari VictoryDeclarationController setelah pemain mengkonfirmasi kemenangan,
     // atau langsung dari layar Game saat permainan berakhir.
     public void showGameResult() {
+        AudioEngine.getInstance().playBGM(BgmTrack.VICTORY);
         switchScene(SceneFactory.createGameResult(bridge));
     }
 
@@ -180,6 +185,7 @@ public class SceneManager {
     }
 
     private void switchScene(Scene scene) {
+        AudioEngine.getInstance().stopAllSfx();
         activeDialogOverlay = null;
         primaryStage.setScene(scene);
         if (!primaryStage.isShowing()) primaryStage.show();

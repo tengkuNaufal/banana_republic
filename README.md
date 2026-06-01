@@ -1,83 +1,168 @@
-[![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/FE4lxIC7)
-# Template Tugas Besar 2
+# Banana Republic
 
-## Prerequisites
+Banana Republic adalah game board berbasis JavaFX yang terinspirasi dari mekanik resource management, pembangunan jalur, pembangunan pos, perdagangan, kartu eksperimen, dan pencurian resource saat Nimon Ungu aktif. Project ini dibuat untuk Tugas Besar 2 IF2010/OOP. Aplikasi memiliki backend game engine, model board, sistem resource, sistem skor, save/load JSON, plugin kartu eksperimen, dan GUI JavaFX.
 
-- IntelliJ IDEA (Sangat disarankan, karena mempermudah hidup kalian wkwkwk)
-- Java Development Kit (JDK) 8 or higher (disarankan pilih sdk terbaru yang compatible dengan sdk javaFX)
-- Apache Maven
-- JavaFX SDK
+<img width="900" height="600" alt="Color Blocke (1)" src="https://github.com/user-attachments/assets/7a6a5b94-dc36-44ef-b011-2593b3366702" />
 
-## Installation (Jika tidak menggunakan IntelliJ, bisa install dan setup sendiri. Jangan lupa setup maven dlu ya)
 
-1. **Download JavaFX SDK:**
+## Fitur Utama
 
-   Pakai curl, download JavaFX SDK. Untuk memudahkan, pastikan lakukan command ini pada folder `app/` bukan pada root directory.
-   source: https://gluonhq.com/products/javafx/
-   ```bash
-   curl -L "https://download2.gluonhq.com/openjfx/21.0.2/openjfx-21.0.2_linux-x64_bin-sdk.zip" -o javafx-sdk.zip
-   ```
+- Lobby untuk mengatur jumlah pemain, nama pemain, dan warna pemain.
+- Render board hex dengan terrain, token angka, harbor, intersection, path, bangunan, dan Nimon Ungu.
+- Giliran pemain dengan fase `ROLL_DICE`, `DISCARD`, `ROBBER_MOVE`, `TRADE_BUILD`, dan `GAME_OVER`.
+- Lempar dadu manual maupun acak.
+- Produksi resource berdasarkan token tile.
+- Pembangunan:
+  - Pipa Transportasi.
+  - Pos Pantau.
+  - Upgrade ke Laboratorium.
+- Domestic trade antar pemain.
+- Maritime trade melalui harbor.
+- Kartu Eksperimen/Development Card.
+- Discard resource saat total dadu 7.
+- Pemindahan Nimon Ungu dan pencurian resource.
+- Save/load game dalam format JSON.
+- Plugin loader untuk kartu eksperimen tambahan.
+- Tampilan hasil akhir permainan.
 
-2. **Unzip JavaFX SDK**
+## Teknologi
 
-   Setelah download berhasil, unzip sdk.
+- Java 21
+- JavaFX 21.0.2
+- Maven
+- Gson
+- JUnit 5
+- TestFX/Monocle untuk pengujian headless
 
-   ```bash
-   unzip javafx-sdk.zip
-   ```
+## Struktur Project
 
-3. **Set Path Variable untuk JavaFX SDK:**
+```text
+src/main/java/org/banana_republic
+|-- App.java                         # Entry point JavaFX
+|-- board/                           # Board, tile, path, intersection, harbor
+|-- board/building/                  # WatchPost, Laboratorium, TransportPipe
+|-- board/map/                       # Generator map standard
+|-- card/                            # Kartu eksperimen/development card
+|-- core/                            # GameEngine, GameStorage, turn manager
+|-- core/action/                     # Placement dan trade manager
+|-- core/external/                   # Save/load dan plugin loader
+|-- core/resource/                   # Resource dan score manager
+|-- gui/                             # GUI JavaFX
+|   |-- board/                       # Canvas board
+|   |-- bridge/                      # Kontrak GUI-backend
+|   |-- controller/                  # Controller tiap scene/dialog
+|   |-- dto/                         # Data transfer object GUI
+|   `-- scene/                       # Scene manager/factory
+|-- player/                          # Player dan inventory
+|-- resource/                        # ResourceType, bank, bundle
+`-- utils/                           # Exception/utilitas
+```
 
-   Set `PATH_TO_FX` env variable
+Resource GUI berada di:
 
-   ```bash
-   export PATH_TO_FX="$PWD/javafx-sdk-21.0.2/lib"
-   ```
+```text
+src/main/resources
+|-- assets/
+|   |-- fonts/
+|   |-- images/
+|   `-- video/
+`-- css/
+```
 
-4. **Compile Aplikasi**
+## Prasyarat
 
-   Untuk membuat runnable JAR file, gunakan command berikut.
+Pastikan sudah terpasang:
 
-   ```bash
-   mvn package
-   ```
+- JDK 21 atau lebih baru.
+- Apache Maven.
 
-   Jar file akan berada di folder `target/`. Jalankan jar file dengan command berikut.
+JavaFX sudah dideklarasikan sebagai dependency Maven, jadi tidak perlu mengunduh JavaFX SDK secara manual untuk menjalankan lewat Maven.
 
-   ```bash
-   java --module-path $PATH_TO_FX --add-modules javafx.controls,javafx.fxml -jar target/courier-app-1.0-SNAPSHOT.jar
-   ```
+## Cara Menjalankan
 
-5. **Menjalankan Unit Testing**
+Jalankan aplikasi dengan JavaFX Maven Plugin:
 
-   Untuk menjalankan unit testing, gunakan command berikut.
+```bash
+mvn javafx:run
+```
 
-   ```bash
-   mvn test -Djava.awt.headless=true -Dtestfx.robot=glass -Dglass.platform=Monocle -Dmonocle.platform=Headless -Dprism.order=sw
-   ```
+Atau build project:
 
-## Common Problems
+```bash
+mvn package
+```
 
-1. Rendering Issue untuk MacOS Apple Silicon (Development)
+File hasil build akan tersedia di folder `target/`.
 
-   Seharusnya ini tidak terjadi karena seharusnya menggunakan lingkungan Linux, tetapi jika kalian ada yang memakai MacOS untuk development (tidak disarankan), ini beberapa fix yang bisa dilakukan, download JavaFX SDK dengan `arch64`.
+## Cara Menjalankan Test
 
-   **Cek arsitektur sistem:**
-   ```bash
-   <!-- Cek apakah sistem menggunakan ARM architecture (Apple Silicon) -->
-   uname -m
-   ```
+```bash
+mvn test
+```
 
-   ```bash
-   <!-- Download JavaFX SDK untuk Apple Silicon (M1/M2/M3) -->
-   curl -L "https://download2.gluonhq.com/openjfx/21.0.2/openjfx-21.0.2_osx-aarch64_bin-sdk.zip" -o javafx-sdk.zip
+Konfigurasi headless untuk TestFX/Monocle sudah ada di `pom.xml`.
 
-   <!-- Unzip file -->
-   unzip javafx-sdk.zip
+## Cara Bermain Singkat
 
-   <!-- Set path -->
-   export PATH_TO_FX="$PWD/javafx-sdk-21.0.2/lib"
+1. Jalankan aplikasi.
+2. Masuk ke lobby dan isi nama pemain.
+3. Klik `START GAME`.
+4. Pada giliran pemain aktif, lakukan roll dice.
+5. Jika hasil dadu menghasilkan resource, pemain mendapat resource sesuai bangunan yang berada di sekitar tile token tersebut.
+6. Pada fase build/trade, pemain dapat:
+   - membangun pipa,
+   - membangun Pos Pantau,
+   - upgrade ke Laboratorium,
+   - melakukan trade,
+   - memainkan kartu eksperimen,
+   - menyimpan game.
+7. Jika total dadu adalah 7:
+   - pemain yang melebihi batas kartu harus discard,
+   - Nimon Ungu dipindahkan,
+   - pemain aktif dapat mencuri resource dari target valid.
+8. Pemain menang saat mencapai poin kemenangan sesuai aturan game.
 
-   <!-- Jalankan aplikasi dengan tambahan flag berikut -->
-   java --module-path $PATH_TO_FX --add-modules javafx.controls,javafx.fxml -Dprism.order=sw -jar target/courier-app-1.0-SNAPSHOT.jar
-   ```
+## Save dan Load
+
+Game dapat disimpan ke file JSON melalui tombol save di GUI. Loader membaca kembali state board, pemain, resource, turn, deck, harbor, dan plugin metadata yang tersimpan.
+
+Komponen terkait:
+
+- `SaveManager`
+- `GameLoader`
+- `GameStorage`
+- `GameEngine`
+
+## Plugin
+
+Project menyediakan mekanisme untuk memuat plugin kartu eksperimen dari file `.jar`.
+
+Komponen terkait:
+
+- `PluginLoader`
+- `ExperimentCard`
+- `SettingsPluginsDialogController`
+
+Plugin kartu harus menyediakan implementasi `ExperimentCard` agar dapat dikenali oleh loader.
+
+## Catatan Developer
+
+- GUI berkomunikasi dengan backend melalui interface `GUIBridge`.
+- DTO di package `gui.dto` menjadi batas data antara controller GUI dan backend.
+- Board dirender menggunakan `BoardCanvas`, bukan banyak node JavaFX, agar render lebih ringan.
+- Map default didefinisikan di `StandardMapGenerator`.
+- Logic utama game berada di `GameEngine`.
+
+## Troubleshooting
+
+Jika `mvn clean` gagal menghapus file video di `target/classes/assets/video/splash.mp4`, kemungkinan aplikasi JavaFX masih berjalan dan mengunci file tersebut. Tutup proses aplikasi, lalu jalankan ulang:
+
+```bash
+mvn clean test
+```
+
+Jika JavaFX gagal render di beberapa environment, coba jalankan dengan software rendering:
+
+```bash
+mvn javafx:run -Dprism.order=sw
+```
