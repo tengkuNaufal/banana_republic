@@ -70,6 +70,10 @@ public class TradeController {
 
     private TradeStateDTO tradeState;
 
+    // ── Banner image views (crossfade on tab switch) ───────────────────────
+    private ImageView bannerDomestic;
+    private ImageView bannerMaritime;
+
     public TradeController(GUIBridge bridge, Consumer<Boolean> onClose) {
         this.bridge     = bridge;
         this.onClose    = onClose;
@@ -110,6 +114,7 @@ public class TradeController {
         card.getChildren().addAll(
             buildHeader(),
             buildTabBar(),
+            buildBanner(),
             buildTabSeparator(),
             buildTabContentWrapper(),
             buildTabSeparator(),
@@ -121,6 +126,18 @@ public class TradeController {
     // ── Header ────────────────────────────────────────────────────────────
 
     private HBox buildHeader() {
+        // Logo — graceful fallback if asset missing
+        var logoUrl = getClass().getResource("/assets/images/gro_trade_authority.png");
+        HBox logoBox = new HBox();
+        if (logoUrl != null) {
+            ImageView logo = new ImageView(new Image(logoUrl.toExternalForm(), 108, 61, false, true));
+            logo.setFitWidth(108);
+            logo.setFitHeight(61);
+            logoBox.getChildren().add(logo);
+            logoBox.setPadding(new Insets(0, 12, 0, 0));
+            logoBox.setAlignment(Pos.CENTER_LEFT);
+        }
+
         Label title = new Label("Trade Resources");
         title.getStyleClass().add("td-title");
 
@@ -130,10 +147,56 @@ public class TradeController {
 
         HBox header = new HBox();
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setPadding(new Insets(18, 20, 14, 20));
+        header.setPadding(new Insets(14, 20, 10, 20));
         HBox.setHgrow(title, Priority.ALWAYS);
-        header.getChildren().addAll(title, close);
+        header.getChildren().addAll(logoBox, title, close);
         return header;
+    }
+
+    // ── Banner (crossfades between domestic/maritime images on tab switch) ─
+
+    private StackPane buildBanner() {
+        bannerDomestic = loadBannerImage("domestic_banner.png");
+        bannerMaritime = loadBannerImage("maritime_banner.png");
+
+        // Maritime starts invisible — domestic is active first
+        bannerMaritime.setOpacity(0);
+
+        // Clip to card width so image never bleeds outside rounded card
+        Rectangle clip = new Rectangle(540, 140);
+        clip.setArcWidth(0);
+        clip.setArcHeight(0);
+
+        StackPane banner = new StackPane(bannerDomestic, bannerMaritime);
+        banner.setPrefSize(540, 140);
+        banner.setMaxSize(540, 140);
+        banner.setClip(clip);
+        return banner;
+    }
+
+    private ImageView loadBannerImage(String filename) {
+        var url = getClass().getResource("/assets/images/" + filename);
+        ImageView iv = new ImageView();
+        iv.setFitWidth(540);
+        iv.setFitHeight(140);
+        iv.setPreserveRatio(false);
+        iv.setSmooth(true);
+        if (url != null) iv.setImage(new Image(url.toExternalForm(), 540, 140, false, true));
+        return iv;
+    }
+
+    private void crossfadeBanner(boolean toDomestic) {
+        ImageView fadeIn  = toDomestic ? bannerDomestic : bannerMaritime;
+        ImageView fadeOut = toDomestic ? bannerMaritime : bannerDomestic;
+
+        FadeTransition out = new FadeTransition(Duration.millis(220), fadeOut);
+        out.setToValue(0);
+
+        FadeTransition in = new FadeTransition(Duration.millis(220), fadeIn);
+        in.setToValue(1);
+
+        out.play();
+        in.play();
     }
 
     // ── Tab bar ───────────────────────────────────────────────────────────
@@ -160,6 +223,7 @@ public class TradeController {
         isDomestic = domestic;
         applyTabStyle(tabDomestic, domestic);
         applyTabStyle(tabMaritime, !domestic);
+        crossfadeBanner(domestic);
         resetAllAmounts();
         rebuildTabContent();
         refreshFooter();
