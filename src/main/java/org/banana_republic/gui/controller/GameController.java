@@ -15,6 +15,7 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
 import javafx.stage.FileChooser;
+import javafx.stage.FileChooser;
 import javafx.util.Duration;
 
 import org.banana_republic.gui.board.BoardCanvas;
@@ -23,6 +24,7 @@ import org.banana_republic.gui.bridge.GUIBridge;
 import org.banana_republic.gui.dto.*;
 import org.banana_republic.gui.scene.SceneManager;
 
+import java.io.File;
 import java.io.File;
 import java.util.*;
 
@@ -113,6 +115,21 @@ public class GameController {
         refreshResourceBar(cachedState.activePlayer());
         refreshPhaseArea(bridge.getTurnPhase());
         boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
+    }
+
+    private void refreshAfterDialogAction() {
+        exitBuildMode();
+        refreshUI();
+        showPhaseDialogIfNeeded();
+    }
+
+    private void showPhaseDialogIfNeeded() {
+        String phase = bridge.getTurnPhase();
+        if ("DISCARD".equals(phase)) {
+            SceneManager.getInstance().showDiscardCardDialog(this::refreshAfterDialogAction);
+        } else if ("ROBBER_MOVE".equals(phase)) {
+            SceneManager.getInstance().showStealCardDialog(this::refreshAfterDialogAction);
+        }
     }
 
     // ── Board area ────────────────────────────────────────────────────────
@@ -517,6 +534,7 @@ public class GameController {
             System.out.println("[GameController] Rolled: " + dieVal1 + "+" + dieVal2 + " = " + result);
             refreshUI();
             refreshPhaseArea(bridge.getTurnPhase());
+            showPhaseDialogIfNeeded();
         });
 
         Label btnRollRandom = new Label("⟳  RANDOM");
@@ -532,6 +550,7 @@ public class GameController {
             System.out.println("[GameController] Random roll: " + d1 + "+" + d2 + " = " + result);
             refreshUI();
             refreshPhaseArea(bridge.getTurnPhase());
+            showPhaseDialogIfNeeded();
         });
 
         VBox rightGroup = new VBox(6);
@@ -609,14 +628,12 @@ public class GameController {
         // Icon action buttons
         HBox iconBtns = new HBox(8);
         iconBtns.setAlignment(Pos.CENTER);
-        VBox declareBtn = iconButton("🏆", "Declare");
-        declareBtn.setOnMouseClicked(e -> SceneManager.getInstance().showVictoryDeclaration());
         iconBtns.getChildren().addAll(
-            iconButton("⇄",  "Trade"),
-            iconButton("🃏", "Cards"),
+            iconButton("⇄",  "Trade", null),
+            iconButton("🃏", "Cards", () -> SceneManager.getInstance().showExperimentCardsDialog(this::refreshAfterDialogAction)),
             iconButton("💾", "Save", this::saveGameShortcut),
             iconButton("⚙",  "Settings", this::showSettingsPluginsDialog),
-            declareBtn
+            iconButton("🏆", "Declare", () -> SceneManager.getInstance().showVictoryDeclaration())
         );
 
         box.getChildren().addAll(buildGroup, divider, iconBtns);
@@ -632,10 +649,7 @@ public class GameController {
         return btn;
     }
 
-    private VBox iconButton(String icon, String tooltip) {
-        return iconButton(icon, tooltip, null);
-    }
-
+    // action boleh null untuk tombol yang belum punya aksi.
     private VBox iconButton(String icon, String tooltip, Runnable action) {
         VBox btn = new VBox(2);
         btn.setAlignment(Pos.CENTER);
@@ -725,10 +739,11 @@ public class GameController {
     // Shows rollDiceArea or tradeBuildArea depending on current phase.
     private void refreshPhaseArea(String phase) {
         boolean isRollPhase = "ROLL_DICE".equals(phase);
+        boolean isTradeBuildPhase = "TRADE_BUILD".equals(phase);
         rollDiceArea.setVisible(isRollPhase);
         rollDiceArea.setManaged(isRollPhase);
-        tradeBuildArea.setVisible(!isRollPhase);
-        tradeBuildArea.setManaged(!isRollPhase);
+        tradeBuildArea.setVisible(isTradeBuildPhase);
+        tradeBuildArea.setManaged(isTradeBuildPhase);
     }
 
     // ── Build button styles ───────────────────────────────────────────────
@@ -865,3 +880,4 @@ public class GameController {
         }
     }
 }
+
