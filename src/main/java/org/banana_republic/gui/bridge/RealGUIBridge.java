@@ -1,16 +1,29 @@
 package org.banana_republic.gui.bridge;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.banana_republic.core.GameEngine;
+import org.banana_republic.core.GameStorage;
 import org.banana_republic.gui.dto.GameStateDTO;
 import org.banana_republic.gui.dto.LobbyConfigDTO;
 import org.banana_republic.gui.dto.LobbyStateDTO;
+import org.banana_republic.gui.dto.PlayerSlotDTO;
 import org.banana_republic.gui.dto.TurnTransitionDTO;
+import org.banana_republic.player.Player;
 
 // Implementasi GUIBridge yang akan digunakan.
 public class RealGUIBridge implements  GUIBridge{
     private GameEngine engine;
+    private static final Map<Integer, String> colorIndexTable = Map.of(
+        0, "green",
+        1, "red",
+        2, "blue",
+        3, "yellow"
+    );
 
     public void setGameEngine(GameEngine gameEngine){
         this.engine = gameEngine;
@@ -19,7 +32,25 @@ public class RealGUIBridge implements  GUIBridge{
     // Mengambil state lobby terbaru (player slots, plugin status).
     @Override
     public LobbyStateDTO getLobbyState(){
-        return null; //TODO:
+        GameStorage gameStorage = engine.getState();
+
+        //Dapatkan data player
+        List<PlayerSlotDTO> players = new ArrayList<>();
+        List<Player> playerList = gameStorage.getAllPlayers();
+        for (int i = 0; i < playerList.size(); i ++){
+            int index = i;
+            String name = playerList.get(i).getName();
+            String color = colorIndexTable.get(i);
+            boolean isBot = false; //TODO: ubah saat implementasi bot
+            boolean isActive = playerList.get(i) == engine.getCurrentPlayer();
+            players.add(new PlayerSlotDTO(index, name, color, isBot, isActive));
+        }
+
+        boolean mapPluginLoaded = false; //TODO: ubah saat implementasi plugin map
+        String mapPluginName = null; //TODO: ubah saat implementasi plugin map
+        boolean botPluginLoaded = false; //TODO: ubah saat implementasi bot
+        String botPluginName = null; //TODO: ubah saat implementasi bot
+        return new LobbyStateDTO(players, mapPluginLoaded, mapPluginName, botPluginLoaded, botPluginName);
     }
 
     // Dipanggil saat pemain menekan tombol Start Game di lobby.
