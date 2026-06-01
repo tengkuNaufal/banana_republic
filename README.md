@@ -1,8 +1,9 @@
 # Banana Republic
 
-Banana Republic adalah game board berbasis JavaFX yang terinspirasi dari mekanik resource management, pembangunan jalur, pembangunan pos, perdagangan, kartu eksperimen, dan pencurian resource saat Nimon Ungu aktif.
+Banana Republic adalah game board berbasis JavaFX yang terinspirasi dari mekanik resource management, pembangunan jalur, pembangunan pos, perdagangan, kartu eksperimen, dan pencurian resource saat Nimon Ungu aktif. Project ini dibuat untuk Tugas Besar 2 IF2010/OOP. Aplikasi memiliki backend game engine, model board, sistem resource, sistem skor, save/load JSON, plugin kartu eksperimen, dan GUI JavaFX.
 
-Project ini dibuat untuk Tugas Besar 2 IF2010/OOP. Aplikasi memiliki backend game engine, model board, sistem resource, sistem skor, save/load JSON, plugin kartu eksperimen, dan GUI JavaFX.
+<img width="900" height="600" alt="Color Blocke (1)" src="https://github.com/user-attachments/assets/7a6a5b94-dc36-44ef-b011-2593b3366702" />
+
 
 ## Fitur Utama
 
