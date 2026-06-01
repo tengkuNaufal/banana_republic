@@ -12,6 +12,7 @@ import org.banana_republic.board.Path;
 import org.banana_republic.board.Tile;
 import org.banana_republic.board.building.Building;
 import org.banana_republic.board.building.BuildingType;
+import org.banana_republic.board.harbor.Harbor;
 import org.banana_republic.board.map.StandardMapGenerator;
 import org.banana_republic.card.CardDeck;
 import org.banana_republic.card.ExperimentCard;
@@ -149,6 +150,17 @@ public class RealGUIBridge implements GUIBridge {
         }
 
         List<HarborRenderDTO> harbors = new ArrayList<>();
+        // RESPONSE (backend → GUI) — satu pelabuhan di tepian papan.
+        // label: "3:1", "2:1 🪵", "2:1 🧱", dsb — langsung dirender ke Canvas.
+        // px/py adalah posisi label di piksel, sedikit di luar batas hex board.
+        for (Harbor harbor : board.getHarbors()){
+            String label = harbor.getType().toString();
+            double[] pxy = LAYOUT.tileCenter(harbor.getCoordinate().x, harbor.getCoordinate().y);
+            double px = pxy[0];
+            double py = pxy[1];
+
+            harbors.add(new HarborRenderDTO(label, px, py));
+        }
 
         List<PlayerSummaryDTO> players = new ArrayList<>();
 
