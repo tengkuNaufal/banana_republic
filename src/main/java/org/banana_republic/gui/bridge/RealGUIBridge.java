@@ -116,25 +116,9 @@ public class RealGUIBridge implements GUIBridge {
         int idx = 0;
         List<IntersectionRenderDTO> intersections = new ArrayList<>();
         for (Intersection intersection : board.getIntersections()){
-            double px = 0;
-            double py = 0;
-            Tile tile = intersection.getAdjTiles().getFirst();
-            int corner = 0;
-
-            assert tile.getAdjIntersections().length == 6;
-
-            for (Intersection adjIntersect : tile.getAdjIntersections()){
-                if (adjIntersect == intersection){
-                    double[] TilePxy = LAYOUT.tileCenter(tile.getHexCoordinate().x, tile.getHexCoordinate().y);
-                    double[] pxy = LAYOUT.hexCorners(TilePxy[0], TilePxy[1])[(corner+4)%6];
-                    px = pxy[0];
-                    py = pxy[1];
-                    break;
-                }
-                corner++;
-            }
-
-            assert corner != 6;
+            double[] pxy = getIntersectionPixel(intersection);
+            double px = pxy[0];
+            double py = pxy[1];
 
             Building building = intersection.getBuilding();
             String buildingType = null;
@@ -148,7 +132,21 @@ public class RealGUIBridge implements GUIBridge {
             idx++;
         }
 
+        idx = 0;
         List<PathRenderDTO> paths = new ArrayList<>();
+        for (Path path : board.getPaths()){
+            double[] pxy1 = getIntersectionPixel(path.getIntersectionA());
+            double x1 = pxy1[0];
+            double y1 = pxy1[1];
+
+            double[] pxy2 = getIntersectionPixel(path.getIntersectionB());
+            double x2 = pxy2[0];
+            double y2 = pxy2[1];
+
+            String ownerColor = path.getPipe() == null ? null : getPlayerColor(path.getPipe().getOwner());
+
+            paths.add(new PathRenderDTO(idx, x1, y1, x2, y2, ownerColor));
+        }
 
         List<HarborRenderDTO> harbors = new ArrayList<>();
 
@@ -355,6 +353,25 @@ public class RealGUIBridge implements GUIBridge {
             }
             i++;
         }
+        return null;
+    }
+
+    //Tile Helper
+    private double[] getIntersectionPixel(Intersection intersection){
+         Tile tile = intersection.getAdjTiles().getFirst();
+        int corner = 0;
+
+        assert tile.getAdjIntersections().length == 6;
+
+        for (Intersection adjIntersect : tile.getAdjIntersections()){
+            if (adjIntersect == intersection){
+                double[] TilePxy = LAYOUT.tileCenter(tile.getHexCoordinate().x, tile.getHexCoordinate().y);
+                return LAYOUT.hexCorners(TilePxy[0], TilePxy[1])[(corner+4)%6];
+            }
+            corner++;
+        }
+
+        assert corner != 6;
         return null;
     }
 }
