@@ -16,7 +16,6 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
 import javafx.stage.FileChooser;
-import javafx.stage.FileChooser;
 import javafx.util.Duration;
 
 import org.banana_republic.gui.board.BoardCanvas;
@@ -24,7 +23,6 @@ import org.banana_republic.gui.board.BuildMode;
 import org.banana_republic.gui.bridge.GUIBridge;
 import org.banana_republic.gui.dto.*;
 import org.banana_republic.gui.scene.SceneManager;
-import java.io.File;
 import java.io.File;
 import java.util.*;
 
@@ -632,14 +630,10 @@ public class GameController {
         HBox iconBtns = new HBox(8);
         iconBtns.setAlignment(Pos.CENTER);
 
-        VBox tradeBtn = iconButton("⇄", "Trade");
-        tradeBtn.setOnMouseClicked(e -> {
-            if (!"TRADE_BUILD".equals(bridge.getTurnPhase())) return;
-            openTradeDialog();
-        });
-
         iconBtns.getChildren().addAll(
-            iconButton("⇄",  "Trade", null),
+            iconButton("⇄",  "Trade", () -> {
+                if ("TRADE_BUILD".equals(bridge.getTurnPhase())) openTradeDialog();
+            }),
             iconButton("🃏", "Cards", () -> SceneManager.getInstance().showExperimentCardsDialog(this::refreshAfterDialogAction)),
             iconButton("💾", "Save", this::saveGameShortcut),
             iconButton("⚙",  "Settings", this::showSettingsPluginsDialog),
