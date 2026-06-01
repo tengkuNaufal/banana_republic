@@ -626,14 +626,12 @@ public class GameController {
         // Icon action buttons
         HBox iconBtns = new HBox(8);
         iconBtns.setAlignment(Pos.CENTER);
-        VBox declareBtn = iconButton("🏆", "Declare");
-        declareBtn.setOnMouseClicked(e -> SceneManager.getInstance().showVictoryDeclaration());
         iconBtns.getChildren().addAll(
             iconButton("⇄",  "Trade", null),
             iconButton("🃏", "Cards", () -> SceneManager.getInstance().showExperimentCardsDialog(this::refreshAfterDialogAction)),
-            iconButton("💾", "Save", this::saveGameShortcut, null),
-            iconButton("⚙",  "Settings", null, this::showSettingsPluginsDialog),
-            declareBtn
+            iconButton("💾", "Save", this::saveGameShortcut),
+            iconButton("⚙",  "Settings", this::showSettingsPluginsDialog),
+            iconButton("🏆", "Declare", () -> SceneManager.getInstance().showVictoryDeclaration())
         );
 
         box.getChildren().addAll(buildGroup, divider, iconBtns);
@@ -649,23 +647,13 @@ public class GameController {
         return btn;
     }
 
-    private VBox iconButton(String icon, String tooltip, Runnable action) {
-        return iconButton(icon, tooltip, null);
-    }
-
+    // action boleh null untuk tombol yang belum punya aksi.
     private VBox iconButton(String icon, String tooltip, Runnable action) {
         VBox btn = new VBox(2);
         btn.setAlignment(Pos.CENTER);
         btn.getStyleClass().add("gm-icon-btn");
         if (action != null) {
             btn.setOnMouseClicked(e -> action.run());
-        }
-        if (action != null) {
-            btn.setOnMouseClicked(e -> {
-                if (!"TRADE_BUILD".equals(bridge.getTurnPhase())) return;
-                exitBuildMode();
-                action.run();
-            });
         }
         Label iconL = new Label(icon);
         iconL.getStyleClass().add("gm-icon-label");
