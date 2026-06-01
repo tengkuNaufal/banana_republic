@@ -555,9 +555,15 @@ public class DummyGUIBridge implements GUIBridge {
 
     private List<HarborRenderDTO> buildHarbors() {
         Object[][] raw = {
-            { 0,-3,"3:1"   },{ 2,-3,"2:1 🌾"},{ 3,-2,"2:1 🧱"},
-            { 3, 0,"3:1"   },{ 1, 2,"2:1 🪵"},{ -1, 3,"3:1"  },
-            {-3, 3,"3:1"   },{-3, 1,"2:1 ⛏" },{-2,-1,"2:1 🍌"},
+            { 0,-3, "GENERIC_3_1" },
+            { 2,-3, "WHEAT_2_1"   },
+            { 3,-2, "BRICK_2_1"   },
+            { 3, 0, "GENERIC_3_1" },
+            { 1, 2, "WOOD_2_1"    },
+            {-1, 3, "GENERIC_3_1" },
+            {-3, 3, "GENERIC_3_1" },
+            {-3, 1, "ORE_2_1"     },
+            {-2,-1, "BANANA_2_1"  },
         };
         List<HarborRenderDTO> harbors = new ArrayList<>();
         for (Object[] h : raw) {
@@ -688,5 +694,3 @@ public class DummyGUIBridge implements GUIBridge {
         }
     }
 }
-
-
