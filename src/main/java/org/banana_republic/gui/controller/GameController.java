@@ -2,6 +2,7 @@ package org.banana_republic.gui.controller;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
@@ -21,7 +22,6 @@ import org.banana_republic.gui.board.BuildMode;
 import org.banana_republic.gui.bridge.GUIBridge;
 import org.banana_republic.gui.dto.*;
 import org.banana_republic.gui.scene.SceneManager;
-
 import java.util.*;
 
 public class GameController {
@@ -33,7 +33,8 @@ public class GameController {
     private static final int    TIMER_WARN_SEC    = 20;
 
     private final GUIBridge  bridge;
-    private final BorderPane root;
+    private final BorderPane gamePane;   // the actual game layout
+    private final StackPane  root;       // wrapper that holds gamePane + dialog overlays
 
     // ── Board ────────────────────────────────────────────────────────────
     private BoardCanvas boardCanvas;
@@ -78,27 +79,29 @@ public class GameController {
 
     public GameController(GUIBridge bridge) {
         this.bridge = bridge;
-        root = new BorderPane();
-        root.setPrefSize(W, H);
-        root.getStyleClass().add("gm-root");
-        root.getStylesheets().addAll(
+        gamePane = new BorderPane();
+        gamePane.setPrefSize(W, H);
+        gamePane.getStyleClass().add("gm-root");
+        gamePane.getStylesheets().addAll(
             getClass().getResource("/css/theme.css").toExternalForm(),
             getClass().getResource("/css/game.css").toExternalForm()
         );
+        root = new StackPane(gamePane);
+        root.setPrefSize(W, H);
         loadCardImages();
         build();
         startTimerTimeline();
     }
 
-    public BorderPane getRoot() { return root; }
+    public StackPane getRoot() { return root; }
 
     // ── Initial build ────────────────────────────────────────────────────
 
     private void build() {
         cachedState = bridge.getGameState();
-        root.setCenter(buildBoardArea(cachedState));
-        root.setRight(buildRightPanel(cachedState));
-        root.setBottom(buildBottomBar(cachedState));
+        gamePane.setCenter(buildBoardArea(cachedState));
+        gamePane.setRight(buildRightPanel(cachedState));
+        gamePane.setBottom(buildBottomBar(cachedState));
     }
 
     // ── State refresh — called after any action that changes game state ──
@@ -607,8 +610,15 @@ public class GameController {
         // Icon action buttons
         HBox iconBtns = new HBox(8);
         iconBtns.setAlignment(Pos.CENTER);
+
+        VBox tradeBtn = iconButton("⇄", "Trade");
+        tradeBtn.setOnMouseClicked(e -> {
+            if (!"TRADE_BUILD".equals(bridge.getTurnPhase())) return;
+            openTradeDialog();
+        });
+
         iconBtns.getChildren().addAll(
-            iconButton("⇄",  "Trade"),
+            tradeBtn,
             iconButton("🃏", "Cards"),
             iconButton("💾", "Save"),
             iconButton("⚙",  "Settings")
@@ -616,6 +626,14 @@ public class GameController {
 
         box.getChildren().addAll(buildGroup, divider, iconBtns);
         return box;
+    }
+
+    private void openTradeDialog() {
+        TradeController dialog = new TradeController(bridge, submitted -> {
+            root.getChildren().remove(root.getChildren().size() - 1);
+            if (submitted) refreshUI();
+        });
+        root.getChildren().add(dialog.getOverlay());
     }
 
     private Label makeBuildBtn(String text, BuildMode mode) {

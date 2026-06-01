@@ -135,6 +135,65 @@ public class DummyGUIBridge implements GUIBridge {
         return new TurnTransitionDTO(previousPlayerName, nextName, nextColor, turnNumber);
     }
 
+    @Override
+    public TradeStateDTO getTradeState() {
+        Map<String, Integer> activeRes = new java.util.LinkedHashMap<>();
+        activeRes.put("WOOD",   4);
+        activeRes.put("BRICK",  2);
+        activeRes.put("WHEAT",  1);
+        activeRes.put("IRON",   0);
+        activeRes.put("BANANA", 3);
+
+        Map<String, Integer> stewartRes = new java.util.LinkedHashMap<>();
+        stewartRes.put("WOOD",   0);
+        stewartRes.put("BRICK",  1);
+        stewartRes.put("WHEAT",  3);
+        stewartRes.put("IRON",   2);
+        stewartRes.put("BANANA", 0);
+
+        Map<String, Integer> groRes = new java.util.LinkedHashMap<>();
+        groRes.put("WOOD",   2);
+        groRes.put("BRICK",  0);
+        groRes.put("WHEAT",  2);
+        groRes.put("IRON",   3);
+        groRes.put("BANANA", 1);
+
+        List<TradePlayerDTO> players = List.of(
+            new TradePlayerDTO("Stewart", "#2A7FE8", stewartRes, true),
+            new TradePlayerDTO("Gro",     "#E8C42A", groRes,     true)
+        );
+
+        // Maritime rates: active player has a 2:1 Banana harbor and a 3:1 general harbor
+        Map<String, Integer> rates = new java.util.LinkedHashMap<>();
+        rates.put("WOOD",   3);
+        rates.put("BRICK",  4);
+        rates.put("WHEAT",  4);
+        rates.put("IRON",   4);
+        rates.put("BANANA", 2);
+
+        return new TradeStateDTO(activeRes, players, rates);
+    }
+
+    @Override
+    public boolean submitTrade(TradeOfferDTO offer) {
+        System.out.println("[DummyGUIBridge] submitTrade: offered=" + offer.offered()
+            + " requested=" + offer.requested() + " target=" + offer.targetPlayer());
+        return true;
+    }
+
+    @Override
+    public boolean checkEligibility(String targetPlayerName, TradeOfferDTO offer) {
+        // Dummy: always eligible
+        return true;
+    }
+
+    @Override
+    public boolean respondToOffer(TradeResponseDTO response) {
+        System.out.println("[DummyGUIBridge] respondToOffer: action=" + response.action()
+            + " counter=" + response.counterOffer() + " request=" + response.counterRequest());
+        return true;
+    }
+
     // ── Tiles ─────────────────────────────────────────────────────────────
 
     private List<TileRenderDTO> buildTiles() {
