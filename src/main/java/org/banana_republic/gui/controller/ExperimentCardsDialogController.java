@@ -4,6 +4,8 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -88,12 +90,17 @@ public class ExperimentCardsDialogController {
         cancel.getStyleClass().add("dlg-btn-ghost");
         cancel.setOnMouseClicked(e -> closeDialog.run());
 
+        // Tombol beli/buat Kartu Temuan baru — biaya 1 Pisang + 1 Bijih + 1 Gandum.
+        Label buyButton = new Label("＋  BELI KARTU (1 Pisang, 1 Bijih, 1 Gandum)");
+        buyButton.getStyleClass().add("dlg-btn-ghost");
+        buyButton.setOnMouseClicked(e -> buyCard());
+
         playButton = new Label("▶  MAINKAN KARTU TERPILIH");
         playButton.getStyleClass().add("dlg-btn-primary");
         playButton.setDisable(true);
         playButton.setOnMouseClicked(e -> playSelectedCard());
 
-        footer.getChildren().addAll(errorLabel, spacer(), cancel, playButton);
+        footer.getChildren().addAll(errorLabel, spacer(), buyButton, cancel, playButton);
 
         modal.getChildren().addAll(header, scroll, footer);
         StackPane.setAlignment(modal, Pos.CENTER);
@@ -132,9 +139,14 @@ public class ExperimentCardsDialogController {
         VBox top = new VBox(8);
         top.setAlignment(Pos.CENTER);
         top.getStyleClass().add("exp-card-top");
-        Label icon = new Label(cardIcon(card.category()));
-        icon.getStyleClass().add("exp-card-icon");
-        top.getChildren().add(icon);
+        ImageView art = loadCardImage(card.category());
+        if (art != null) {
+            top.getChildren().add(art);
+        } else {
+            Label icon = new Label(cardIcon(card.category()));
+            icon.getStyleClass().add("exp-card-icon");
+            top.getChildren().add(icon);
+        }
 
         VBox body = new VBox(8);
         body.setAlignment(Pos.TOP_CENTER);
@@ -183,6 +195,43 @@ public class ExperimentCardsDialogController {
             afterAction.run();
         } catch (RuntimeException ex) {
             errorLabel.setText(ex.getMessage());
+        }
+    }
+
+    private void buyCard() {
+        try {
+            bridge.buyExperimentCard();
+            // Sinkronkan resource bar / bank di layar belakang, lalu segarkan daftar kartu.
+            afterAction.run();
+            selectedIndex = -1;
+            playButton.setDisable(true);
+            cards = bridge.getExperimentCards();
+            populateCards();
+            errorLabel.setText("");
+        } catch (RuntimeException ex) {
+            errorLabel.setText(ex.getMessage());
+        }
+    }
+
+    // Memuat gambar kartu dari asset sesuai kategori. Mengembalikan null bila tidak ada.
+    private ImageView loadCardImage(String category) {
+        String file = switch (category) {
+            case "GUARDIAN"      -> "card_knight";
+            case "MONOPOLY"      -> "card_progress_monopoly";
+            case "ROAD_BUILDING" -> "card_progress_road_building";
+            case "VICTORY_POINT" -> "card_victory_point";
+            default              -> null;
+        };
+        if (file == null) return null;
+        try {
+            var url = getClass().getResource("/assets/images/" + file + ".png");
+            if (url == null) return null;
+            ImageView iv = new ImageView(new Image(url.toExternalForm(), false));
+            iv.setFitHeight(82);
+            iv.setPreserveRatio(true);
+            return iv;
+        } catch (Exception ignored) {
+            return null;
         }
     }
 

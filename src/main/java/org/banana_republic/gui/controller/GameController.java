@@ -3,6 +3,7 @@ package org.banana_republic.gui.controller;
 import java.io.File;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -34,6 +35,7 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
@@ -67,6 +69,9 @@ public class GameController {
     // Right panel
     private VBox              playerCardsBox;
     private VBox              logEntryBox;
+
+    // Bank status — jumlah resource tiap tipe yang tersisa di Bank
+    private final Map<String, Label> bankCountLabels = new LinkedHashMap<>();
 
     // Bottom bar — resource counts (keyed by resource type string)
     private final Map<String, Label> resourceCountLabels = new LinkedHashMap<>();
@@ -129,6 +134,7 @@ public class GameController {
     private void refreshUI() {
         cachedState = bridge.getGameState();
         refreshPlayerCards(cachedState);
+        refreshBankStatus();
         refreshLogbook(cachedState);
         refreshResourceBar(cachedState.activePlayer());
         refreshPhaseArea(bridge.getTurnPhase());
@@ -163,8 +169,32 @@ public class GameController {
         if ("DISCARD".equals(phase)) {
             SceneManager.getInstance().showDiscardCardDialog(this::refreshAfterDialogAction);
         } else if ("ROBBER_MOVE".equals(phase)) {
-            SceneManager.getInstance().showStealCardDialog(this::refreshAfterDialogAction);
+            // Nimon Ungu tidak dipindahkan acak — pemain yang melempar 7 memilih sendiri
+            // petak tujuannya dengan mengklik papan. Dialog steal muncul setelah petak dipilih.
+            enterRobberMode();
         }
+    }
+
+    // ── Robber placement (dadu 7 / Kartu Penjaga) ──────────────────────────
+
+    // Masuk mode penempatan Nimon Ungu: papan menyorot semua petak tujuan valid.
+    private void enterRobberMode() {
+        currentMode  = BuildMode.ROBBER;
+        validIndices = validRobberTileIndices();
+        hoveredIndex = null;
+        showBoardToast("Pindahkan Nimon Ungu: klik petak tujuan.", false);
+        boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
+    }
+
+    // Semua petak boleh jadi tujuan kecuali petak yang sedang ditempati Nimon Ungu.
+    // Index = posisi tile pada cachedState.tiles().
+    private Set<Integer> validRobberTileIndices() {
+        Set<Integer> valid = new HashSet<>();
+        List<TileRenderDTO> tiles = cachedState.tiles();
+        for (int i = 0; i < tiles.size(); i++) {
+            if (!tiles.get(i).hasRobber()) valid.add(i);
+        }
+        return valid;
     }
 
     // ── Board area ────────────────────────────────────────────────────────
@@ -202,9 +232,11 @@ public class GameController {
         double mx = e.getX() - offsetX;
         double my = e.getY() - offsetY;
 
-        Integer newHovered = currentMode == BuildMode.PIPE
-            ? findNearestPath(mx, my)
-            : findNearestIntersection(mx, my);
+        Integer newHovered = switch (currentMode) {
+            case PIPE   -> findNearestPath(mx, my);
+            case ROBBER -> findTileAt(mx, my);
+            default     -> findNearestIntersection(mx, my);
+        };
 
         if (!Objects.equals(newHovered, hoveredIndex)) {
             hoveredIndex = newHovered;
@@ -216,6 +248,16 @@ public class GameController {
     private void handleMouseClick(MouseEvent e) {
         if (currentMode == BuildMode.NONE || hoveredIndex == null) return;
         int idx = hoveredIndex;
+        if (currentMode == BuildMode.ROBBER) {
+            TileRenderDTO tile = cachedState.tiles().get(idx);
+            bridge.moveRobber(tile.coordX(), tile.coordY());
+            exitBuildMode();
+            refreshUI();
+            // Lanjut pilih korban pencurian (resource tetap acak di backend).
+            // Nimon Ungu baru benar-benar berpindah di papan saat pencurian dikonfirmasi.
+            SceneManager.getInstance().showStealCardDialog(this::refreshAfterDialogAction);
+            return;
+        }
         switch (currentMode) {
             case PIPE      -> bridge.buildPipe(idx);
             case WATCHPOST -> bridge.buildWatchPost(idx);
@@ -235,6 +277,19 @@ public class GameController {
             if (dist < bestDist) { bestDist = dist; bestIdx = p.index(); }
         }
         return bestIdx;
+    }
+
+    // Mengembalikan index tile valid (robber mode) yang mengandung titik (mx, my).
+    private Integer findTileAt(double mx, double my) {
+        List<TileRenderDTO> tiles = cachedState.tiles();
+        for (Integer idx : validIndices) {
+            if (idx == null || idx < 0 || idx >= tiles.size()) continue;
+            TileRenderDTO t = tiles.get(idx);
+            if (boardCanvas.getLayout().containsPoint(t.px(), t.py(), mx, my)) {
+                return idx;
+            }
+        }
+        return null;
     }
 
     private Integer findNearestIntersection(double mx, double my) {
@@ -288,8 +343,53 @@ public class GameController {
         playerCardsBox = new VBox(0);
         populatePlayerCards(state);
 
-        panel.getChildren().addAll(teamLabel, playerCardsBox, buildLogbook(state));
+        panel.getChildren().addAll(teamLabel, playerCardsBox, buildBankStatus(state), buildLogbook(state));
         return panel;
+    }
+
+    // ── Bank status ───────────────────────────────────────────────────────
+    // Jumlah resource tiap tipe yang tersisa di Bank — di bawah status pemain, di atas logbook.
+
+    private VBox buildBankStatus(GameStateDTO state) {
+        VBox box = new VBox(6);
+        box.setPadding(new Insets(4, 14, 10, 14));
+
+        Label title = new Label("BANK");
+        title.getStyleClass().add("gm-section-title");
+        title.setPadding(new Insets(0, 0, 2, 0));
+
+        HBox row = new HBox(6);
+        row.setAlignment(Pos.CENTER_LEFT);
+
+        String[] types  = {"WOOD", "BRICK", "WHEAT", "IRON", "BANANA"};
+        String[] labels = {"WOOD", "BRICK", "WHEAT", "ORE",  "BANANA"};
+        bankCountLabels.clear();
+        Map<String, Integer> bank = bridge.getBankResources();
+        for (int i = 0; i < types.length; i++) {
+            int count = bank.getOrDefault(types[i], 0);
+            Label countLabel = new Label(String.valueOf(count));
+            countLabel.getStyleClass().add("gm-bank-count");
+            bankCountLabels.put(types[i], countLabel);
+
+            Label nameLabel = new Label(labels[i]);
+            nameLabel.getStyleClass().add("gm-bank-name");
+
+            VBox cell = new VBox(0, countLabel, nameLabel);
+            cell.setAlignment(Pos.CENTER);
+            HBox.setHgrow(cell, Priority.ALWAYS);
+            cell.setMaxWidth(Double.MAX_VALUE);
+            row.getChildren().add(cell);
+        }
+
+        box.getChildren().addAll(title, row);
+        return box;
+    }
+
+    private void refreshBankStatus() {
+        Map<String, Integer> bank = bridge.getBankResources();
+        for (Map.Entry<String, Label> e : bankCountLabels.entrySet()) {
+            e.getValue().setText(String.valueOf(bank.getOrDefault(e.getKey(), 0)));
+        }
     }
 
     private void refreshPlayerCards(GameStateDTO state) {
@@ -669,6 +769,7 @@ public class GameController {
                 if ("TRADE_BUILD".equals(bridge.getTurnPhase())) openTradeDialog();
             }),
             iconButton("🃏", "Cards", () -> SceneManager.getInstance().showExperimentCardsDialog(this::refreshAfterDialogAction)),
+            iconButton("📋", "Cost", this::showCostReference),
             iconButton("💾", "Save", this::saveGameShortcut),
             iconButton("⚙",  "Settings", this::showSettingsPluginsDialog),
             iconButton("🏆", "Declare", () -> SceneManager.getInstance().showVictoryDeclaration())
@@ -715,6 +816,43 @@ public class GameController {
 
     private void showSettingsPluginsDialog() {
         new SettingsPluginsDialogController(bridge).show(SceneManager.getInstance().getStage());
+    }
+
+    // ── Cost reference ────────────────────────────────────────────────────
+    // Menampilkan gambar referensi biaya (asset cost_reference.png) sebagai overlay modal.
+
+    private void showCostReference() {
+        var url = getClass().getResource("/assets/images/cost_reference.png");
+        if (url == null) {
+            showBoardToast("Gambar cost reference tidak ditemukan.", true);
+            return;
+        }
+
+        StackPane backdrop = new StackPane();
+        backdrop.getStyleClass().add("dlg-backdrop");
+        backdrop.setAlignment(Pos.CENTER);
+
+        ImageView iv = new ImageView(new Image(url.toExternalForm(), false));
+        iv.setPreserveRatio(true);
+        iv.setFitHeight(560);
+        iv.setFitWidth(900);
+
+        Label close = new Label("×");
+        close.getStyleClass().add("dlg-close");
+
+        StackPane card = new StackPane(iv, close);
+        card.getStyleClass().add("dlg-modal");
+        card.setPadding(new Insets(16));
+        card.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        StackPane.setAlignment(close, Pos.TOP_RIGHT);
+
+        Runnable dismiss = () -> root.getChildren().remove(backdrop);
+        close.setOnMouseClicked(e -> dismiss.run());
+        // Klik area gelap di luar kartu menutup overlay; klik kartu tidak.
+        backdrop.setOnMouseClicked(e -> { if (e.getTarget() == backdrop) dismiss.run(); });
+
+        backdrop.getChildren().add(card);
+        root.getChildren().add(backdrop);
     }
 
     private void saveGameShortcut() {

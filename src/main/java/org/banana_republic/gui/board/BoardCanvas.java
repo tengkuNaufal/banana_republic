@@ -153,10 +153,11 @@ public class BoardCanvas extends Canvas {
     // ── Tiles ────────────────────────────────────────────────────────────
 
     private void drawTiles(GraphicsContext gc) {
-        for (TileRenderDTO tile : state.tiles()) drawTile(gc, tile);
+        var tiles = state.tiles();
+        for (int i = 0; i < tiles.size(); i++) drawTile(gc, tiles.get(i), i);
     }
 
-    private void drawTile(GraphicsContext gc, TileRenderDTO tile) {
+    private void drawTile(GraphicsContext gc, TileRenderDTO tile, int index) {
         double px = tile.px(), py = tile.py();
         double[] xs = layout.hexCornersX(px, py);
         double[] ys = layout.hexCornersY(px, py);
@@ -191,6 +192,16 @@ public class BoardCanvas extends Canvas {
         gc.setStroke(Color.rgb(0, 0, 0, 0.30));
         gc.setLineWidth(1.2);
         gc.strokePolygon(xs, ys, 6);
+
+        // Sorotan saat mode penempatan Nimon Ungu (dadu 7 / Kartu Penjaga).
+        if (buildMode == BuildMode.ROBBER && validIndices.contains(index)) {
+            boolean isHovered = hoveredIndex != null && hoveredIndex == index;
+            gc.setFill(Color.rgb(80, 220, 120, isHovered ? 0.55 : 0.22));
+            gc.fillPolygon(xs, ys, 6);
+            gc.setStroke(isHovered ? Color.WHITE : COLOR_VALID_HOVER);
+            gc.setLineWidth(isHovered ? 3.0 : 2.0);
+            gc.strokePolygon(xs, ys, 6);
+        }
 
         if (tile.token() > 0 && !tile.hasRobber()) drawToken(gc, px, py, tile.token());
         if (tile.hasRobber()) drawRobber(gc, px, py);

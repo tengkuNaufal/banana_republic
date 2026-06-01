@@ -61,6 +61,20 @@
     -fx-text-fill: #4A6080;
 }
 
+/* ── Bank status ─────────────────────────────────────────────────────── */
+.gm-bank-count {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 13px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #E8C42A;
+}
+.gm-bank-name {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 7px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #4A6080;
+}
+
 /* ── Logbook ─────────────────────────────────────────────────────────── */
 .gm-logbook-title {
     -fx-font-family: 'Exo2';
