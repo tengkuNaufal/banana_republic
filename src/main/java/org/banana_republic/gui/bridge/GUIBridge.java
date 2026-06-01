@@ -10,6 +10,9 @@ import org.banana_republic.gui.dto.GameResultDTO;
 import org.banana_republic.gui.dto.GameStateDTO;
 import org.banana_republic.gui.dto.LobbyConfigDTO;
 import org.banana_republic.gui.dto.LobbyStateDTO;
+import org.banana_republic.gui.dto.TradeOfferDTO;
+import org.banana_republic.gui.dto.TradeResponseDTO;
+import org.banana_republic.gui.dto.TradeStateDTO;
 import org.banana_republic.gui.dto.PluginStatusDTO;
 import org.banana_republic.gui.dto.StealTargetDTO;
 import org.banana_republic.gui.dto.TurnTransitionDTO;
@@ -85,6 +88,21 @@ public interface GUIBridge {
     // Mengambil data yang dibutuhkan layar Transisi Turn.
     // Dipanggil tepat setelah endTurn() — sebelum pemain berikutnya memulai.
     TurnTransitionDTO getTurnTransition();
+
+    // Mengambil seluruh state yang dibutuhkan Trade Dialog.
+    TradeStateDTO getTradeState();
+
+    // Dipanggil saat pemain aktif submit penawaran Domestic atau Maritime Trade.
+    // Mengembalikan true jika trade berhasil dieksekusi.
+    boolean submitTrade(TradeOfferDTO offer);
+
+    // Mengecek apakah pemain target memiliki resource yang diminta dalam jumlah cukup.
+    // Dipanggil live saat pemain mengubah jumlah resource di dialog, untuk update eligibility.
+    boolean checkEligibility(String targetPlayerName, TradeOfferDTO offer);
+
+    // Dipanggil saat pemain non-aktif merespons penawaran trade (Accept/Reject/Counter).
+    // Mengembalikan true jika aksi berhasil diproses.
+    boolean respondToOffer(TradeResponseDTO response);
 
     List<PluginStatusDTO> getLoadedPlugins();
 
