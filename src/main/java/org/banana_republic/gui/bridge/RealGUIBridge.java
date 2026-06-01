@@ -198,7 +198,20 @@ public class RealGUIBridge implements GUIBridge {
                             watchPostCount, labCount, resourceTotal, devCardCount, isActive));
         }
 
-        ActivePlayerDTO activePlayer;
+        PlayerState currentPlayer = (PlayerState) engine.getCurrentPlayer();
+        ActivePlayerDTO activePlayer = new ActivePlayerDTO(
+            currentPlayer.getName(),
+            getPlayerColor(currentPlayer),
+            Map.of(
+                "WOOD", currentPlayer.getResourceCount(ResourceType.WOOD),
+                "BRICK", currentPlayer.getResourceCount(ResourceType.BRICK),
+                "WHEAT", currentPlayer.getResourceCount(ResourceType.WHEAT),
+                "IRON", currentPlayer.getResourceCount(ResourceType.IRON),
+                "BANANA", currentPlayer.getResourceCount(ResourceType.BANANA)
+            ),
+            currentPlayer.getCards().size(),
+            90
+        );
 
         List<String> logbook = new ArrayList<>(); //TODO:
 
