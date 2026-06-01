@@ -54,9 +54,11 @@ public class BoardCanvas extends Canvas {
     private static final Color COLOR_VALID_HOVER  = Color.rgb(80, 220, 120, 1.0);
 
     // Cache gambar terrain — dimuat sekali, fallback null jika tidak ada file
-    private final Map<String, Image> terrainImages   = new HashMap<>();
+    private final Map<String, Image> terrainImages  = new HashMap<>();
     // Cache gambar bangunan per warna
-    private final Map<String, Image> buildingImages  = new HashMap<>();
+    private final Map<String, Image> buildingImages = new HashMap<>();
+    // Cache gambar pelabuhan per tipe: ANY, WOOD, BRICK, WHEAT, IRON, BANANA
+    private final Map<String, Image> harborImages   = new HashMap<>();
     private Image robberImage = null;
 
     private final HexLayout layout;
@@ -90,6 +92,12 @@ public class BoardCanvas extends Canvas {
         }
 
         robberImage = loadImage("/assets/images/robber.png");
+
+        String[] harborTypes = {"any", "banana", "brick", "iron", "wheat", "wood"};
+        for (String t : harborTypes) {
+            Image img = loadImage("/assets/images/harbor_" + t + ".png");
+            if (img != null) harborImages.put(t.toUpperCase(), img);
+        }
     }
 
     private void loadTerrainImage(String key, String path) {
@@ -361,21 +369,57 @@ public class BoardCanvas extends Canvas {
     // ── Harbors ──────────────────────────────────────────────────────────
 
     private void drawHarbors(GraphicsContext gc) {
-        for (HarborRenderDTO harbor : state.harbors()) drawHarborLabel(gc, harbor);
+        for (HarborRenderDTO harbor : state.harbors()) drawHarbor(gc, harbor);
     }
 
-    private void drawHarborLabel(GraphicsContext gc, HarborRenderDTO harbor) {
-        double px = harbor.px(), py = harbor.py();
-        String label = harbor.label();
+    private void drawHarbor(GraphicsContext gc, HarborRenderDTO harbor) {
+        double px   = harbor.px();
+        double py   = harbor.py();
+        double size = 32;
+        double half = size / 2.0;
 
-        double tw = label.length() * 6.5 + 10, th = 18;
-        gc.setFill(Color.rgb(15, 40, 80, 0.82));
-        gc.fillRoundRect(px - tw / 2, py - th / 2, tw, th, 6, 6);
+        // Derive image key and display rate from HarborType enum name.
+        // e.g. "WOOD_2_1" → key="WOOD", rate="2:1"
+        //      "GENERIC_3_1" → key="ANY", rate="3:1"
+        String label    = harbor.label();          // e.g. "WOOD_2_1"
+        String imgKey   = harborImageKey(label);
+        String rateText = label.contains("3_1") ? "3:1" : "2:1";
+
+        Image img = harborImages.get(imgKey);
+        if (img != null) {
+            gc.drawImage(img, px - half, py - half - 6, size, size);
+        } else {
+            // Fallback: plain dark circle
+            gc.setFill(Color.rgb(15, 40, 80, 0.85));
+            gc.fillOval(px - half, py - half - 6, size, size);
+        }
+
+        // Rate pill centered just below the icon
+        double pillW = rateText.length() * 6.0 + 8;
+        double pillH = 14;
+        double pillX = px - pillW / 2.0;
+        double pillY = py + half - 6;
+
+        gc.setFill(Color.rgb(8, 20, 42, 0.88));
+        gc.fillRoundRect(pillX, pillY, pillW, pillH, 5, 5);
 
         gc.setFill(Color.rgb(220, 200, 100));
-        gc.setFont(Font.font("Exo2", FontWeight.BOLD, 10));
+        gc.setFont(Font.font("Exo2", FontWeight.BOLD, 9));
         gc.setTextAlign(TextAlignment.CENTER);
-        gc.fillText(label, px, py + 4);
+        gc.fillText(rateText, px, pillY + pillH - 3);
+    }
+
+    // Maps HarborType enum name → harbor image cache key.
+    private String harborImageKey(String enumName) {
+        if (enumName == null) return "ANY";
+        return switch (enumName) {
+            case "WOOD_2_1"    -> "WOOD";
+            case "BRICK_2_1"   -> "BRICK";
+            case "WHEAT_2_1"   -> "WHEAT";
+            case "ORE_2_1"     -> "IRON";
+            case "BANANA_2_1"  -> "BANANA";
+            default            -> "ANY";   // GENERIC_3_1
+        };
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────

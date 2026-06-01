@@ -6,6 +6,7 @@ import javafx.scene.image.ImageView;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.*;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.paint.Color;
@@ -70,6 +71,10 @@ public class TradeController {
 
     private TradeStateDTO tradeState;
 
+    // ── Banner image views (crossfade on tab switch) ───────────────────────
+    private ImageView bannerDomestic;
+    private ImageView bannerMaritime;
+
     public TradeController(GUIBridge bridge, Consumer<Boolean> onClose) {
         this.bridge     = bridge;
         this.onClose    = onClose;
@@ -106,12 +111,23 @@ public class TradeController {
         card.getStyleClass().add("td-card");
         card.setPrefWidth(540);
         card.setMaxWidth(540);
-        card.setPadding(new Insets(0));
+
+        // Cap the card so it never exceeds the visible screen height.
+        // Header + tabBar + banner + 2 separators + footer ~= 280 px fixed.
+        // The remaining space is given to the scrollable tab content.
+        double screenH = javafx.stage.Screen.getPrimary().getVisualBounds().getHeight();
+        card.setMaxHeight(screenH - 60);
+
+        ScrollPane scroll = buildTabContentWrapper();
+        // Let the ScrollPane fill whatever space is left between banner and footer
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+
         card.getChildren().addAll(
             buildHeader(),
             buildTabBar(),
+            buildBanner(),
             buildTabSeparator(),
-            buildTabContentWrapper(),
+            scroll,
             buildTabSeparator(),
             buildFooter()
         );
@@ -121,6 +137,18 @@ public class TradeController {
     // ── Header ────────────────────────────────────────────────────────────
 
     private HBox buildHeader() {
+        // Logo — graceful fallback if asset missing
+        var logoUrl = getClass().getResource("/assets/images/gro_trade_authority.png");
+        HBox logoBox = new HBox();
+        if (logoUrl != null) {
+            ImageView logo = new ImageView(new Image(logoUrl.toExternalForm(), 108, 61, false, true));
+            logo.setFitWidth(108);
+            logo.setFitHeight(61);
+            logoBox.getChildren().add(logo);
+            logoBox.setPadding(new Insets(0, 12, 0, 0));
+            logoBox.setAlignment(Pos.CENTER_LEFT);
+        }
+
         Label title = new Label("Trade Resources");
         title.getStyleClass().add("td-title");
 
@@ -130,10 +158,56 @@ public class TradeController {
 
         HBox header = new HBox();
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setPadding(new Insets(18, 20, 14, 20));
+        header.setPadding(new Insets(14, 20, 10, 20));
         HBox.setHgrow(title, Priority.ALWAYS);
-        header.getChildren().addAll(title, close);
+        header.getChildren().addAll(logoBox, title, close);
         return header;
+    }
+
+    // ── Banner (crossfades between domestic/maritime images on tab switch) ─
+
+    private StackPane buildBanner() {
+        bannerDomestic = loadBannerImage("domestic_banner.png");
+        bannerMaritime = loadBannerImage("maritime_banner.png");
+
+        // Maritime starts invisible — domestic is active first
+        bannerMaritime.setOpacity(0);
+
+        // Clip to card width so image never bleeds outside rounded card
+        Rectangle clip = new Rectangle(540, 140);
+        clip.setArcWidth(0);
+        clip.setArcHeight(0);
+
+        StackPane banner = new StackPane(bannerDomestic, bannerMaritime);
+        banner.setPrefSize(540, 140);
+        banner.setMaxSize(540, 140);
+        banner.setClip(clip);
+        return banner;
+    }
+
+    private ImageView loadBannerImage(String filename) {
+        var url = getClass().getResource("/assets/images/" + filename);
+        ImageView iv = new ImageView();
+        iv.setFitWidth(540);
+        iv.setFitHeight(140);
+        iv.setPreserveRatio(false);
+        iv.setSmooth(true);
+        if (url != null) iv.setImage(new Image(url.toExternalForm(), 540, 140, false, true));
+        return iv;
+    }
+
+    private void crossfadeBanner(boolean toDomestic) {
+        ImageView fadeIn  = toDomestic ? bannerDomestic : bannerMaritime;
+        ImageView fadeOut = toDomestic ? bannerMaritime : bannerDomestic;
+
+        FadeTransition out = new FadeTransition(Duration.millis(220), fadeOut);
+        out.setToValue(0);
+
+        FadeTransition in = new FadeTransition(Duration.millis(220), fadeIn);
+        in.setToValue(1);
+
+        out.play();
+        in.play();
     }
 
     // ── Tab bar ───────────────────────────────────────────────────────────
@@ -160,6 +234,7 @@ public class TradeController {
         isDomestic = domestic;
         applyTabStyle(tabDomestic, domestic);
         applyTabStyle(tabMaritime, !domestic);
+        crossfadeBanner(domestic);
         resetAllAmounts();
         rebuildTabContent();
         refreshFooter();
@@ -167,10 +242,18 @@ public class TradeController {
 
     // ── Tab content ───────────────────────────────────────────────────────
 
-    private VBox buildTabContentWrapper() {
+    private ScrollPane buildTabContentWrapper() {
         tabContent = new VBox(0);
         rebuildTabContent();
-        return tabContent;
+
+        ScrollPane scroll = new ScrollPane(tabContent);
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        // Transparent background so td-card styling shows through
+        scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        scroll.getStyleClass().add("td-scroll");
+        return scroll;
     }
 
     private void rebuildTabContent() {
@@ -182,7 +265,7 @@ public class TradeController {
 
     private VBox buildDomesticContent() {
         VBox content = new VBox(16);
-        content.setPadding(new Insets(18, 20, 18, 20));
+        content.setPadding(new Insets(18, 16, 18, 16));
 
         // Give section with running total
         VBox giveSection = buildDomesticGiveSection();
@@ -198,7 +281,7 @@ public class TradeController {
         Label lbl = new Label("I WANT TO GIVE");
         lbl.getStyleClass().add("td-section-label");
 
-        HBox cards = new HBox(8);
+        HBox cards = new HBox(6);
         cards.setAlignment(Pos.CENTER_LEFT);
 
         giveValLabels.clear();
@@ -268,11 +351,16 @@ public class TradeController {
 
         HBox stepperRow = new HBox(4, minus, valL, plus);
         stepperRow.setAlignment(Pos.CENTER);
+        stepperRow.setMaxWidth(80);
+
+        nameL.setMaxWidth(76);
+        holdL.setMaxWidth(76);
 
         VBox card = new VBox(4, resImage(key), nameL, holdL, stepperRow);
         card.setAlignment(Pos.CENTER);
         card.getStyleClass().add("td-res-card");
-        card.setPrefWidth(84);
+        card.setPrefWidth(80);
+        card.setMaxWidth(80);
         if (max <= 0) card.setOpacity(0.38);
         return card;
     }
@@ -282,7 +370,7 @@ public class TradeController {
         Label lbl = new Label("I WANT TO RECEIVE");
         lbl.getStyleClass().add("td-section-label");
 
-        HBox cards = new HBox(8);
+        HBox cards = new HBox(6);
         cards.setAlignment(Pos.CENTER_LEFT);
 
         // Clear stale refs before rebuilding
@@ -323,7 +411,6 @@ public class TradeController {
         conflictLbl.getStyleClass().add("td-conflict-hint");
         conflictLbl.setVisible(false);
         conflictLbl.setManaged(false);
-        conflictLbl.setPrefWidth(74);
 
         minus.setOnMouseClicked(e -> {
             int cur = receiveAmounts.get(key);
@@ -346,11 +433,17 @@ public class TradeController {
 
         HBox stepperRow = new HBox(4, minus, valL, plus);
         stepperRow.setAlignment(Pos.CENTER);
+        stepperRow.setMaxWidth(80);
+
+        nameL.setMaxWidth(76);
+        conflictLbl.setPrefWidth(74);
+        conflictLbl.setMaxWidth(80);
 
         VBox card = new VBox(4, resImage(key), nameL, stepperRow, conflictLbl);
         card.setAlignment(Pos.CENTER);
         card.getStyleClass().add("td-res-card");
-        card.setPrefWidth(84);
+        card.setPrefWidth(80);
+        card.setMaxWidth(80);
         if (max <= 0) card.setOpacity(0.38);
 
         // Register refs for live conflict refresh
@@ -580,7 +673,7 @@ public class TradeController {
 
     private VBox buildMaritimeContent() {
         VBox content = new VBox(20);
-        content.setPadding(new Insets(18, 20, 18, 20));
+        content.setPadding(new Insets(18, 16, 18, 16));
 
         Label info = new Label(
             "Trade with the bank. Click a resource to give (at its rate), " +
@@ -597,7 +690,7 @@ public class TradeController {
         Label lbl = new Label("I WANT TO GIVE");
         lbl.getStyleClass().add("td-section-label");
 
-        HBox cards = new HBox(8);
+        HBox cards = new HBox(6);
         cards.setAlignment(Pos.CENTER_LEFT);
 
         Map<String, Integer> rates = tradeState.maritimeRates();
@@ -611,16 +704,19 @@ public class TradeController {
 
             Label nameL = new Label(name);
             nameL.getStyleClass().add("td-res-name");
+            nameL.setMaxWidth(76);
 
             Label rateBadge = new Label(rate + ":1");
             rateBadge.getStyleClass().add(rate <= 2 ? "td-rate-badge-special" : "td-rate-badge");
 
             Label holdL = new Label("Hold: " + have);
             holdL.getStyleClass().add("td-res-count");
+            holdL.setMaxWidth(76);
 
             VBox card = new VBox(4, resImage(key), nameL, rateBadge, holdL);
             card.setAlignment(Pos.CENTER);
-            card.setPrefWidth(84);
+            card.setPrefWidth(80);
+            card.setMaxWidth(80);
             card.setUserData(key);
             card.getStyleClass().add("td-res-card");
             if (!canAfford) {
@@ -658,7 +754,7 @@ public class TradeController {
         Label lbl = new Label("I WANT TO RECEIVE (1 card)");
         lbl.getStyleClass().add("td-section-label");
 
-        HBox cards = new HBox(8);
+        HBox cards = new HBox(6);
         cards.setAlignment(Pos.CENTER_LEFT);
         maritimeRxCards.clear();
 
@@ -668,10 +764,12 @@ public class TradeController {
 
             Label nameL = new Label(name);
             nameL.getStyleClass().add("td-res-name");
+            nameL.setMaxWidth(76);
 
             VBox card = new VBox(4, resImage(key), nameL);
             card.setAlignment(Pos.CENTER);
-            card.setPrefWidth(84);
+            card.setPrefWidth(80);
+            card.setMaxWidth(80);
             card.setMinHeight(52);
             card.setUserData(key);
             maritimeRxCards.add(card);
@@ -975,7 +1073,7 @@ public class TradeController {
     // Builds a StackPane stepper arrow — no Button/CSS, pure shapes.
     // symbol: "◀" or "▶", active controls color and cursor.
     private StackPane makeArrow(String symbol, boolean active) {
-        Rectangle bg = new Rectangle(28, 24);
+        Rectangle bg = new Rectangle(22, 22);
         bg.setArcWidth(5);
         bg.setArcHeight(5);
         bg.setFill(active
@@ -987,14 +1085,14 @@ public class TradeController {
         bg.setStrokeWidth(1.5);
 
         Label lbl = new Label(symbol);
-        lbl.setStyle("-fx-font-size: 11px; -fx-font-weight: 900; -fx-text-fill: "
+        lbl.setStyle("-fx-font-size: 10px; -fx-font-weight: 900; -fx-text-fill: "
             + (active ? "#E8C42A" : "#1E3050") + "; -fx-background-color: transparent;");
         lbl.setMouseTransparent(true);
 
         StackPane sp = new StackPane(bg, lbl);
-        sp.setPrefSize(28, 24);
-        sp.setMinSize(28, 24);
-        sp.setMaxSize(28, 24);
+        sp.setPrefSize(22, 22);
+        sp.setMinSize(22, 22);
+        sp.setMaxSize(22, 22);
         sp.setCursor(active
             ? javafx.scene.Cursor.HAND
             : javafx.scene.Cursor.DEFAULT);
@@ -1015,7 +1113,7 @@ public class TradeController {
         bg.setStroke(active
             ? javafx.scene.paint.Color.rgb(232, 196, 42, 0.6)
             : javafx.scene.paint.Color.rgb(26, 41, 64));
-        lbl.setStyle("-fx-font-size: 11px; -fx-font-weight: 900; -fx-text-fill: "
+        lbl.setStyle("-fx-font-size: 10px; -fx-font-weight: 900; -fx-text-fill: "
             + (active ? "#E8C42A" : "#1E3050") + "; -fx-background-color: transparent;");
         arrow.setCursor(active
             ? javafx.scene.Cursor.HAND
