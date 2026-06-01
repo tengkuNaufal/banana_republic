@@ -73,11 +73,21 @@ public interface GUIBridge {
     // Memainkan kartu temuan yang dipilih berdasarkan handIndex dari ExperimentCardDTO.
     void playExperimentCard(int handIndex);
 
+    // Membeli 1 Kartu Temuan Dr. Neroifa dari deck (biaya 1 Bijih + 1 Pisang + 1 Gandum).
+    void buyExperimentCard();
+
+    // Jumlah sisa resource di Bank per jenis (key = ResourceType.name()).
+    Map<String, Integer> getBankResources();
+
     // Mengambil state discard saat fase DISCARD setelah dadu bernilai 7.
     DiscardStateDTO getDiscardState();
 
     // Mengirim pilihan discard resource pemain aktif. Key resource memakai ResourceType.name().
     void discardResources(Map<String, Integer> selectedResources);
+
+    // Memindahkan Nimon Ungu ke petak (coordX, coordY). Dipilih oleh pemain yang melempar 7
+    // (bukan acak). Dipanggil sebelum getStealTargets() pada fase ROBBER_MOVE.
+    void moveRobber(int coordX, int coordY);
 
     // Mengambil kandidat pemain yang bisa dicuri resource-nya setelah Nimon Ungu dipindahkan.
     List<StealTargetDTO> getStealTargets();

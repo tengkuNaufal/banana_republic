@@ -945,17 +945,31 @@ public class TradeController {
         overlay.getChildren().setAll(responseCtrl.getOverlay());
     }
 
-    private void handleResponseAction(String action, TradeOfferDTO originalOffer) {
+    // acceptedOffer harus berorientasi dari sudut pandang pemain aktif:
+    // offered = yang diberikan pemain aktif, requested = yang diterima pemain aktif.
+    private void handleResponseAction(String action, TradeOfferDTO acceptedOffer) {
         switch (action) {
             case "ACCEPT" -> {
-                // Trade executed — show brief confirmation then close
-                showResultBanner("✅", "Trade Accepted!", () -> dismiss(true));
+                // Eksekusi trade ke backend SAAT diterima (sebelumnya tak pernah dijalankan
+                // sehingga resource tidak berubah meski UI menampilkan sukses).
+                boolean ok = bridge.submitTrade(acceptedOffer);
+                showResultBanner(ok ? "✅" : "⚠️",
+                    ok ? "Trade Accepted!" : "Trade Failed",
+                    () -> dismiss(ok));
             }
             case "REJECT" -> {
-                // Pass device back to active player silently, then close
                 showResultBanner("❌", "Offer Rejected", () -> dismiss(false));
             }
         }
+    }
+
+    // Membalik orientasi offer (give ⇄ want). Dipakai saat pemain aktif menerima
+    // counter-offer dari lawan, agar eksekusi trade-nya benar dari sisi pemain aktif.
+    private TradeOfferDTO reverseOffer(TradeOfferDTO o) {
+        return new TradeOfferDTO(
+            new LinkedHashMap<>(o.requested()),
+            new LinkedHashMap<>(o.offered()),
+            o.targetPlayer());
     }
 
     // Counter-offer: show pass-device back to active player,
@@ -1001,7 +1015,7 @@ public class TradeController {
             TradeResponseController activeResponse = new TradeResponseController(
                 bridge, counterOffer, counterPlayerDTO,
                 tradeState.activeResources(),       // ← correct inventory for counter max
-                action -> handleResponseAction(action, counterOffer),
+                action -> handleResponseAction(action, reverseOffer(counterOffer)),
                 nextCounter -> handleCounterOffer(nextCounter)
             );
             overlay.getChildren().setAll(activeResponse.getOverlay());
