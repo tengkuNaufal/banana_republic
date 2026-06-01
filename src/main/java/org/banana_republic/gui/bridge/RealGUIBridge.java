@@ -124,8 +124,8 @@ public class RealGUIBridge implements GUIBridge {
     public LobbyStateDTO getLobbyState() {
         List<PlayerSlotDTO> players = new ArrayList<>();
         players.add(new PlayerSlotDTO(0, "El Presidente", colorIndexTable.get(0), false, true));
-        players.add(new PlayerSlotDTO(1, "", colorIndexTable.get(1), false, false));
-        players.add(new PlayerSlotDTO(2, "", colorIndexTable.get(2), false, false));
+        players.add(new PlayerSlotDTO(1, "Lil Bah", colorIndexTable.get(1), false, true));
+        players.add(new PlayerSlotDTO(2, "Dimas", colorIndexTable.get(2), false, true));
         players.add(new PlayerSlotDTO(3, "", colorIndexTable.get(3), false, false));
         return new LobbyStateDTO(players, false, null, false, null);
     }
