@@ -1,10 +1,13 @@
 package org.banana_republic.gui.controller;
 
 import javafx.animation.FadeTransition;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.layout.*;
+import javafx.scene.shape.Rectangle;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.util.Duration;
@@ -47,19 +50,23 @@ public class TradeController {
 
     // ── Live UI refs ──────────────────────────────────────────────────────
     // Domestic give steppers
-    private final Map<String, Label>   giveValLabels   = new LinkedHashMap<>();
-    private final Map<String, Label>   givePlusLabels  = new LinkedHashMap<>();
-    private final Map<String, Label>   giveMinusLabels = new LinkedHashMap<>();
+    private final Map<String, Label>     giveValLabels   = new LinkedHashMap<>();
+    private final Map<String, StackPane> givePlusLabels  = new LinkedHashMap<>();
+    private final Map<String, StackPane> giveMinusLabels = new LinkedHashMap<>();
     // Domestic receive section — rebuilt on target change
-    private VBox                       receiveSection;
+    private VBox                         receiveSection;
+    // Receive card refs — needed so we can apply blocked style without rebuilding
+    private final Map<String, VBox>      receiveCardRefs     = new LinkedHashMap<>();
+    private final Map<String, StackPane> receivePlusRefs     = new LinkedHashMap<>();
+    private final Map<String, Label>     receiveConflictRefs = new LinkedHashMap<>();
     // Player chips
-    private final List<HBox>           playerChips     = new ArrayList<>();
+    private final List<HBox>             playerChips     = new ArrayList<>();
     // Maritime receive cards
-    private final List<VBox>           maritimeRxCards = new ArrayList<>();
+    private final List<VBox>             maritimeRxCards = new ArrayList<>();
     // Footer buttons
-    private Label                      submitBtn;
+    private Label                        submitBtn;
     // Running total label
-    private Label                      giveTotalLabel;
+    private Label                        giveTotalLabel;
 
     private TradeStateDTO tradeState;
 
@@ -237,12 +244,10 @@ public class TradeController {
         valL.getStyleClass().add("td-stepper-val");
         giveValLabels.put(key, valL);
 
-        Label minus = new Label("−");
-        Label plus  = new Label("+");
+        StackPane minus = makeArrow("◀", false);
+        StackPane plus  = makeArrow("▶", max > 0);
         giveMinusLabels.put(key, minus);
         givePlusLabels.put(key, plus);
-        minus.getStyleClass().add("td-stepper-disabled");
-        plus.getStyleClass().add(max > 0 ? "td-stepper" : "td-stepper-disabled");
 
         minus.setOnMouseClicked(e -> {
             int cur = giveAmounts.get(key);
@@ -261,15 +266,10 @@ public class TradeController {
             onGiveChanged();
         });
 
-        minus.setMinWidth(24);
-        plus.setMinWidth(24);
-        minus.setAlignment(Pos.CENTER);
-        plus.setAlignment(Pos.CENTER);
-
         HBox stepperRow = new HBox(4, minus, valL, plus);
         stepperRow.setAlignment(Pos.CENTER);
 
-        VBox card = new VBox(4, nameL, holdL, stepperRow);
+        VBox card = new VBox(4, resImage(key), nameL, holdL, stepperRow);
         card.setAlignment(Pos.CENTER);
         card.getStyleClass().add("td-res-card");
         card.setPrefWidth(84);
@@ -285,18 +285,22 @@ public class TradeController {
         HBox cards = new HBox(8);
         cards.setAlignment(Pos.CENTER_LEFT);
 
+        // Clear stale refs before rebuilding
+        receiveCardRefs.clear();
+        receivePlusRefs.clear();
+        receiveConflictRefs.clear();
+
         for (int i = 0; i < RES_KEYS.length; i++) {
             String key  = RES_KEYS[i];
             String name = RES_LABELS[i];
-            int    max  = getTargetMax(key); // 0 if no target selected
+            int    max  = getTargetMax(key);
             int    cur  = receiveAmounts.getOrDefault(key, 0);
-            // Clamp current value to new max
             if (cur > max) { cur = max; receiveAmounts.put(key, cur); }
             cards.getChildren().add(buildReceiveCard(key, name, max, cur));
         }
 
         String hint = selectedTarget == null
-            ? "Select a player above to set amounts"
+            ? "Select a player below to set amounts"
             : "Capped to " + selectedTarget + "'s inventory";
         Label hintL = new Label(hint);
         hintL.getStyleClass().add("td-receive-hint");
@@ -311,10 +315,15 @@ public class TradeController {
         Label valL = new Label(String.valueOf(currentVal));
         valL.getStyleClass().add("td-stepper-val");
 
-        Label minus = new Label("−");
-        Label plus  = new Label("+");
-        minus.getStyleClass().add(currentVal <= 0 ? "td-stepper-disabled" : "td-stepper");
-        plus.getStyleClass().add((max <= 0 || currentVal >= max) ? "td-stepper-disabled" : "td-stepper");
+        StackPane minus = makeArrow("◀", currentVal > 0);
+        StackPane plus  = makeArrow("▶", max > 0 && currentVal < max);
+
+        // Conflict hint label — hidden until this card is blocked by give side
+        Label conflictLbl = new Label("Already\nin Give");
+        conflictLbl.getStyleClass().add("td-conflict-hint");
+        conflictLbl.setVisible(false);
+        conflictLbl.setManaged(false);
+        conflictLbl.setPrefWidth(74);
 
         minus.setOnMouseClicked(e -> {
             int cur = receiveAmounts.get(key);
@@ -327,7 +336,7 @@ public class TradeController {
         plus.setOnMouseClicked(e -> {
             int cur = receiveAmounts.get(key);
             if (cur >= max) return;
-            // Spec: cannot trade same type for same type
+            // Blocked silently before — now the card visually explains it, so still block
             if (giveAmounts.getOrDefault(key, 0) > 0) return;
             receiveAmounts.put(key, cur + 1);
             valL.setText(String.valueOf(cur + 1));
@@ -335,19 +344,20 @@ public class TradeController {
             refreshFooter();
         });
 
-        minus.setMinWidth(24);
-        plus.setMinWidth(24);
-        minus.setAlignment(Pos.CENTER);
-        plus.setAlignment(Pos.CENTER);
-
         HBox stepperRow = new HBox(4, minus, valL, plus);
         stepperRow.setAlignment(Pos.CENTER);
 
-        VBox card = new VBox(4, nameL, stepperRow);
+        VBox card = new VBox(4, resImage(key), nameL, stepperRow, conflictLbl);
         card.setAlignment(Pos.CENTER);
         card.getStyleClass().add("td-res-card");
         card.setPrefWidth(84);
         if (max <= 0) card.setOpacity(0.38);
+
+        // Register refs for live conflict refresh
+        receiveCardRefs.put(key, card);
+        receivePlusRefs.put(key, plus);
+        receiveConflictRefs.put(key, conflictLbl);
+
         return card;
     }
 
@@ -362,11 +372,65 @@ public class TradeController {
             .orElse(0);
     }
 
-    // Called when give amounts change — re-evaluate eligible chips live
+    // Called when give amounts change — re-evaluate eligible chips and receive conflicts live
     private void onGiveChanged() {
         refreshGiveTotal();
+        refreshReceiveConflicts();
         refreshEligibilityLive();
         refreshFooter();
+    }
+
+    // For each receive card: if the same key has giveAmount > 0, apply blocked state.
+    // Also auto-resets receive amount to 0 and disables the + arrow.
+    private void refreshReceiveConflicts() {
+        for (String key : RES_KEYS) {
+            VBox      card        = receiveCardRefs.get(key);
+            StackPane plus        = receivePlusRefs.get(key);
+            Label     conflictLbl = receiveConflictRefs.get(key);
+            if (card == null) continue;   // receive section not yet built
+
+            boolean isBlocked = giveAmounts.getOrDefault(key, 0) > 0;
+            int     max       = getTargetMax(key);
+
+            if (isBlocked) {
+                // Auto-reset the receive amount if it was > 0
+                if (receiveAmounts.getOrDefault(key, 0) > 0) {
+                    receiveAmounts.put(key, 0);
+                    // Update the val label (child index 2 → stepperRow → child 1)
+                    updateReceiveValLabel(card, "0");
+                }
+                card.getStyleClass().setAll("td-res-card-blocked");
+                card.setOpacity(1.0);
+                if (plus != null) refreshArrow(plus, false);
+                if (conflictLbl != null) {
+                    conflictLbl.setVisible(true);
+                    conflictLbl.setManaged(true);
+                }
+            } else {
+                // Restore normal style — respect original disabled state (max <= 0)
+                card.getStyleClass().setAll("td-res-card");
+                card.setOpacity(max <= 0 ? 0.38 : 1.0);
+                int cur = receiveAmounts.getOrDefault(key, 0);
+                if (plus != null) refreshArrow(plus, max > 0 && cur < max);
+                if (conflictLbl != null) {
+                    conflictLbl.setVisible(false);
+                    conflictLbl.setManaged(false);
+                }
+            }
+        }
+    }
+
+    // Walks the card's VBox children to find and update the value Label inside the stepper row.
+    // Card structure: [imageNode, nameLabel, stepperRow(minus, valLabel, plus), conflictLabel]
+    private void updateReceiveValLabel(VBox card, String text) {
+        // stepperRow is at index 2
+        if (card.getChildren().size() < 3) return;
+        if (card.getChildren().get(2) instanceof HBox stepperRow) {
+            if (stepperRow.getChildren().size() >= 2
+                    && stepperRow.getChildren().get(1) instanceof Label valL) {
+                valL.setText(text);
+            }
+        }
     }
 
     private void refreshGiveTotal() {
@@ -554,7 +618,7 @@ public class TradeController {
             Label holdL = new Label("Hold: " + have);
             holdL.getStyleClass().add("td-res-count");
 
-            VBox card = new VBox(4, nameL, rateBadge, holdL);
+            VBox card = new VBox(4, resImage(key), nameL, rateBadge, holdL);
             card.setAlignment(Pos.CENTER);
             card.setPrefWidth(84);
             card.setUserData(key);
@@ -605,7 +669,7 @@ public class TradeController {
             Label nameL = new Label(name);
             nameL.getStyleClass().add("td-res-name");
 
-            VBox card = new VBox(6, nameL);
+            VBox card = new VBox(4, resImage(key), nameL);
             card.setAlignment(Pos.CENTER);
             card.setPrefWidth(84);
             card.setMinHeight(52);
@@ -775,11 +839,11 @@ public class TradeController {
 
         TradeResponseController responseCtrl = new TradeResponseController(
             bridge, offer, targetPlayer,
+            tradeState.activeResources(),          // ← active player's inventory for counter max
             action -> handleResponseAction(action, offer),
             counterOffer -> handleCounterOffer(counterOffer)
         );
 
-        // Replace overlay content with response dialog overlay
         overlay.getChildren().setAll(responseCtrl.getOverlay());
     }
 
@@ -809,8 +873,6 @@ public class TradeController {
         Label passLbl = new Label("Pass device back to");
         passLbl.setStyle("-fx-font-family: 'Exo2'; -fx-font-size: 13px; -fx-text-fill: #7A93B8;");
 
-        // Active player is the one who originally submitted — name from tradeState not stored here,
-        // so use a generic label.
         Label nameLbl = new Label("Active Player");
         nameLbl.setStyle("-fx-font-family: 'Exo2'; -fx-font-size: 22px; -fx-font-weight: 700; " +
             "-fx-text-fill: #E8EDF5;");
@@ -830,8 +892,7 @@ public class TradeController {
         javafx.animation.PauseTransition pause = new javafx.animation.PauseTransition(
             javafx.util.Duration.millis(1800));
         pause.setOnFinished(e -> {
-            // Show active player's view of the counter — reuse TradeResponseController
-            // (active player is now the "responder" to the counter)
+            // Active player responds to the counter — reuse TradeResponseController
             String counterTarget = counterOffer.targetPlayer();
             TradePlayerDTO counterPlayerDTO = tradeState.allPlayers().stream()
                 .filter(p -> p.name().equals(counterTarget))
@@ -841,6 +902,7 @@ public class TradeController {
 
             TradeResponseController activeResponse = new TradeResponseController(
                 bridge, counterOffer, counterPlayerDTO,
+                tradeState.activeResources(),       // ← correct inventory for counter max
                 action -> handleResponseAction(action, counterOffer),
                 nextCounter -> handleCounterOffer(nextCounter)
             );
@@ -890,9 +952,74 @@ public class TradeController {
         selectedTarget     = null;
     }
 
-    private void updateStepperStyles(Label minus, Label plus, int cur, int max) {
-        minus.getStyleClass().setAll(cur <= 0 ? "td-stepper-disabled" : "td-stepper");
-        plus.getStyleClass().setAll(cur >= max ? "td-stepper-disabled" : "td-stepper");
+    // Maps resource key to its card image filename.
+    // Returns a fixed-size ImageView, or empty region if asset missing.
+    private javafx.scene.Node resImage(String key) {
+        String filename = switch (key.toUpperCase()) {
+            case "WOOD"   -> "card_wood.png";
+            case "BRICK"  -> "card_brick.png";
+            case "WHEAT"  -> "card_wheat.png";
+            case "IRON"   -> "card_iron.png";
+            case "BANANA" -> "card_banana.png";
+            default       -> null;
+        };
+        if (filename == null) return new javafx.scene.layout.Region();
+        var url = getClass().getResource("/assets/images/" + filename);
+        if (url == null) return new javafx.scene.layout.Region();
+        ImageView iv = new ImageView(new Image(url.toExternalForm(), 36, 51, true, true));
+        iv.setFitWidth(36);
+        iv.setFitHeight(51);
+        return iv;
+    }
+
+    // Builds a StackPane stepper arrow — no Button/CSS, pure shapes.
+    // symbol: "◀" or "▶", active controls color and cursor.
+    private StackPane makeArrow(String symbol, boolean active) {
+        Rectangle bg = new Rectangle(28, 24);
+        bg.setArcWidth(5);
+        bg.setArcHeight(5);
+        bg.setFill(active
+            ? javafx.scene.paint.Color.rgb(232, 196, 42, 0.15)
+            : javafx.scene.paint.Color.rgb(10, 20, 34));
+        bg.setStroke(active
+            ? javafx.scene.paint.Color.rgb(232, 196, 42, 0.6)
+            : javafx.scene.paint.Color.rgb(26, 41, 64));
+        bg.setStrokeWidth(1.5);
+
+        Label lbl = new Label(symbol);
+        lbl.setStyle("-fx-font-size: 11px; -fx-font-weight: 900; -fx-text-fill: "
+            + (active ? "#E8C42A" : "#1E3050") + "; -fx-background-color: transparent;");
+        lbl.setMouseTransparent(true);
+
+        StackPane sp = new StackPane(bg, lbl);
+        sp.setPrefSize(28, 24);
+        sp.setMinSize(28, 24);
+        sp.setMaxSize(28, 24);
+        sp.setCursor(active
+            ? javafx.scene.Cursor.HAND
+            : javafx.scene.Cursor.DEFAULT);
+        return sp;
+    }
+
+    private void updateStepperStyles(StackPane minus, StackPane plus, int cur, int max) {
+        refreshArrow(minus, cur > 0);
+        refreshArrow(plus, cur < max);
+    }
+
+    private void refreshArrow(StackPane arrow, boolean active) {
+        Rectangle bg = (Rectangle) arrow.getChildren().get(0);
+        Label lbl    = (Label)     arrow.getChildren().get(1);
+        bg.setFill(active
+            ? javafx.scene.paint.Color.rgb(232, 196, 42, 0.15)
+            : javafx.scene.paint.Color.rgb(10, 20, 34));
+        bg.setStroke(active
+            ? javafx.scene.paint.Color.rgb(232, 196, 42, 0.6)
+            : javafx.scene.paint.Color.rgb(26, 41, 64));
+        lbl.setStyle("-fx-font-size: 11px; -fx-font-weight: 900; -fx-text-fill: "
+            + (active ? "#E8C42A" : "#1E3050") + "; -fx-background-color: transparent;");
+        arrow.setCursor(active
+            ? javafx.scene.Cursor.HAND
+            : javafx.scene.Cursor.DEFAULT);
     }
 
     private Region buildTabSeparator() {

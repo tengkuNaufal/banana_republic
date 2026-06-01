@@ -94,6 +94,28 @@
     -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.20), 8, 0.3, 0, 0);
 }
 
+/* ── Blocked card — same resource already on the other side ──────────── */
+.td-res-card-blocked {
+    -fx-background-color: rgba(160, 30, 30, 0.12);
+    -fx-background-radius: 6;
+    -fx-border-color: rgba(220, 60, 60, 0.55);
+    -fx-border-width: 1.5;
+    -fx-border-radius: 6;
+    -fx-padding: 10 10 8 10;
+    -fx-effect: dropshadow(gaussian, rgba(220,60,60,0.18), 6, 0.25, 0, 0);
+}
+
+/* Small red conflict message below stepper row */
+.td-conflict-hint {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 8px;
+    -fx-font-weight: 600;
+    -fx-text-fill: rgba(220, 80, 80, 0.85);
+    -fx-wrap-text: true;
+    -fx-text-alignment: center;
+    -fx-alignment: center;
+}
+
 .td-res-icon {
     -fx-font-size: 20px;
 }
@@ -114,50 +136,72 @@
 
 /* ── Stepper buttons (– and +) ───────────────────────────────────────── */
 .td-stepper {
+    /* Button — JavaFX default shadow must be removed first */
+    -fx-background-insets: 0;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
     -fx-font-family: 'Exo2';
-    -fx-font-size: 14px;
-    -fx-font-weight: 700;
-    -fx-text-fill: #4A9EDB;
-    -fx-background-color: rgba(74,158,219,0.10);
-    -fx-background-radius: 3;
-    -fx-border-color: rgba(74,158,219,0.20);
-    -fx-border-width: 1;
-    -fx-border-radius: 3;
-    -fx-padding: 1 8 2 8;
+    -fx-font-size: 13px;
+    -fx-font-weight: 900;
+    -fx-text-fill: #E8C42A;
+    -fx-background-color: rgba(232,196,42,0.14);
+    -fx-border-color: rgba(232,196,42,0.55);
+    -fx-border-width: 1.5;
+    -fx-padding: 4 10 4 10;
     -fx-cursor: hand;
-    -fx-pref-width: 26;
+    -fx-pref-width: 30;
+    -fx-min-width: 30;
+    -fx-pref-height: 26;
+    -fx-min-height: 26;
     -fx-alignment: center;
+    -fx-effect: none;
 }
 .td-stepper:hover {
-    -fx-background-color: rgba(74,158,219,0.22);
-    -fx-border-color: rgba(74,158,219,0.50);
-    -fx-text-fill: #7ABFED;
+    -fx-background-color: rgba(232,196,42,0.28);
+    -fx-border-color: rgba(232,196,42,0.90);
+    -fx-text-fill: #F5D440;
 }
 .td-stepper:pressed {
-    -fx-scale-x: 0.92;
-    -fx-scale-y: 0.92;
+    -fx-scale-x: 0.90;
+    -fx-scale-y: 0.90;
+    -fx-background-color: rgba(232,196,42,0.40);
+}
+.td-stepper:focused {
+    -fx-background-insets: 0;
+    -fx-border-color: rgba(232,196,42,0.55);
 }
 .td-stepper-disabled {
+    /* Button — strip defaults */
+    -fx-background-insets: 0;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
     -fx-font-family: 'Exo2';
-    -fx-font-size: 14px;
-    -fx-font-weight: 700;
-    -fx-text-fill: #1A2940;
-    -fx-background-color: #0D1828;
-    -fx-background-radius: 3;
-    -fx-border-color: #1A2940;
-    -fx-border-width: 1;
-    -fx-border-radius: 3;
-    -fx-padding: 1 8 2 8;
-    -fx-pref-width: 26;
+    -fx-font-size: 13px;
+    -fx-font-weight: 900;
+    -fx-text-fill: #1E2E42;
+    -fx-background-color: #0A1422;
+    -fx-border-color: #1A2435;
+    -fx-border-width: 1.5;
+    -fx-padding: 4 10 4 10;
+    -fx-pref-width: 30;
+    -fx-min-width: 30;
+    -fx-pref-height: 26;
+    -fx-min-height: 26;
     -fx-alignment: center;
+    -fx-effect: none;
+    -fx-cursor: default;
+}
+.td-stepper-disabled:focused {
+    -fx-background-insets: 0;
 }
 
 .td-stepper-val {
     -fx-font-family: 'Exo2';
-    -fx-font-size: 14px;
+    -fx-font-size: 15px;
     -fx-font-weight: 700;
     -fx-text-fill: #E8EDF5;
-    -fx-pref-width: 24;
+    -fx-pref-width: 26;
+    -fx-min-width: 26;
     -fx-alignment: center;
 }
 
