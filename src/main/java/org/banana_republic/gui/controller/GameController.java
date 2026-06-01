@@ -1,8 +1,27 @@
 package org.banana_republic.gui.controller;
 
+import java.io.File;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+import org.banana_republic.gui.board.BoardCanvas;
+import org.banana_republic.gui.board.BuildMode;
+import org.banana_republic.gui.bridge.GUIBridge;
+import org.banana_republic.gui.dto.ActivePlayerDTO;
+import org.banana_republic.gui.dto.GameStateDTO;
+import org.banana_republic.gui.dto.IntersectionRenderDTO;
+import org.banana_republic.gui.dto.PathRenderDTO;
+import org.banana_republic.gui.dto.PlayerSummaryDTO;
+import org.banana_republic.gui.scene.SceneManager;
+
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
-import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
@@ -11,20 +30,16 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseEvent;
-import javafx.scene.layout.*;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
 import javafx.stage.FileChooser;
 import javafx.util.Duration;
-
-import org.banana_republic.gui.board.BoardCanvas;
-import org.banana_republic.gui.board.BuildMode;
-import org.banana_republic.gui.bridge.GUIBridge;
-import org.banana_republic.gui.dto.*;
-import org.banana_republic.gui.scene.SceneManager;
-import java.io.File;
-import java.util.*;
 
 public class GameController {
 
@@ -84,12 +99,12 @@ public class GameController {
         gamePane = new BorderPane();
         gamePane.setPrefSize(W, H);
         gamePane.getStyleClass().add("gm-root");
-        gamePane.getStylesheets().addAll(
+        root = new StackPane(gamePane);
+        root.setPrefSize(W, H);
+        root.getStylesheets().addAll(
             getClass().getResource("/css/theme.css").toExternalForm(),
             getClass().getResource("/css/game.css").toExternalForm()
         );
-        root = new StackPane(gamePane);
-        root.setPrefSize(W, H);
         loadCardImages();
         build();
         startTimerTimeline();
