@@ -32,6 +32,7 @@ import org.banana_republic.core.GameEngine;
 import org.banana_republic.core.GameStorage;
 import org.banana_republic.core.TurnPhase;
 import org.banana_republic.core.external.GameLoader;
+import org.banana_republic.core.external.MapPluginLoader;
 import org.banana_republic.core.external.PluginLoader;
 import org.banana_republic.core.external.SaveManager;
 import org.banana_republic.core.resource.ScoreManager;
@@ -143,7 +144,22 @@ public class RealGUIBridge implements GUIBridge {
             playerList.add(new PlayerState("Player " + (playerList.size() + 1)));
         }
 
-        Board board = new StandardMapGenerator().generateBoard();
+        Board board;
+        if (config.mapPluginPath() == null){
+            board = new StandardMapGenerator().generateBoard();
+        }
+        else{
+            try{
+                java.nio.file.Path jarPath = java.nio.file.Path.of(config.mapPluginPath());
+                String className = MapPluginLoader.getMapGeneratorClassName(jarPath);
+                board = MapPluginLoader.load(jarPath, className).generateBoard();
+            }
+            catch (Exception e){
+                e.printStackTrace();
+                board = null;
+            }
+        }
+
         this.engine = new GameEngine(
             new GameStorage(playerList, board, new BankStorage(), buildDeck()));
         // Habisnya timer ditangani GUI (di JavaFX thread) lewat End Turn + Transisi Turn,
