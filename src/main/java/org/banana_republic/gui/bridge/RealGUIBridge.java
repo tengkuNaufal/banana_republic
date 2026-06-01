@@ -1,13 +1,17 @@
 package org.banana_republic.gui.bridge;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import org.banana_republic.board.Board;
+import org.banana_republic.board.Intersection;
+import org.banana_republic.board.Path;
 import org.banana_republic.board.Tile;
+import org.banana_republic.board.building.Building;
+import org.banana_republic.board.building.BuildingType;
 import org.banana_republic.board.map.StandardMapGenerator;
 import org.banana_republic.card.CardDeck;
 import org.banana_republic.card.ExperimentCard;
@@ -28,9 +32,11 @@ import org.banana_republic.gui.dto.TurnTransitionDTO;
 import org.banana_republic.player.Player;
 import org.banana_republic.player.PlayerState;
 import org.banana_republic.resource.BankStorage;
+import org.banana_republic.resource.ResourceType;
 
 // Implementasi GUIBridge yang akan digunakan.
-public class RealGUIBridge implements  GUIBridge{
+public class RealGUIBridge implements GUIBridge {
+
     private GameEngine engine;
 
     private static final Map<Integer, String> colorIndexTable = Map.of(
@@ -42,50 +48,36 @@ public class RealGUIBridge implements  GUIBridge{
 
     private static final HexLayout LAYOUT = new HexLayout(46.0, 280.0, 300.0);
 
-    public void setGameEngine(GameEngine gameEngine){
+    public void setGameEngine(GameEngine gameEngine) {
         this.engine = gameEngine;
     }
 
-    // Mengambil state lobby terbaru (player slots, plugin status).
     @Override
-    public LobbyStateDTO getLobbyState(){
+    public LobbyStateDTO getLobbyState() {
         GameStorage gameStorage = engine.getState();
-
-        //Dapatkan data player
         List<PlayerSlotDTO> players = new ArrayList<>();
         List<Player> playerList = gameStorage.getAllPlayers();
-        for (int i = 0; i < playerList.size(); i ++){
-            int index = i;
+        for (int i = 0; i < playerList.size(); i++) {
             String name = playerList.get(i).getName();
             String color = colorIndexTable.get(i);
             boolean isBot = false; //TODO: ubah saat implementasi bot
             boolean isActive = playerList.get(i) == engine.getCurrentPlayer();
-            players.add(new PlayerSlotDTO(index, name, color, isBot, isActive));
+            players.add(new PlayerSlotDTO(i, name, color, isBot, isActive));
         }
-
         boolean mapPluginLoaded = false; //TODO: ubah saat implementasi plugin map
-        String mapPluginName = null; //TODO: ubah saat implementasi plugin map
+        String mapPluginName = null;
         boolean botPluginLoaded = false; //TODO: ubah saat implementasi bot
-        String botPluginName = null; //TODO: ubah saat implementasi bot
+        String botPluginName = null;
         return new LobbyStateDTO(players, mapPluginLoaded, mapPluginName, botPluginLoaded, botPluginName);
     }
 
-    // Dipanggil saat pemain menekan tombol Start Game di lobby.
     @Override
-    public void startGame(LobbyConfigDTO config){
+    public void startGame(LobbyConfigDTO config) {
         List<Player> playerList = new ArrayList<>();
-        for (PlayerSlotDTO playerConfig : config.players()){
+        for (PlayerSlotDTO playerConfig : config.players()) {
             playerList.add(new PlayerState(playerConfig.name()));
         }
-
-        Board board;
-        // if (config.mapPluginPath() == null){
-            board = new StandardMapGenerator().generateBoard();
-        // }
-        // else{
-        //     //TODO: ubah saat implementasi plugin map
-        // }
-
+        Board board = new StandardMapGenerator().generateBoard(); //TODO: plugin map
         this.engine = new GameEngine(
             new GameStorage(
                 playerList,
@@ -97,107 +89,225 @@ public class RealGUIBridge implements  GUIBridge{
         engine.startGame();
     }
 
-    // Mengambil seluruh state game untuk dirender layar Game.
     @Override
-    public GameStateDTO getGameState(){
+    public GameStateDTO getGameState() {
         GameStorage gameStorage = engine.getState();
         Board board = gameStorage.getBoard();
 
-        List<TileRenderDTO> tiles =  new ArrayList<>();
-        for (Tile tile : board.getTiles()){
+        List<TileRenderDTO> tiles = new ArrayList<>();
+        for (Tile tile : board.getTiles()) {
             int coordX = tile.getHexCoordinate().x;
             int coordY = tile.getHexCoordinate().y;
             String terrain = tile.getType().toString();
             int token = tile.getToken();
             boolean hasRobber = tile.hasRobber();
             double[] pxy = LAYOUT.tileCenter(coordX, coordY);
-            double px = pxy[0];
-            double py = pxy[1];
-
-            tiles.add(new TileRenderDTO(coordX, coordY, terrain, token, hasRobber, px, py));
+            tiles.add(new TileRenderDTO(coordX, coordY, terrain, token, hasRobber, pxy[0], pxy[1]));
         }
 
-        List<IntersectionRenderDTO> intersections = new ArrayList<>();        
+        // TODO: populate intersections menggunakan board.getIntersections() dengan urutan index
+        // yang SAMA dengan yang dipakai buildWatchPost/buildLab agar highlight valid placement bekerja
+        List<IntersectionRenderDTO> intersections = new ArrayList<>();
+
+        // TODO: populate paths menggunakan board.getPaths() dengan urutan index
+        // yang SAMA dengan yang dipakai buildPipe agar highlight valid pipe bekerja
         List<PathRenderDTO> paths = new ArrayList<>();
+
+        // TODO: populate harbors dari board.getHarbors()
         List<HarborRenderDTO> harbors = new ArrayList<>();
+
+        // TODO: populate players dari gameStorage.getAllPlayers() → PlayerSummaryDTO
+        // (nama, warna, pipeCount, watchPostCount, labCount, resourceTotal, devCardCount, VP, isActive)
         List<PlayerSummaryDTO> players = new ArrayList<>();
-        ActivePlayerDTO activePlayer;
+
+        // TODO: buat ActivePlayerDTO dari engine.getCurrentPlayer()
+        // (nama, warna, map resource per jenis, devCardCount, timerSeconds)
+        ActivePlayerDTO activePlayer = null;
+
+        // TODO: logbook — kumpulkan event dari engine atau simpan di field List<String>
         List<String> logbook = new ArrayList<>();
+
         return new GameStateDTO(tiles, intersections, paths, harbors, players, activePlayer, logbook);
     }
 
-    // Mengembalikan nama fase giliran saat ini — dipakai untuk phase-aware UI.
-    // Nilai: "SETUP", "ROLL_DICE", "DISCARD", "ROBBER_MOVE", "TRADE_BUILD", "END_TURN", "GAME_OVER"
     @Override
-    public String getTurnPhase(){
-        return null; //TODO:
+    public String getTurnPhase() {
+        return engine.getPhase().name();
     }
 
-    // Sisa waktu timer giliran dalam detik (0 jika timer belum berjalan).
     @Override
-    public int getRemainingTimerSeconds(){
-        return 0; //TODO:
+    public int getRemainingTimerSeconds() {
+        long millis = engine.getTurnManager().getTimer().getRemainingTimeMillis();
+        return (int) Math.max(0, millis / 1000);
     }
 
-    // Aksi lempar dadu. d1 dan d2 masing-masing 1–6 (manual override untuk testing).
-    // Mengembalikan total nilai dadu.
     @Override
-    public int rollDice(int d1, int d2){
+    public int rollDice(int d1, int d2) {
         return engine.rollDice(d1, d2);
     }
 
-    // Aksi lempar dadu acak.
     @Override
-    public int rollDice(){
+    public int rollDice() {
         return engine.rollDice();
     }
 
-    // Dipanggil saat pemain menekan End Turn.
     @Override
-    public void endTurn(){
-        return; //TODO:
+    public void endTurn() {
+        engine.endTurn();
     }
 
-    // Mengambil index path yang valid untuk membangun Pipa Transportasi.
+    // ── Build validation ──────────────────────────────────────────────────
+
     @Override
-    public Set<Integer> getValidPipePaths(){
+    public Set<Integer> getValidPipePaths() {
+        Board board = engine.getState().getBoard();
+        Player current = engine.getCurrentPlayer();
+        List<Path> paths = board.getPaths();
+        Set<Integer> valid = new HashSet<>();
+
+        if (!canAffordPipe(current) || !hasRemainingPipes(current)) {
+            return valid;
+        }
+
+        for (int i = 0; i < paths.size(); i++) {
+            Path path = paths.get(i);
+            if (path.getPipe() != null) continue;
+            if (isConnectedToPlayerNetwork(path, current)) {
+                valid.add(i);
+            }
+        }
+        return valid;
+    }
+
+    @Override
+    public Set<Integer> getValidWatchPostIntersections() {
+        Board board = engine.getState().getBoard();
+        Player current = engine.getCurrentPlayer();
+        List<Intersection> intersections = board.getIntersections();
+        Set<Integer> valid = new HashSet<>();
+
+        if (!canAffordWatchPost(current) || !hasRemainingWatchPosts(current)) {
+            return valid;
+        }
+
+        for (int i = 0; i < intersections.size(); i++) {
+            Intersection intersection = intersections.get(i);
+            if (intersection.getBuilding() != null) continue;
+            if (hasAdjacentBuilding(intersection)) continue;
+            if (!hasConnectedPipe(intersection, current)) continue;
+            valid.add(i);
+        }
+        return valid;
+    }
+
+    @Override
+    public Set<Integer> getValidLabIntersections() {
+        Board board = engine.getState().getBoard();
+        Player current = engine.getCurrentPlayer();
+        List<Intersection> intersections = board.getIntersections();
+        Set<Integer> valid = new HashSet<>();
+
+        if (!canAffordLab(current) || !hasRemainingLabs(current)) {
+            return valid;
+        }
+
+        for (int i = 0; i < intersections.size(); i++) {
+            Building building = intersections.get(i).getBuilding();
+            if (building != null
+                    && building.getOwner() == current
+                    && "Watch Post".equals(building.getBuildingName())) {
+                valid.add(i);
+            }
+        }
+        return valid;
+    }
+
+    // ── Build actions ─────────────────────────────────────────────────────
+
+    @Override
+    public void buildPipe(int pathIndex) {
+        Path path = engine.getState().getBoard().getPaths().get(pathIndex);
+        engine.buildPipe(path);
+    }
+
+    @Override
+    public void buildWatchPost(int intersectionIndex) {
+        Intersection intersection = engine.getState().getBoard()
+                .getIntersections().get(intersectionIndex);
+        engine.buildSettlement(intersection);
+    }
+
+    @Override
+    public void buildLab(int intersectionIndex) {
+        Intersection intersection = engine.getState().getBoard()
+                .getIntersections().get(intersectionIndex);
+        engine.upgradeToLab(intersection);
+    }
+
+    @Override
+    public TurnTransitionDTO getTurnTransition() {
         return null; //TODO:
     }
 
-    // Mengambil index intersection yang valid untuk membangun Pos Pantau.
-    @Override
-    public Set<Integer> getValidWatchPostIntersections(){
-        return null; //TODO:
+    // ── Placement helpers ─────────────────────────────────────────────────
+
+    private boolean canAffordPipe(Player player) {
+        return player.getResourceCount(ResourceType.WOOD) >= 1
+            && player.getResourceCount(ResourceType.BRICK) >= 1;
     }
 
-    // Mengambil index intersection yang valid untuk upgrade ke Laboratorium.
-    @Override
-    public Set<Integer> getValidLabIntersections(){
-        return null; //TODO:
+    private boolean canAffordWatchPost(Player player) {
+        return player.getResourceCount(ResourceType.WOOD) >= 1
+            && player.getResourceCount(ResourceType.BRICK) >= 1
+            && player.getResourceCount(ResourceType.BANANA) >= 1
+            && player.getResourceCount(ResourceType.WHEAT) >= 1;
     }
 
-    // Dipanggil saat pemain mengkonfirmasi pembangunan Pipa di path tertentu.
-    @Override
-    public void buildPipe(int pathIndex){
-        return; //TODO:
+    private boolean canAffordLab(Player player) {
+        return player.getResourceCount(ResourceType.IRON) >= 3
+            && player.getResourceCount(ResourceType.WHEAT) >= 2;
     }
 
-    // Dipanggil saat pemain mengkonfirmasi pembangunan Pos Pantau di intersection tertentu.
-    @Override
-    public void buildWatchPost(int intersectionIndex){
-        return; //TODO:
+    private boolean hasRemainingPipes(Player player) {
+        if (!(player instanceof PlayerState ps)) return true;
+        return ps.getRemaining(BuildingType.TRANSPORT_PIPE) > 0;
     }
 
-    // Dipanggil saat pemain mengkonfirmasi upgrade Laboratorium di intersection tertentu.
-    @Override
-    public void buildLab(int intersectionIndex){
-        return; //TODO:
+    private boolean hasRemainingWatchPosts(Player player) {
+        if (!(player instanceof PlayerState ps)) return true;
+        return ps.getRemaining(BuildingType.WATCHPOST) > 0;
     }
 
-    // Mengambil data yang dibutuhkan layar Transisi Turn.
-    // Dipanggil tepat setelah endTurn() — sebelum pemain berikutnya memulai.
-    @Override
-    public TurnTransitionDTO getTurnTransition(){
-        return null; //TODO:
+    private boolean hasRemainingLabs(Player player) {
+        if (!(player instanceof PlayerState ps)) return true;
+        return ps.getRemaining(BuildingType.LABORATORY) > 0;
+    }
+
+    private boolean hasAdjacentBuilding(Intersection intersection) {
+        for (Intersection adj : intersection.getAdjIntersection()) {
+            if (adj != null && adj.getBuilding() != null) return true;
+        }
+        return false;
+    }
+
+    private boolean hasConnectedPipe(Intersection intersection, Player player) {
+        for (Path path : intersection.getAdjPath()) {
+            if (path.getPipe() != null && path.getPipe().getOwner() == player) return true;
+        }
+        return false;
+    }
+
+    private boolean isConnectedToPlayerNetwork(Path path, Player player) {
+        return isEndpointConnected(path.getIntersectionA(), player)
+            || isEndpointConnected(path.getIntersectionB(), player);
+    }
+
+    private boolean isEndpointConnected(Intersection endpoint, Player player) {
+        Building building = endpoint.getBuilding();
+        if (building != null && building.getOwner() == player) return true;
+        for (Path adj : endpoint.getAdjPath()) {
+            if (adj.getPipe() != null && adj.getPipe().getOwner() == player) return true;
+        }
+        return false;
     }
 }
