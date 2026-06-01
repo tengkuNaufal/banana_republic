@@ -1,0 +1,175 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Banana Republic — Game Result Screen CSS
+   Prefix : gr- (GameResult)
+   Palette: inherits from theme.css — deep navy bg, banana yellow accents
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Root ────────────────────────────────────────────────────────────── */
+.gr-root {
+    -fx-background-color: #060D1A;
+}
+
+/* ── Elevated panel ──────────────────────────────────────────────────── */
+.gr-panel {
+    -fx-background-color: #0D1B30;
+    -fx-background-radius: 16;
+    -fx-border-color: #1A2940;
+    -fx-border-width: 1;
+    -fx-border-radius: 16;
+    -fx-padding: 40 48 36 48;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.6), 48, 0.4, 0, 16);
+}
+
+/* ── Title ───────────────────────────────────────────────────────────── */
+.gr-title {
+    -fx-font-family: 'Orbitron';
+    -fx-font-size: 26px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #E8C42A;
+    -fx-text-alignment: center;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.45), 22, 0.3, 0, 0);
+}
+
+/* ── Total play time ─────────────────────────────────────────────────── */
+.gr-time-box {
+    -fx-background-color: #0A1626;
+    -fx-background-radius: 10;
+    -fx-border-color: #1A2940;
+    -fx-border-width: 1;
+    -fx-border-radius: 10;
+    -fx-padding: 14 48 14 48;
+}
+.gr-time-caption {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 9px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #5A7090;
+    -fx-letter-spacing: 0.16em;
+}
+.gr-time-value {
+    -fx-font-family: 'Orbitron';
+    -fx-font-size: 30px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #E8EDF5;
+    -fx-letter-spacing: 0.10em;
+}
+
+/* ── Breakdown table ─────────────────────────────────────────────────── */
+.gr-section-title {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 10px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #7A93B8;
+    -fx-letter-spacing: 0.14em;
+}
+.gr-grid {
+    -fx-background-color: #0A1626;
+    -fx-background-radius: 10;
+    -fx-border-color: #1A2940;
+    -fx-border-width: 1;
+    -fx-border-radius: 10;
+    -fx-padding: 4 8 8 8;
+}
+.gr-col-header {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 9px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #5A7090;
+    -fx-letter-spacing: 0.08em;
+    -fx-border-color: transparent transparent #1A2940 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+/* ── Rows ────────────────────────────────────────────────────────────── */
+.gr-row {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent rgba(26,41,64,0.6) transparent;
+    -fx-border-width: 0 0 1 0;
+}
+.gr-row-winner {
+    -fx-background-color: rgba(232,196,42,0.10);
+    -fx-border-color: transparent transparent rgba(232,196,42,0.25) transparent;
+    -fx-border-width: 0 0 1 0;
+}
+.gr-row-trophy {
+    -fx-font-size: 12px;
+}
+
+/* ── Cell text ───────────────────────────────────────────────────────── */
+.gr-player-name {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #C7D4E6;
+}
+.gr-player-winner {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 14px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #E8C42A;
+}
+.gr-cell {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 13px;
+    -fx-text-fill: #8FA3BE;
+}
+.gr-total {
+    -fx-font-family: 'Orbitron';
+    -fx-font-size: 16px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #C7D4E6;
+}
+.gr-total-winner {
+    -fx-font-family: 'Orbitron';
+    -fx-font-size: 18px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #E8C42A;
+}
+
+/* ── Footnote ────────────────────────────────────────────────────────── */
+.gr-note {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 10px;
+    -fx-text-fill: #4A6080;
+}
+
+/* ── Footer buttons ──────────────────────────────────────────────────── */
+.gr-btn-secondary {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 12px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #C7D4E6;
+    -fx-background-color: transparent;
+    -fx-border-color: #2A3A52;
+    -fx-border-width: 1.5;
+    -fx-border-radius: 5;
+    -fx-background-radius: 5;
+    -fx-padding: 12 26 12 26;
+    -fx-cursor: hand;
+    -fx-letter-spacing: 0.08em;
+}
+.gr-btn-secondary:hover {
+    -fx-border-color: #4A6080;
+    -fx-text-fill: #FFFFFF;
+}
+.gr-btn-primary {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #0B1A2E;
+    -fx-background-color: #E8C42A;
+    -fx-background-radius: 5;
+    -fx-padding: 12 30 12 30;
+    -fx-cursor: hand;
+    -fx-letter-spacing: 0.08em;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.45), 14, 0.3, 0, 4);
+}
+.gr-btn-primary:hover {
+    -fx-background-color: #F5D440;
+    -fx-scale-x: 1.02;
+    -fx-scale-y: 1.02;
+}
+.gr-btn-primary:pressed {
+    -fx-scale-x: 0.98;
+    -fx-scale-y: 0.98;
+}

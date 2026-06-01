@@ -609,11 +609,14 @@ public class GameController {
         // Icon action buttons
         HBox iconBtns = new HBox(8);
         iconBtns.setAlignment(Pos.CENTER);
+        VBox declareBtn = iconButton("🏆", "Declare");
+        declareBtn.setOnMouseClicked(e -> SceneManager.getInstance().showVictoryDeclaration());
         iconBtns.getChildren().addAll(
             iconButton("⇄",  "Trade"),
             iconButton("🃏", "Cards"),
             iconButton("💾", "Save", this::saveGameShortcut),
-            iconButton("⚙",  "Settings", this::showSettingsPluginsDialog)
+            iconButton("⚙",  "Settings", this::showSettingsPluginsDialog),
+            declareBtn
         );
 
         box.getChildren().addAll(buildGroup, divider, iconBtns);
