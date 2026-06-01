@@ -6,6 +6,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.banana_republic.board.Board;
+import org.banana_republic.board.map.StandardMapGenerator;
+import org.banana_republic.card.CardDeck;
+import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.core.GameEngine;
 import org.banana_republic.core.GameStorage;
 import org.banana_republic.gui.dto.GameStateDTO;
@@ -14,6 +18,8 @@ import org.banana_republic.gui.dto.LobbyStateDTO;
 import org.banana_republic.gui.dto.PlayerSlotDTO;
 import org.banana_republic.gui.dto.TurnTransitionDTO;
 import org.banana_republic.player.Player;
+import org.banana_republic.player.PlayerState;
+import org.banana_republic.resource.BankStorage;
 
 // Implementasi GUIBridge yang akan digunakan.
 public class RealGUIBridge implements  GUIBridge{
@@ -56,7 +62,28 @@ public class RealGUIBridge implements  GUIBridge{
     // Dipanggil saat pemain menekan tombol Start Game di lobby.
     @Override
     public void startGame(LobbyConfigDTO config){
-        return; //TODO:
+        List<Player> playerList = new ArrayList<>();
+        for (PlayerSlotDTO playerConfig : config.players()){
+            playerList.add(new PlayerState(playerConfig.name()));
+        }
+
+        Board board;
+        // if (config.mapPluginPath() == null){
+            board = new StandardMapGenerator().generateBoard();
+        // }
+        // else{
+        //     //TODO: ubah saat implementasi plugin map
+        // }
+
+        this.engine = new GameEngine(
+            new GameStorage(
+                playerList,
+                board,
+                new BankStorage(),
+                new CardDeck<>(null, 0) //TODO: inisialisasi kartu
+            )
+        );
+        engine.startGame();
     }
 
     // Mengambil seluruh state game untuk dirender layar Game.
