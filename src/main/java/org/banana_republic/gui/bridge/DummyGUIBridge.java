@@ -1,10 +1,21 @@
 package org.banana_republic.gui.bridge;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.Stack;
 
+import org.banana_republic.board.map.StandardMapGenerator;
+import org.banana_republic.card.CardDeck;
+import org.banana_republic.card.ExperimentCard;
+import org.banana_republic.core.GameEngine;
+import org.banana_republic.core.GameStorage;
+import org.banana_republic.core.external.GameLoader;
+import org.banana_republic.core.external.PluginLoader;
+import org.banana_republic.core.external.SaveManager;
 import org.banana_republic.gui.board.HexLayout;
 import org.banana_republic.gui.dto.ActivePlayerDTO;
 import org.banana_republic.gui.dto.GameResultDTO;
@@ -17,14 +28,18 @@ import org.banana_republic.gui.dto.PathRenderDTO;
 import org.banana_republic.gui.dto.PlayerResultDTO;
 import org.banana_republic.gui.dto.PlayerSlotDTO;
 import org.banana_republic.gui.dto.PlayerSummaryDTO;
+import org.banana_republic.gui.dto.PluginStatusDTO;
 import org.banana_republic.gui.dto.SecretCardDTO;
 import org.banana_republic.gui.dto.TileRenderDTO;
 import org.banana_republic.gui.dto.TurnTransitionDTO;
 import org.banana_republic.gui.dto.VictoryDeclarationDTO;
+import org.banana_republic.player.Player;
+import org.banana_republic.player.PlayerState;
+import org.banana_republic.resource.BankStorage;
 
 // Implementasi dummy GUIBridge — mengembalikan fake data.
 // Digunakan selama pengembangan GUI sebelum backend siap.
-// Menyimulasikan siklus fase sederhana 
+// Menyimulasikan siklus fase sederhana
 public class DummyGUIBridge implements GUIBridge {
 
     private static final String[] COLORS = {
@@ -44,6 +59,10 @@ public class DummyGUIBridge implements GUIBridge {
 
     private static final String[] DUMMY_NAMES  = {"Kebin", "Stewart", "Gro"};
     private static final String[] DUMMY_COLORS = {"#E84C2A", "#2A7FE8", "#E8C42A"};
+    private final List<PluginStatusDTO> loadedPlugins = new ArrayList<>();
+    private GameEngine settingsEngine = createSettingsEngine();
+    private final SaveManager saveManager = new SaveManager();
+    private final GameLoader gameLoader = new GameLoader();
 
     @Override
     public LobbyStateDTO getLobbyState() {
@@ -150,6 +169,59 @@ public class DummyGUIBridge implements GUIBridge {
     }
 
     @Override
+    public List<PluginStatusDTO> getLoadedPlugins() {
+        return List.copyOf(loadedPlugins);
+    }
+
+    @Override
+    public PluginStatusDTO loadExperimentCardPlugin(String jarPath) {
+        if (jarPath == null || jarPath.isBlank()) {
+            throw new IllegalArgumentException("Plugin path must not be blank");
+        }
+
+        Path path = Path.of(jarPath);
+        List<ExperimentCard> cards = PluginLoader.loadJar(path);
+        PluginStatusDTO status = new PluginStatusDTO(
+            path.getFileName().toString(),
+            path.toAbsolutePath().toString(),
+            cards.size(),
+            "Loaded"
+        );
+        loadedPlugins.add(status);
+        return status;
+    }
+
+    @Override
+    public String saveCurrentGame(String filePath) {
+        if (filePath == null || filePath.isBlank()) {
+            throw new IllegalArgumentException("Save path must not be blank");
+        }
+
+        Path path = Path.of(filePath).toAbsolutePath();
+        try {
+            saveManager.save(settingsEngine, path);
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to save current game", e);
+        }
+        return path.toString();
+    }
+
+    @Override
+    public String loadSavedGame(String filePath) {
+        if (filePath == null || filePath.isBlank()) {
+            throw new IllegalArgumentException("Save path must not be blank");
+        }
+
+        Path path = Path.of(filePath).toAbsolutePath();
+        try {
+            settingsEngine = gameLoader.loadEngine(path);
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to load saved game", e);
+        }
+        return path.toString();
+    }
+
+    @Override
     public VictoryDeclarationDTO getVictoryDeclaration() {
         List<SecretCardDTO> secrets = List.of(
             new SecretCardDTO("Kartu Penjaga",              "Knight Card",        "KNIGHT",        0),
@@ -174,6 +246,23 @@ public class DummyGUIBridge implements GUIBridge {
             new PlayerResultDTO("Toto",    "#2AE87F", 2, 0, 1, 1, 4,  false)
         );
         return new GameResultDTO("Kebin", 6135, results); // 6135 s = 01:42:15
+    }
+
+    private GameEngine createSettingsEngine() {
+        List<Player> players = List.of(
+            new PlayerState("Kebin"),
+            new PlayerState("Stewart"),
+            new PlayerState("Gro")
+        );
+        Stack<ExperimentCard> deckCards = new Stack<>();
+        CardDeck<ExperimentCard> deck = new CardDeck<>(deckCards, deckCards.size());
+        GameStorage storage = new GameStorage(
+            players,
+            new StandardMapGenerator().generateBoard(),
+            new BankStorage(),
+            deck
+        );
+        return new GameEngine(storage);
     }
 
     // ── Tiles ─────────────────────────────────────────────────────────────
