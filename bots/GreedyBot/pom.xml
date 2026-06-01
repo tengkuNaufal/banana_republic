@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>org.banana_republic.bots</groupId>
+    <artifactId>greedybot</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <packaging>jar</packaging>
+
+    <properties>
+        <java.version>21</java.version>
+        <maven.compiler.source>21</maven.compiler.source>
+        <maven.compiler.target>21</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <!--
+        Jalankan dulu di root project: mvn install -DskipTests
+        Itu akan memasang main app ke local Maven repo (~/.m2).
+        Setelah itu jalankan di folder ini: mvn package
+        Hasilnya: target/greedybot-1.0-SNAPSHOT.jar
+    -->
+    <dependencies>
+        <dependency>
+            <groupId>org.example</groupId>
+            <artifactId>if2010-oop2526-tubes2</artifactId>
+            <version>1.0-SNAPSHOT</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.3.0</version>
+                <configuration>
+                    <!-- JAR hanya berisi kelas bot, bukan main app -->
+                    <archive>
+                        <manifestEntries>
+                            <Bot-Class>org.banana_republic.bots.GreedyBot</Bot-Class>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

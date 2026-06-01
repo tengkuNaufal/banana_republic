@@ -197,6 +197,34 @@
     -fx-effect: dropshadow(gaussian, rgba(74,158,219,0.25), 8, 0.3, 0, 0);
 }
 
+/* Bot toggle button — per player row */
+.lb-btn-bot {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 10px;
+    -fx-font-weight: 700;
+    -fx-text-fill: rgba(160,185,220,0.5);
+    -fx-background-color: rgba(20,40,76,0.4);
+    -fx-border-color: rgba(74,158,219,0.2);
+    -fx-border-width: 1px;
+    -fx-border-radius: 3px;
+    -fx-background-radius: 3px;
+    -fx-cursor: hand;
+    -fx-padding: 4px 6px;
+}
+.lb-btn-bot:hover {
+    -fx-border-color: rgba(74,158,219,0.5);
+    -fx-text-fill: rgba(160,185,220,0.8);
+}
+.lb-btn-bot-active {
+    -fx-text-fill: #E8C42A;
+    -fx-background-color: rgba(232,196,42,0.12);
+    -fx-border-color: rgba(232,196,42,0.5);
+}
+.lb-btn-bot-active:hover {
+    -fx-background-color: rgba(232,196,42,0.2);
+    -fx-border-color: rgba(232,196,42,0.7);
+}
+
 /* ══════════════════════════════════════════════════════════════════════
    PLUGIN SLOT
    ══════════════════════════════════════════════════════════════════════ */

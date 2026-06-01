@@ -10,11 +10,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.Stack;
 
+import org.banana_republic.audio.AudioEngine;
+import org.banana_republic.audio.SfxEvent;
 import org.banana_republic.board.map.StandardMapGenerator;
 import org.banana_republic.card.CardDeck;
 import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.core.GameEngine;
 import org.banana_republic.core.GameStorage;
+import org.banana_republic.core.PlayerStrategy;
+import org.banana_republic.core.external.BotPluginLoader;
 import org.banana_republic.core.external.GameLoader;
 import org.banana_republic.core.external.PluginLoader;
 import org.banana_republic.core.external.SaveManager;
@@ -142,6 +146,38 @@ public class DummyGUIBridge implements GUIBridge {
     @Override
     public void startGame(LobbyConfigDTO config) {
         System.out.println("[DummyGUIBridge] startGame: " + config.players().size() + " players");
+
+        if (config.botPluginPath() != null) {
+            try {
+                List<PlayerStrategy> strategies = BotPluginLoader.loadFromJar(
+                    java.nio.file.Path.of(config.botPluginPath())
+                );
+                System.out.println("[DummyGUIBridge] Loaded " + strategies.size() + " bot strategy(ies)");
+
+                // Buat map nama → strategi untuk lookup cepat
+                java.util.Map<String, PlayerStrategy> byName = new java.util.LinkedHashMap<>();
+                for (PlayerStrategy s : strategies) {
+                    byName.put(s.getClass().getSimpleName(), s);
+                }
+
+                // Pasangkan strategi sesuai pilihan per player di lobby
+                java.util.Map<Integer, String> selection = config.botStrategyNames();
+                for (PlayerSlotDTO slot : config.players()) {
+                    if (!slot.isBot()) continue;
+                    String chosen = (selection != null) ? selection.get(slot.index()) : null;
+                    PlayerStrategy strategy = (chosen != null && byName.containsKey(chosen))
+                        ? byName.get(chosen)
+                        : (!strategies.isEmpty() ? strategies.get(0) : null);
+                    if (strategy != null) {
+                        // real bridge: engine.registerBotStrategy(players.get(slot.index()), strategy)
+                        System.out.println("[DummyGUIBridge] Slot \"" + slot.name()
+                            + "\" → strategy: " + strategy.getClass().getSimpleName());
+                    }
+                }
+            } catch (Exception e) {
+                System.err.println("[DummyGUIBridge] Failed to load bot plugin: " + e.getMessage());
+            }
+        }
     }
 
     @Override
@@ -170,6 +206,7 @@ public class DummyGUIBridge implements GUIBridge {
     @Override
     public int rollDice(int d1, int d2) {
         System.out.println("[DummyGUIBridge] rollDice manual: " + d1 + "+" + d2);
+        AudioEngine.getInstance().playSfx(SfxEvent.DICE_ROLL);
         int total = d1 + d2;
         addLog(DUMMY_NAMES[activePlayerIndex] + " rolled a " + total + ".");
         if (total == 7) {
@@ -193,6 +230,7 @@ public class DummyGUIBridge implements GUIBridge {
     @Override
     public void endTurn() {
         System.out.println("[DummyGUIBridge] endTurn");
+        AudioEngine.getInstance().playSfx(SfxEvent.TURN_END);
         previousPlayerName = DUMMY_NAMES[activePlayerIndex % DUMMY_NAMES.length];
         activePlayerIndex  = (activePlayerIndex + 1) % DUMMY_NAMES.length;
         turnNumber++;
@@ -219,18 +257,21 @@ public class DummyGUIBridge implements GUIBridge {
     @Override
     public void buildPipe(int pathIndex) {
         System.out.println("[DummyGUIBridge] buildPipe at path " + pathIndex);
+        AudioEngine.getInstance().playSfx(SfxEvent.BUILD);
         addLog(DUMMY_NAMES[activePlayerIndex] + " built a Transport Pipe.");
     }
 
     @Override
     public void buildWatchPost(int intersectionIndex) {
         System.out.println("[DummyGUIBridge] buildWatchPost at intersection " + intersectionIndex);
+        AudioEngine.getInstance().playSfx(SfxEvent.BUILD);
         addLog(DUMMY_NAMES[activePlayerIndex] + " built a Watch Post.");
     }
 
     @Override
     public void buildLab(int intersectionIndex) {
         System.out.println("[DummyGUIBridge] buildLab at intersection " + intersectionIndex);
+        AudioEngine.getInstance().playSfx(SfxEvent.BUILD);
         addLog(DUMMY_NAMES[activePlayerIndex] + " upgraded a Watch Post into a Lab.");
     }
 
@@ -353,6 +394,7 @@ public class DummyGUIBridge implements GUIBridge {
         if (!"ROBBER_MOVE".equals(phase)) {
             throw new IllegalStateException("Steal can only be confirmed during ROBBER_MOVE phase");
         }
+        AudioEngine.getInstance().playSfx(SfxEvent.STEAL);
         if (targetPlayerIndex >= 0) {
             if (targetPlayerIndex >= resourceHands.size() || targetPlayerIndex == activePlayerIndex) {
                 throw new IllegalArgumentException("Invalid steal target");
