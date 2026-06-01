@@ -1,9 +1,11 @@
 package org.banana_republic.gui.bridge;
 
+import org.banana_republic.gui.dto.GameResultDTO;
 import org.banana_republic.gui.dto.GameStateDTO;
 import org.banana_republic.gui.dto.LobbyConfigDTO;
 import org.banana_republic.gui.dto.LobbyStateDTO;
 import org.banana_republic.gui.dto.TurnTransitionDTO;
+import org.banana_republic.gui.dto.VictoryDeclarationDTO;
 
 import java.util.Set;
 
@@ -58,4 +60,15 @@ public interface GUIBridge {
     // Mengambil data yang dibutuhkan layar Transisi Turn.
     // Dipanggil tepat setelah endTurn() — sebelum pemain berikutnya memulai.
     TurnTransitionDTO getTurnTransition();
+
+    // Mengambil data popup Victory Declaration untuk pemain aktif.
+    // Mengembalikan null jika pemain aktif belum memenuhi syarat deklarasi kemenangan.
+    VictoryDeclarationDTO getVictoryDeclaration();
+
+    // Dipanggil saat pemain menekan "Reveal Secrets & Win Game" di popup Victory Declaration.
+    // Mengakhiri permainan dengan pemain aktif sebagai pemenang.
+    void declareVictory();
+
+    // Mengambil seluruh data hasil akhir untuk dirender layar Game Result.
+    GameResultDTO getGameResult();
 }

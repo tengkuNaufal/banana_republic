@@ -1,12 +1,26 @@
 package org.banana_republic.gui.bridge;
 
-import org.banana_republic.gui.board.HexLayout;
-import org.banana_republic.gui.dto.*;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import org.banana_republic.gui.board.HexLayout;
+import org.banana_republic.gui.dto.ActivePlayerDTO;
+import org.banana_republic.gui.dto.GameResultDTO;
+import org.banana_republic.gui.dto.GameStateDTO;
+import org.banana_republic.gui.dto.HarborRenderDTO;
+import org.banana_republic.gui.dto.IntersectionRenderDTO;
+import org.banana_republic.gui.dto.LobbyConfigDTO;
+import org.banana_republic.gui.dto.LobbyStateDTO;
+import org.banana_republic.gui.dto.PathRenderDTO;
+import org.banana_republic.gui.dto.PlayerResultDTO;
+import org.banana_republic.gui.dto.PlayerSlotDTO;
+import org.banana_republic.gui.dto.PlayerSummaryDTO;
+import org.banana_republic.gui.dto.SecretCardDTO;
+import org.banana_republic.gui.dto.TileRenderDTO;
+import org.banana_republic.gui.dto.TurnTransitionDTO;
+import org.banana_republic.gui.dto.VictoryDeclarationDTO;
 
 // Implementasi dummy GUIBridge — mengembalikan fake data.
 // Digunakan selama pengembangan GUI sebelum backend siap.
@@ -133,6 +147,33 @@ public class DummyGUIBridge implements GUIBridge {
         String nextName  = DUMMY_NAMES[nextPlayerIndex % DUMMY_NAMES.length];
         String nextColor = DUMMY_COLORS[nextPlayerIndex % DUMMY_COLORS.length];
         return new TurnTransitionDTO(previousPlayerName, nextName, nextColor, turnNumber);
+    }
+
+    @Override
+    public VictoryDeclarationDTO getVictoryDeclaration() {
+        List<SecretCardDTO> secrets = List.of(
+            new SecretCardDTO("Kartu Penjaga",              "Knight Card",        "KNIGHT",        0),
+            new SecretCardDTO("Kartu Inovasi",              "Progress Card",      "PROGRESS",      0),
+            new SecretCardDTO("Kartu Poin Prestasi Rahasia","Victory Point Card", "VICTORY_POINT", 2)
+        );
+        return new VictoryDeclarationDTO("Kebin", 10, 8, 2, secrets);
+    }
+
+    @Override
+    public void declareVictory() {
+        System.out.println("[DummyGUIBridge] declareVictory");
+        phase = "GAME_OVER";
+    }
+
+    @Override
+    public GameResultDTO getGameResult() {
+        List<PlayerResultDTO> results = List.of(
+            new PlayerResultDTO("Kebin",   "#E84C2A", 4, 2, 1, 0, 10, true),
+            new PlayerResultDTO("Stewart", "#2A7FE8", 3, 2, 0, 0, 7,  false),
+            new PlayerResultDTO("Gro",     "#E8C42A", 2, 1, 1, 1, 6,  false),
+            new PlayerResultDTO("Toto",    "#2AE87F", 2, 0, 1, 1, 4,  false)
+        );
+        return new GameResultDTO("Kebin", 6135, results); // 6135 s = 01:42:15
     }
 
     // ── Tiles ─────────────────────────────────────────────────────────────
