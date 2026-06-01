@@ -204,14 +204,15 @@
 .gm-icon-btn {
     -fx-background-color: #0D1E38;
     -fx-background-radius: 6;
+    -fx-border-color: transparent;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
     -fx-padding: 8 10 8 10;
     -fx-cursor: hand;
 }
 .gm-icon-btn:hover {
     -fx-background-color: #0D2840;
     -fx-border-color: #2A4060;
-    -fx-border-width: 1;
-    -fx-border-radius: 6;
 }
 
 .gm-icon-label {
