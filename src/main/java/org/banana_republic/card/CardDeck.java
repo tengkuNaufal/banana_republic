@@ -7,12 +7,13 @@ import java.util.Stack;
 
 import org.banana_republic.utils.CardDeckEmptyException;
 
-public class CardDeck<T> {
+public class CardDeck<T extends ExperimentCard> {
     private final Stack<T> cards;
     private final Integer size;
 
-    public CardDeck(Stack<T> cards, Integer size) {
-        this.cards = cards;
+    public CardDeck(Stack<? extends T> cards, Integer size) {
+        this.cards = new Stack<>();
+        this.cards.addAll(cards);
         this.size = size;
     } 
 
