@@ -448,23 +448,28 @@ public class GameEngine {
 
     private void executeBotTurn(PlayerStrategy strategy) {
         int roll = rollDice();
-
         if (roll == ROBBER_ROLL) {
             handleBotDiscard();
             handleBotRobberMove();
         }
 
-        if (getPhase() == TurnPhase.TRADE_BUILD) {
-            int maxActions = 20;
-            for (int i = 0; i < maxActions && getPhase() == TurnPhase.TRADE_BUILD; i++) {
-                Action action = strategy.takeTurn(state);
-                if (action == null) {
-                    break;
-                }
-                try {
-                    action.execute(this);
-                } catch (Exception e) {
-                    System.err.println("Bot action failed: " + e.getMessage());
+        if (getPhase() != TurnPhase.TRADE_BUILD) {
+            return;
+        }
+
+        int maxActions = 30;
+        int failCount = 0;
+        for (int i = 0; i < maxActions && getPhase() == TurnPhase.TRADE_BUILD; i++) {
+            Action action = strategy.takeTurn(state);
+            if (action == null) {
+                break;
+            }
+            try {
+                action.execute(this);
+                failCount = 0;
+            } catch (Exception e) {
+                System.err.println("Bot action failed: " + e.getMessage());
+                if (++failCount >= 3) {
                     break;
                 }
             }
