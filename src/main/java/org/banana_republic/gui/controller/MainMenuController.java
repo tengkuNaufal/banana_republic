@@ -15,8 +15,12 @@ import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.LinearGradient;
 import javafx.scene.paint.Stop;
 import javafx.scene.shape.Rectangle;
+import javafx.stage.FileChooser;
 import javafx.util.Duration;
 
+import org.banana_republic.gui.scene.SceneManager;
+
+import java.io.File;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +45,7 @@ public class MainMenuController {
     private final List<ImageView> slides = new ArrayList<>();
     private final List<StackPane> dots  = new ArrayList<>();
     private Label flavorLabel;
+    private Label loadStatusLabel;
     private int currentSlide = 0;
 
     public MainMenuController() {
@@ -167,6 +172,12 @@ public class MainMenuController {
         Button btnNew  = menuButton("NEW GAME",  "mm-btn-primary");
         Button btnLoad = menuButton("LOAD GAME", "mm-btn-secondary");
         Button btnExit = menuButton("EXIT",       "mm-btn-ghost");
+        loadStatusLabel = new Label("");
+        loadStatusLabel.getStyleClass().add("mm-load-status");
+        loadStatusLabel.setMaxWidth(300);
+        loadStatusLabel.setWrapText(true);
+        loadStatusLabel.setManaged(false);
+        loadStatusLabel.setVisible(false);
 
         btnNew.setPrefWidth(230);
         btnLoad.setPrefWidth(230);
@@ -174,6 +185,7 @@ public class MainMenuController {
 
         VBox.setMargin(btnLoad, new Insets(10, 0, 0, 0));
         VBox.setMargin(btnExit, new Insets(6,  0, 0, 0));
+        VBox.setMargin(loadStatusLabel, new Insets(6, 0, 0, 2));
 
         // Session info box
         HBox sessionBox = buildSessionBox();
@@ -181,17 +193,15 @@ public class MainMenuController {
 
         // Wire actions
         btnNew.setOnAction(e ->
-            org.banana_republic.gui.scene.SceneManager.getInstance().showLobby()
+            SceneManager.getInstance().showLobby()
         );
-        btnLoad.setOnAction(e ->
-            System.out.println("[MainMenu] Load Game — coming soon")
-        );
+        btnLoad.setOnAction(e -> showLoadGameDialog());
         btnExit.setOnAction(e -> Platform.exit());
 
         panel.getChildren().addAll(
             title, subtitle, sep,
             flavorLabel,
-            btnNew, btnLoad, btnExit,
+            btnNew, btnLoad, btnExit, loadStatusLabel,
             sessionBox
         );
         return panel;
@@ -201,6 +211,34 @@ public class MainMenuController {
         Button btn = new Button(text);
         btn.getStyleClass().add(styleClass);
         return btn;
+    }
+
+    private void showLoadGameDialog() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Load Saved Game");
+        chooser.getExtensionFilters().add(
+            new FileChooser.ExtensionFilter("Banana Republic Save", "*.json")
+        );
+
+        File file = chooser.showOpenDialog(SceneManager.getInstance().getStage());
+        if (file == null) {
+            return;
+        }
+
+        try {
+            SceneManager.getInstance().getBridge().loadSavedGame(file.getAbsolutePath());
+            setLoadStatus("Loaded " + file.getName(), false);
+            SceneManager.getInstance().showGame();
+        } catch (RuntimeException ex) {
+            setLoadStatus("Load failed: " + ex.getMessage(), true);
+        }
+    }
+
+    private void setLoadStatus(String message, boolean error) {
+        loadStatusLabel.setText(message);
+        loadStatusLabel.getStyleClass().setAll(error ? "mm-load-status-error" : "mm-load-status");
+        loadStatusLabel.setManaged(true);
+        loadStatusLabel.setVisible(true);
     }
 
     // ── Session info box ────────────────────────────────────────────────────

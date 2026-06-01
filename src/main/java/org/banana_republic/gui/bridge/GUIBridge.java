@@ -1,15 +1,19 @@
 package org.banana_republic.gui.bridge;
 
+import org.banana_republic.gui.dto.GameResultDTO;
 import org.banana_republic.gui.dto.GameStateDTO;
 import org.banana_republic.gui.dto.LobbyConfigDTO;
 import org.banana_republic.gui.dto.LobbyStateDTO;
+import org.banana_republic.gui.dto.PluginStatusDTO;
 import org.banana_republic.gui.dto.TurnTransitionDTO;
 import org.banana_republic.gui.dto.ExperimentCardDTO;
 import org.banana_republic.gui.dto.DiscardStateDTO;
 import org.banana_republic.gui.dto.StealTargetDTO;
+import org.banana_republic.gui.dto.VictoryDeclarationDTO;
 
 import java.util.List;
 import java.util.Map;
+import java.util.List;
 import java.util.Set;
 
 // Kontrak antara GUI dan backend.
@@ -82,4 +86,23 @@ public interface GUIBridge {
     // Mengambil data yang dibutuhkan layar Transisi Turn.
     // Dipanggil tepat setelah endTurn() — sebelum pemain berikutnya memulai.
     TurnTransitionDTO getTurnTransition();
+
+    List<PluginStatusDTO> getLoadedPlugins();
+
+    PluginStatusDTO loadExperimentCardPlugin(String jarPath);
+
+    String saveCurrentGame(String filePath);
+
+    String loadSavedGame(String filePath);
+
+    // Mengambil data popup Victory Declaration untuk pemain aktif.
+    // Mengembalikan null jika pemain aktif belum memenuhi syarat deklarasi kemenangan.
+    VictoryDeclarationDTO getVictoryDeclaration();
+
+    // Dipanggil saat pemain menekan "Reveal Secrets & Win Game" di popup Victory Declaration.
+    // Mengakhiri permainan dengan pemain aktif sebagai pemenang.
+    void declareVictory();
+
+    // Mengambil seluruh data hasil akhir untuk dirender layar Game Result.
+    GameResultDTO getGameResult();
 }

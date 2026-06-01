@@ -1,13 +1,16 @@
 package org.banana_republic.gui.scene;
 
 import javafx.scene.Parent;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import org.banana_republic.gui.bridge.GUIBridge;
 import org.banana_republic.gui.controller.DiscardCardDialogController;
 import org.banana_republic.gui.controller.ExperimentCardsDialogController;
 import org.banana_republic.gui.controller.StealCardDialogController;
+import org.banana_republic.gui.controller.VictoryDeclarationController;
 
 // Singleton yang memegang Stage dan mengelola semua transisi layar.
 // Satu-satunya class yang boleh menyentuh Stage langsung.
@@ -68,6 +71,37 @@ public class SceneManager {
     public void showTurnTransition() {
         switchScene(SceneFactory.createTurnTransition(bridge));
     }
+
+    // Dipanggil dari VictoryDeclarationController setelah pemain mengkonfirmasi kemenangan,
+    // atau langsung dari layar Game saat permainan berakhir.
+    public void showGameResult() {
+        switchScene(SceneFactory.createGameResult(bridge));
+    }
+
+    // Menampilkan popup Victory Declaration sebagai overlay modal di atas layar saat ini.
+    // Layar di belakang tetap utuh — overlay dilepas kembali saat pemain menekan Cancel/✕.
+    public void showVictoryDeclaration() {
+        Scene scene = primaryStage.getScene();
+        if (scene == null) return;
+
+        Parent base = scene.getRoot();
+        if (OVERLAY_HOST_ID.equals(base.getId())) return; // overlay sudah aktif
+
+        // Bungkus root saat ini ke dalam StackPane agar overlay bisa ditumpuk di atasnya.
+        StackPane host = new StackPane();
+        host.setId(OVERLAY_HOST_ID);
+        scene.setRoot(host);            // base terlepas dari scene
+        host.getChildren().add(base);   // pasang kembali base sebagai lapisan bawah
+
+        VictoryDeclarationController controller = new VictoryDeclarationController(bridge);
+        controller.setOnClose(() -> {
+            host.getChildren().remove(controller.getRoot());
+            scene.setRoot(base);        // kembalikan root asli, buang host
+        });
+        host.getChildren().add(controller.getRoot());
+    }
+
+    private static final String OVERLAY_HOST_ID = "br-overlay-host";
 
     // Dialog Kartu Temuan Dr. Neroifa — overlay di atas scene game saat ini.
     public void showExperimentCardsDialog(Runnable afterAction) {

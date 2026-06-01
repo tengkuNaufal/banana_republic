@@ -65,6 +65,18 @@
     -fx-text-fill: rgba(74,158,219,0.8);
 }
 
+.mm-load-status {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 11px;
+    -fx-text-fill: rgba(232,196,42,0.86);
+}
+
+.mm-load-status-error {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 11px;
+    -fx-text-fill: rgba(232,76,42,0.90);
+}
+
 /* Version stamp — Exo2 */
 .mm-version {
     -fx-font-family: 'Exo2';
