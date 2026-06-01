@@ -433,4 +433,89 @@ public class RealGUIBridge implements GUIBridge {
         assert corner != 6;
         return null;
     }
+
+    @Override
+    public org.banana_republic.gui.dto.GameResultDTO getGameResult() {
+        throw new UnsupportedOperationException("getGameResult() not yet implemented");
+    }
+
+    @Override
+    public void declareVictory() {
+        throw new UnsupportedOperationException("declareVictory() not yet implemented");
+    }
+
+    @Override
+    public org.banana_republic.gui.dto.VictoryDeclarationDTO getVictoryDeclaration() {
+        throw new UnsupportedOperationException("getVictoryDeclaration() not yet implemented");
+    }
+
+    @Override
+    public java.util.List<org.banana_republic.gui.dto.ExperimentCardDTO> getExperimentCards() {
+        throw new UnsupportedOperationException("getExperimentCards() not yet implemented");
+    }
+
+    @Override
+    public void playExperimentCard(int handIndex) {
+        throw new UnsupportedOperationException("playExperimentCard() not yet implemented");
+    }
+
+    @Override
+    public org.banana_republic.gui.dto.DiscardStateDTO getDiscardState() {
+        throw new UnsupportedOperationException("getDiscardState() not yet implemented");
+    }
+
+    @Override
+    public void discardResources(java.util.Map<String, Integer> selectedResources) {
+        throw new UnsupportedOperationException("discardResources() not yet implemented");
+    }
+
+    @Override
+    public java.util.List<org.banana_republic.gui.dto.StealTargetDTO> getStealTargets() {
+        throw new UnsupportedOperationException("getStealTargets() not yet implemented");
+    }
+
+    @Override
+    public void stealResourceFrom(int targetPlayerIndex) {
+        throw new UnsupportedOperationException("stealResourceFrom() not yet implemented");
+    }
+
+    @Override
+    public org.banana_republic.gui.dto.TradeStateDTO getTradeState() {
+        throw new UnsupportedOperationException("getTradeState() not yet implemented");
+    }
+
+    @Override
+    public boolean submitTrade(org.banana_republic.gui.dto.TradeOfferDTO offer) {
+        throw new UnsupportedOperationException("submitTrade() not yet implemented");
+    }
+
+    @Override
+    public boolean checkEligibility(String targetPlayerName, org.banana_republic.gui.dto.TradeOfferDTO offer) {
+        throw new UnsupportedOperationException("checkEligibility() not yet implemented");
+    }
+
+    @Override
+    public boolean respondToOffer(org.banana_republic.gui.dto.TradeResponseDTO response) {
+        throw new UnsupportedOperationException("respondToOffer() not yet implemented");
+    }
+
+    @Override
+    public java.util.List<org.banana_republic.gui.dto.PluginStatusDTO> getLoadedPlugins() {
+        throw new UnsupportedOperationException("getLoadedPlugins() not yet implemented");
+    }
+
+    @Override
+    public org.banana_republic.gui.dto.PluginStatusDTO loadExperimentCardPlugin(String jarPath) {
+        throw new UnsupportedOperationException("loadExperimentCardPlugin() not yet implemented");
+    }
+
+    @Override
+    public String saveCurrentGame(String filePath) {
+        throw new UnsupportedOperationException("saveCurrentGame() not yet implemented");
+    }
+
+    @Override
+    public String loadSavedGame(String filePath) {
+        throw new UnsupportedOperationException("loadSavedGame() not yet implemented");
+    }
 }
