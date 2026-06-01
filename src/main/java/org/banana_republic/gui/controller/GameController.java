@@ -113,6 +113,21 @@ public class GameController {
         boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
     }
 
+    private void refreshAfterDialogAction() {
+        exitBuildMode();
+        refreshUI();
+        showPhaseDialogIfNeeded();
+    }
+
+    private void showPhaseDialogIfNeeded() {
+        String phase = bridge.getTurnPhase();
+        if ("DISCARD".equals(phase)) {
+            SceneManager.getInstance().showDiscardCardDialog(this::refreshAfterDialogAction);
+        } else if ("ROBBER_MOVE".equals(phase)) {
+            SceneManager.getInstance().showStealCardDialog(this::refreshAfterDialogAction);
+        }
+    }
+
     // ── Board area ────────────────────────────────────────────────────────
 
     private StackPane buildBoardArea(GameStateDTO state) {
@@ -515,6 +530,7 @@ public class GameController {
             System.out.println("[GameController] Rolled: " + dieVal1 + "+" + dieVal2 + " = " + result);
             refreshUI();
             refreshPhaseArea(bridge.getTurnPhase());
+            showPhaseDialogIfNeeded();
         });
 
         Label btnRollRandom = new Label("⟳  RANDOM");
@@ -530,6 +546,7 @@ public class GameController {
             System.out.println("[GameController] Random roll: " + d1 + "+" + d2 + " = " + result);
             refreshUI();
             refreshPhaseArea(bridge.getTurnPhase());
+            showPhaseDialogIfNeeded();
         });
 
         VBox rightGroup = new VBox(6);
@@ -608,10 +625,10 @@ public class GameController {
         HBox iconBtns = new HBox(8);
         iconBtns.setAlignment(Pos.CENTER);
         iconBtns.getChildren().addAll(
-            iconButton("⇄",  "Trade"),
-            iconButton("🃏", "Cards"),
-            iconButton("💾", "Save"),
-            iconButton("⚙",  "Settings")
+            iconButton("⇄",  "Trade", null),
+            iconButton("🃏", "Cards", () -> SceneManager.getInstance().showExperimentCardsDialog(this::refreshAfterDialogAction)),
+            iconButton("💾", "Save", null),
+            iconButton("⚙",  "Settings", null)
         );
 
         box.getChildren().addAll(buildGroup, divider, iconBtns);
@@ -627,10 +644,17 @@ public class GameController {
         return btn;
     }
 
-    private VBox iconButton(String icon, String tooltip) {
+    private VBox iconButton(String icon, String tooltip, Runnable action) {
         VBox btn = new VBox(2);
         btn.setAlignment(Pos.CENTER);
         btn.getStyleClass().add("gm-icon-btn");
+        if (action != null) {
+            btn.setOnMouseClicked(e -> {
+                if (!"TRADE_BUILD".equals(bridge.getTurnPhase())) return;
+                exitBuildMode();
+                action.run();
+            });
+        }
         Label iconL = new Label(icon);
         iconL.getStyleClass().add("gm-icon-label");
         Label tipL = new Label(tooltip);
@@ -644,10 +668,11 @@ public class GameController {
     // Shows rollDiceArea or tradeBuildArea depending on current phase.
     private void refreshPhaseArea(String phase) {
         boolean isRollPhase = "ROLL_DICE".equals(phase);
+        boolean isTradeBuildPhase = "TRADE_BUILD".equals(phase);
         rollDiceArea.setVisible(isRollPhase);
         rollDiceArea.setManaged(isRollPhase);
-        tradeBuildArea.setVisible(!isRollPhase);
-        tradeBuildArea.setManaged(!isRollPhase);
+        tradeBuildArea.setVisible(isTradeBuildPhase);
+        tradeBuildArea.setManaged(isTradeBuildPhase);
     }
 
     // ── Build button styles ───────────────────────────────────────────────
