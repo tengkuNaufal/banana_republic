@@ -387,6 +387,13 @@ public class GameEngine {
         return lastRoll;
     }
 
+    public synchronized void restoreLastRoll(int lastRoll) {
+        if (lastRoll < 0) {
+            throw new IllegalArgumentException("lastRoll must not be negative");
+        }
+        this.lastRoll = lastRoll;
+    }
+
     public synchronized Player getCurrentPlayer() {
         return state.getCurrentPlayer();
     }

@@ -96,6 +96,10 @@ public class TurnManager {
         timer.resetTimer();
     }
 
+    public void restoreTimer(long remainingMillis, boolean running, boolean paused) {
+        timer.restoreState(remainingMillis, running, paused);
+    }
+
     public long getRemainingTimeMillis() {
         return timer.getRemainingTimeMillis();
     }
