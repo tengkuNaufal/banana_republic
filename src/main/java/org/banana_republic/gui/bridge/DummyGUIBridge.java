@@ -1,15 +1,31 @@
 package org.banana_republic.gui.bridge;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.Stack;
 
+import org.banana_republic.board.map.StandardMapGenerator;
+import org.banana_republic.card.CardDeck;
+import org.banana_republic.card.ExperimentCard;
+import org.banana_republic.core.GameEngine;
+import org.banana_republic.core.GameStorage;
+import org.banana_republic.core.external.GameLoader;
+import org.banana_republic.core.external.PluginLoader;
+import org.banana_republic.core.external.SaveManager;
 import org.banana_republic.gui.board.HexLayout;
 import org.banana_republic.gui.dto.ActivePlayerDTO;
+import org.banana_republic.gui.dto.DiscardStateDTO;
+import org.banana_republic.gui.dto.ExperimentCardDTO;
 import org.banana_republic.gui.dto.GameResultDTO;
 import org.banana_republic.gui.dto.GameStateDTO;
 import org.banana_republic.gui.dto.HarborRenderDTO;
+import org.banana_republic.gui.dto.StealTargetDTO;
 import org.banana_republic.gui.dto.IntersectionRenderDTO;
 import org.banana_republic.gui.dto.LobbyConfigDTO;
 import org.banana_republic.gui.dto.LobbyStateDTO;
@@ -17,14 +33,18 @@ import org.banana_republic.gui.dto.PathRenderDTO;
 import org.banana_republic.gui.dto.PlayerResultDTO;
 import org.banana_republic.gui.dto.PlayerSlotDTO;
 import org.banana_republic.gui.dto.PlayerSummaryDTO;
+import org.banana_republic.gui.dto.PluginStatusDTO;
 import org.banana_republic.gui.dto.SecretCardDTO;
 import org.banana_republic.gui.dto.TileRenderDTO;
 import org.banana_republic.gui.dto.TurnTransitionDTO;
 import org.banana_republic.gui.dto.VictoryDeclarationDTO;
+import org.banana_republic.player.Player;
+import org.banana_republic.player.PlayerState;
+import org.banana_republic.resource.BankStorage;
 
 // Implementasi dummy GUIBridge — mengembalikan fake data.
 // Digunakan selama pengembangan GUI sebelum backend siap.
-// Menyimulasikan siklus fase sederhana 
+// Menyimulasikan siklus fase sederhana, termasuk dialog kartu, discard, dan steal.
 public class DummyGUIBridge implements GUIBridge {
 
     private static final String[] COLORS = {
@@ -32,6 +52,7 @@ public class DummyGUIBridge implements GUIBridge {
     };
 
     private static final HexLayout LAYOUT = new HexLayout(46.0, 280.0, 300.0);
+    private static final int HAND_LIMIT = 7;
 
     private String phase = "ROLL_DICE";
     private long timerStartMillis = -1;
@@ -40,10 +61,65 @@ public class DummyGUIBridge implements GUIBridge {
     // Untuk simulasi TurnTransition
     private int    turnNumber         = 1;
     private String previousPlayerName = "Gro";
-    private int    nextPlayerIndex    = 0;
+    private int    activePlayerIndex  = 0;
 
     private static final String[] DUMMY_NAMES  = {"Kebin", "Stewart", "Gro"};
     private static final String[] DUMMY_COLORS = {"#E84C2A", "#2A7FE8", "#E8C42A"};
+    private final List<PluginStatusDTO> loadedPlugins = new ArrayList<>();
+    private GameEngine settingsEngine = createSettingsEngine();
+    private final SaveManager saveManager = new SaveManager();
+    private final GameLoader gameLoader = new GameLoader();
+
+    private final List<Map<String, Integer>> resourceHands = new ArrayList<>();
+    private final List<ExperimentCardDTO> experimentCards = new ArrayList<>();
+    private final List<String> logbook = new ArrayList<>();
+
+    public DummyGUIBridge() {
+        resourceHands.add(resourceMap(4, 2, 1, 0, 2)); // 9 kartu agar discard dialog bisa dites saat dadu 7
+        resourceHands.add(resourceMap(1, 0, 1, 1, 1));
+        resourceHands.add(resourceMap(2, 1, 0, 1, 2));
+
+        experimentCards.add(new ExperimentCardDTO(
+            0,
+            "KARTU PENJAGA",
+            "GUARDIAN",
+            "Pindahkan Nimon Ungu, lalu ambil 1 sumber daya dari pemain yang berdekatan.",
+            true,
+            false
+        ));
+        experimentCards.add(new ExperimentCardDTO(
+            1,
+            "KARTU INOVASI",
+            "INNOVATION",
+            "Ambil 2 sumber daya apa pun dari bank pusat secara gratis.",
+            true,
+            false
+        ));
+        experimentCards.add(new ExperimentCardDTO(
+            2,
+            "KARTU POIN PRESTASI RAHASIA",
+            "VICTORY_POINT",
+            "1 poin prestasi. Terungkap secara otomatis di akhir permainan.",
+            false,
+            true
+        ));
+        experimentCards.add(new ExperimentCardDTO(
+            3,
+            "KARTU MONOPOLI",
+            "MONOPOLY",
+            "Pilih satu jenis sumber daya dan ambil semuanya dari pemain lain.",
+            true,
+            false
+        ));
+
+        logbook.addAll(List.of(
+            "Gro rolled an 8.",
+            "Kebin received 2 Bananas and 1 Wood.",
+            "Stewart traded 3 Bricks for 1 Ore.",
+            "You built a Transport Pipe on the coast.",
+            "Toto used a Guardian Card! The Purple Nimon moved."
+        ));
+    }
 
     @Override
     public LobbyStateDTO getLobbyState() {
@@ -71,8 +147,7 @@ public class DummyGUIBridge implements GUIBridge {
         List<HarborRenderDTO>       harbors       = buildHarbors();
         List<PlayerSummaryDTO>      players       = buildDummyPlayers();
         ActivePlayerDTO             active        = buildDummyActivePlayer();
-        List<String>                logbook       = buildDummyLogbook();
-        return new GameStateDTO(tiles, intersections, paths, harbors, players, active, logbook);
+        return new GameStateDTO(tiles, intersections, paths, harbors, players, active, List.copyOf(logbook));
     }
 
     @Override
@@ -90,9 +165,17 @@ public class DummyGUIBridge implements GUIBridge {
     @Override
     public int rollDice(int d1, int d2) {
         System.out.println("[DummyGUIBridge] rollDice manual: " + d1 + "+" + d2);
-        phase = "TRADE_BUILD";
-        timerStartMillis = System.currentTimeMillis();
-        return d1 + d2;
+        int total = d1 + d2;
+        addLog(DUMMY_NAMES[activePlayerIndex] + " rolled a " + total + ".");
+        if (total == 7) {
+            phase = "DISCARD";
+            timerStartMillis = -1;
+        } else {
+            phase = "TRADE_BUILD";
+            timerStartMillis = System.currentTimeMillis();
+            grantDummyProduction(total);
+        }
+        return total;
     }
 
     @Override
@@ -105,11 +188,12 @@ public class DummyGUIBridge implements GUIBridge {
     @Override
     public void endTurn() {
         System.out.println("[DummyGUIBridge] endTurn");
-        previousPlayerName = DUMMY_NAMES[nextPlayerIndex % DUMMY_NAMES.length];
-        nextPlayerIndex    = (nextPlayerIndex + 1) % DUMMY_NAMES.length;
+        previousPlayerName = DUMMY_NAMES[activePlayerIndex % DUMMY_NAMES.length];
+        activePlayerIndex  = (activePlayerIndex + 1) % DUMMY_NAMES.length;
         turnNumber++;
         phase = "ROLL_DICE";
         timerStartMillis = -1;
+        addLog("Turn passed to " + DUMMY_NAMES[activePlayerIndex] + ".");
     }
 
     @Override
@@ -130,23 +214,200 @@ public class DummyGUIBridge implements GUIBridge {
     @Override
     public void buildPipe(int pathIndex) {
         System.out.println("[DummyGUIBridge] buildPipe at path " + pathIndex);
+        addLog(DUMMY_NAMES[activePlayerIndex] + " built a Transport Pipe.");
     }
 
     @Override
     public void buildWatchPost(int intersectionIndex) {
         System.out.println("[DummyGUIBridge] buildWatchPost at intersection " + intersectionIndex);
+        addLog(DUMMY_NAMES[activePlayerIndex] + " built a Watch Post.");
     }
 
     @Override
     public void buildLab(int intersectionIndex) {
         System.out.println("[DummyGUIBridge] buildLab at intersection " + intersectionIndex);
+        addLog(DUMMY_NAMES[activePlayerIndex] + " upgraded a Watch Post into a Lab.");
+    }
+
+    @Override
+    public List<ExperimentCardDTO> getExperimentCards() {
+        List<ExperimentCardDTO> cards = new ArrayList<>();
+        for (int i = 0; i < experimentCards.size(); i++) {
+            ExperimentCardDTO c = experimentCards.get(i);
+            cards.add(new ExperimentCardDTO(i, c.name(), c.category(), c.description(), c.playable(), c.passive()));
+        }
+        return cards;
+    }
+
+    @Override
+    public void playExperimentCard(int handIndex) {
+        if (!"TRADE_BUILD".equals(phase)) {
+            throw new IllegalStateException("Experiment cards can only be played during TRADE_BUILD phase");
+        }
+        if (handIndex < 0 || handIndex >= experimentCards.size()) {
+            throw new IndexOutOfBoundsException("Card index is outside active hand");
+        }
+        ExperimentCardDTO card = experimentCards.get(handIndex);
+        if (card.passive() || !card.playable()) {
+            addLog(card.name() + " is passive and stays hidden until scoring.");
+            return;
+        }
+
+        experimentCards.remove(handIndex);
+        addLog(DUMMY_NAMES[activePlayerIndex] + " played " + card.name() + ".");
+
+        if ("GUARDIAN".equals(card.category())) {
+            phase = "ROBBER_MOVE";
+            timerStartMillis = -1;
+        } else if ("INNOVATION".equals(card.category())) {
+            addResource(activeResources(), "WOOD", 1);
+            addResource(activeResources(), "BANANA", 1);
+            addLog("Innovation granted 1 Wood and 1 Banana.");
+        } else if ("MONOPOLY".equals(card.category())) {
+            int stolen = 0;
+            for (int i = 0; i < resourceHands.size(); i++) {
+                if (i == activePlayerIndex) continue;
+                Map<String, Integer> hand = resourceHands.get(i);
+                int amount = hand.getOrDefault("WOOD", 0);
+                if (amount > 0) {
+                    hand.put("WOOD", 0);
+                    stolen += amount;
+                }
+            }
+            if (stolen > 0) addResource(activeResources(), "WOOD", stolen);
+            addLog("Monopoly collected " + stolen + " Wood from other players.");
+        }
+    }
+
+    @Override
+    public DiscardStateDTO getDiscardState() {
+        Map<String, Integer> resources = new LinkedHashMap<>(activeResources());
+        int total = totalResources(resources);
+        int required = total > HAND_LIMIT ? total / 2 : 0;
+        return new DiscardStateDTO(DUMMY_NAMES[activePlayerIndex], HAND_LIMIT, total, required, resources);
+    }
+
+    @Override
+    public void discardResources(Map<String, Integer> selectedResources) {
+        if (!"DISCARD".equals(phase)) {
+            throw new IllegalStateException("Discard can only be confirmed during DISCARD phase");
+        }
+        DiscardStateDTO state = getDiscardState();
+        int selectedTotal = selectedResources.values().stream().mapToInt(Integer::intValue).sum();
+        if (selectedTotal != state.requiredDiscardCount()) {
+            throw new IllegalArgumentException("Selected discard total must be " + state.requiredDiscardCount());
+        }
+        Map<String, Integer> hand = activeResources();
+        for (Map.Entry<String, Integer> entry : selectedResources.entrySet()) {
+            String type = entry.getKey();
+            int amount = entry.getValue() == null ? 0 : entry.getValue();
+            if (amount < 0 || amount > hand.getOrDefault(type, 0)) {
+                throw new IllegalArgumentException("Invalid discard amount for " + type);
+            }
+        }
+        for (Map.Entry<String, Integer> entry : selectedResources.entrySet()) {
+            addResource(hand, entry.getKey(), -entry.getValue());
+        }
+        phase = "ROBBER_MOVE";
+        addLog(DUMMY_NAMES[activePlayerIndex] + " discarded " + selectedTotal + " resources.");
+    }
+
+    @Override
+    public List<StealTargetDTO> getStealTargets() {
+        if (!"ROBBER_MOVE".equals(phase)) {
+            return Collections.emptyList();
+        }
+        List<StealTargetDTO> targets = new ArrayList<>();
+        for (int i = 0; i < DUMMY_NAMES.length; i++) {
+            if (i == activePlayerIndex) continue;
+            int total = totalResources(resourceHands.get(i));
+            if (total > 0) {
+                targets.add(new StealTargetDTO(i, DUMMY_NAMES[i], DUMMY_COLORS[i], total));
+            }
+        }
+        return targets;
+    }
+
+    @Override
+    public void stealResourceFrom(int targetPlayerIndex) {
+        if (!"ROBBER_MOVE".equals(phase)) {
+            throw new IllegalStateException("Steal can only be confirmed during ROBBER_MOVE phase");
+        }
+        if (targetPlayerIndex >= 0) {
+            if (targetPlayerIndex >= resourceHands.size() || targetPlayerIndex == activePlayerIndex) {
+                throw new IllegalArgumentException("Invalid steal target");
+            }
+            String stolenType = firstAvailableResource(resourceHands.get(targetPlayerIndex));
+            if (stolenType != null) {
+                addResource(resourceHands.get(targetPlayerIndex), stolenType, -1);
+                addResource(activeResources(), stolenType, 1);
+                addLog(DUMMY_NAMES[activePlayerIndex] + " stole 1 " + stolenType + " from " + DUMMY_NAMES[targetPlayerIndex] + ".");
+            }
+        } else {
+            addLog("No eligible player to steal from.");
+        }
+        phase = "TRADE_BUILD";
+        timerStartMillis = System.currentTimeMillis();
     }
 
     @Override
     public TurnTransitionDTO getTurnTransition() {
-        String nextName  = DUMMY_NAMES[nextPlayerIndex % DUMMY_NAMES.length];
-        String nextColor = DUMMY_COLORS[nextPlayerIndex % DUMMY_COLORS.length];
+        String nextName  = DUMMY_NAMES[activePlayerIndex % DUMMY_NAMES.length];
+        String nextColor = DUMMY_COLORS[activePlayerIndex % DUMMY_COLORS.length];
         return new TurnTransitionDTO(previousPlayerName, nextName, nextColor, turnNumber);
+    }
+
+    @Override
+    public List<PluginStatusDTO> getLoadedPlugins() {
+        return List.copyOf(loadedPlugins);
+    }
+
+    @Override
+    public PluginStatusDTO loadExperimentCardPlugin(String jarPath) {
+        if (jarPath == null || jarPath.isBlank()) {
+            throw new IllegalArgumentException("Plugin path must not be blank");
+        }
+
+        Path path = Path.of(jarPath);
+        List<ExperimentCard> cards = PluginLoader.loadJar(path);
+        PluginStatusDTO status = new PluginStatusDTO(
+            path.getFileName().toString(),
+            path.toAbsolutePath().toString(),
+            cards.size(),
+            "Loaded"
+        );
+        loadedPlugins.add(status);
+        return status;
+    }
+
+    @Override
+    public String saveCurrentGame(String filePath) {
+        if (filePath == null || filePath.isBlank()) {
+            throw new IllegalArgumentException("Save path must not be blank");
+        }
+
+        Path path = Path.of(filePath).toAbsolutePath();
+        try {
+            saveManager.save(settingsEngine, path);
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to save current game", e);
+        }
+        return path.toString();
+    }
+
+    @Override
+    public String loadSavedGame(String filePath) {
+        if (filePath == null || filePath.isBlank()) {
+            throw new IllegalArgumentException("Save path must not be blank");
+        }
+
+        Path path = Path.of(filePath).toAbsolutePath();
+        try {
+            settingsEngine = gameLoader.loadEngine(path);
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to load saved game", e);
+        }
+        return path.toString();
     }
 
     @Override
@@ -174,6 +435,23 @@ public class DummyGUIBridge implements GUIBridge {
             new PlayerResultDTO("Toto",    "#2AE87F", 2, 0, 1, 1, 4,  false)
         );
         return new GameResultDTO("Kebin", 6135, results); // 6135 s = 01:42:15
+    }
+
+    private GameEngine createSettingsEngine() {
+        List<Player> players = List.of(
+            new PlayerState("Kebin"),
+            new PlayerState("Stewart"),
+            new PlayerState("Gro")
+        );
+        Stack<ExperimentCard> deckCards = new Stack<>();
+        CardDeck<ExperimentCard> deck = new CardDeck<>(deckCards, deckCards.size());
+        GameStorage storage = new GameStorage(
+            players,
+            new StandardMapGenerator().generateBoard(),
+            new BankStorage(),
+            deck
+        );
+        return new GameEngine(storage);
     }
 
     // ── Tiles ─────────────────────────────────────────────────────────────
@@ -260,28 +538,77 @@ public class DummyGUIBridge implements GUIBridge {
     }
 
     private List<PlayerSummaryDTO> buildDummyPlayers() {
-        return List.of(
-            new PlayerSummaryDTO("Kebin",   "#E84C2A", 2, 2, 1, 2, 0, 7, 2, true),
-            new PlayerSummaryDTO("Stewart", "#2A7FE8", 2, 2, 0, 2, 0, 4, 1, false),
-            new PlayerSummaryDTO("Gro",     "#E8C42A", 2, 2, 0, 2, 0, 9, 3, false)
-        );
+        List<PlayerSummaryDTO> result = new ArrayList<>();
+        for (int i = 0; i < DUMMY_NAMES.length; i++) {
+            result.add(new PlayerSummaryDTO(
+                DUMMY_NAMES[i],
+                DUMMY_COLORS[i],
+                i == activePlayerIndex ? 2 : 1,
+                i == activePlayerIndex ? 2 : 1,
+                i == 0 ? 1 : 2,
+                2,
+                0,
+                totalResources(resourceHands.get(i)),
+                i == activePlayerIndex ? experimentCards.size() : 1,
+                i == activePlayerIndex
+            ));
+        }
+        return result;
     }
 
     private ActivePlayerDTO buildDummyActivePlayer() {
         return new ActivePlayerDTO(
-            "Kebin", "#E84C2A",
-            Map.of("WOOD", 4, "BRICK", 0, "WHEAT", 1, "IRON", 0, "BANANA", 2),
-            2, 90
+            DUMMY_NAMES[activePlayerIndex], DUMMY_COLORS[activePlayerIndex],
+            new LinkedHashMap<>(activeResources()),
+            experimentCards.size(), getRemainingTimerSeconds()
         );
     }
 
-    private List<String> buildDummyLogbook() {
-        return List.of(
-            "Gro rolled an 8.",
-            "Kebin received 2 Bananas and 1 Wood.",
-            "Stewart traded 3 Bricks for 1 Ore.",
-            "You built a Transport Pipe on the coast.",
-            "Toto used a Guardian Card! The Purple Nimon moved."
-        );
+    private Map<String, Integer> activeResources() {
+        return resourceHands.get(activePlayerIndex);
+    }
+
+    private Map<String, Integer> resourceMap(int wood, int brick, int wheat, int iron, int banana) {
+        Map<String, Integer> resources = new LinkedHashMap<>();
+        resources.put("WOOD", wood);
+        resources.put("BRICK", brick);
+        resources.put("WHEAT", wheat);
+        resources.put("IRON", iron);
+        resources.put("BANANA", banana);
+        return resources;
+    }
+
+    private int totalResources(Map<String, Integer> resources) {
+        return resources.values().stream().mapToInt(Integer::intValue).sum();
+    }
+
+    private void addResource(Map<String, Integer> resources, String type, int delta) {
+        resources.put(type, Math.max(0, resources.getOrDefault(type, 0) + delta));
+    }
+
+    private String firstAvailableResource(Map<String, Integer> resources) {
+        for (String type : List.of("WOOD", "BRICK", "WHEAT", "IRON", "BANANA")) {
+            if (resources.getOrDefault(type, 0) > 0) return type;
+        }
+        return null;
+    }
+
+    private void grantDummyProduction(int roll) {
+        if (roll % 2 == 0) {
+            addResource(activeResources(), "BANANA", 1);
+            addLog(DUMMY_NAMES[activePlayerIndex] + " received 1 Banana.");
+        } else {
+            addResource(activeResources(), "WOOD", 1);
+            addLog(DUMMY_NAMES[activePlayerIndex] + " received 1 Wood.");
+        }
+    }
+
+    private void addLog(String entry) {
+        logbook.add(0, entry);
+        while (logbook.size() > 12) {
+            logbook.remove(logbook.size() - 1);
+        }
     }
 }
+
+

@@ -6,6 +6,9 @@ import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import org.banana_republic.gui.bridge.GUIBridge;
+import org.banana_republic.gui.controller.DiscardCardDialogController;
+import org.banana_republic.gui.controller.ExperimentCardsDialogController;
+import org.banana_republic.gui.controller.StealCardDialogController;
 import org.banana_republic.gui.controller.VictoryDeclarationController;
 
 // Singleton yang memegang Stage dan mengelola semua transisi layar.
@@ -16,6 +19,7 @@ public class SceneManager {
 
     private Stage primaryStage;
     private GUIBridge bridge;
+    private StackPane activeDialogOverlay;
 
     private SceneManager() {}
 
@@ -112,7 +116,71 @@ public class SceneManager {
     private static final String OVERLAY_HOST_ID  = "br-overlay-host";
     private static final String OVERLAY_LAYER_ID = "br-overlay-layer";
 
+    // Dialog Kartu Temuan Dr. Neroifa — overlay di atas scene game saat ini.
+    public void showExperimentCardsDialog(Runnable afterAction) {
+        ExperimentCardsDialogController controller = new ExperimentCardsDialogController(
+            bridge,
+            this::hideDialogOverlay,
+            afterAction
+        );
+        showDialogOverlay(controller.getRoot());
+    }
+
+    // Dialog discard saat dadu 7 membuat hand limit terlampaui.
+    public void showDiscardCardDialog(Runnable afterAction) {
+        DiscardCardDialogController controller = new DiscardCardDialogController(
+            bridge,
+            this::hideDialogOverlay,
+            afterAction
+        );
+        showDialogOverlay(controller.getRoot());
+    }
+
+    // Dialog pilih target steal resource setelah Nimon Ungu dipindahkan.
+    public void showStealCardDialog(Runnable afterAction) {
+        StealCardDialogController controller = new StealCardDialogController(
+            bridge,
+            this::hideDialogOverlay,
+            afterAction
+        );
+        showDialogOverlay(controller.getRoot());
+    }
+
+    public void hideDialogOverlay() {
+        if (activeDialogOverlay == null || primaryStage.getScene() == null) return;
+        StackPane host = ensureOverlayHost();
+        host.getChildren().remove(activeDialogOverlay);
+        activeDialogOverlay = null;
+    }
+
+    private void showDialogOverlay(StackPane overlay) {
+        StackPane host = ensureOverlayHost();
+        hideDialogOverlay();
+        activeDialogOverlay = overlay;
+        host.getChildren().add(overlay);
+    }
+
+    private StackPane ensureOverlayHost() {
+        Scene scene = primaryStage.getScene();
+        Parent currentRoot = scene.getRoot();
+        if (currentRoot instanceof StackPane stackPane && stackPane.getStyleClass().contains("scene-overlay-host")) {
+            return stackPane;
+        }
+        StackPane host = new StackPane(currentRoot);
+        host.getStyleClass().add("scene-overlay-host");
+        host.setPrefSize(primaryStage.getWidth(), primaryStage.getHeight());
+
+        // Penting: sebelumnya stylesheet game.css nempel di root lama (GameController),
+        // jadi overlay dialog yang menjadi sibling tidak kebagian style class.
+        // Akibatnya modal muncul putih polos dan melebar satu layar.
+        host.getStylesheets().addAll(currentRoot.getStylesheets());
+
+        scene.setRoot(host);
+        return host;
+    }
+
     private void switchScene(Scene scene) {
+        activeDialogOverlay = null;
         primaryStage.setScene(scene);
         if (!primaryStage.isShowing()) primaryStage.show();
     }
