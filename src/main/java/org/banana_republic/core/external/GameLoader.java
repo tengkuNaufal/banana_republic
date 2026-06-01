@@ -356,9 +356,7 @@ public class GameLoader {
     private List<HarborConfig> reconstructHarborConfigs(SaveMetadata metadata) {
         List<HarborConfig> harbors = new ArrayList<>();
         for (int i = 0; i < metadata.getHarborTypes().size(); i++) {
-            if (metadata.getHarborX().get(i) < 0 || metadata.getHarborY().get(i) < 0
-                    || metadata.getHarborTileX().get(i) < 0 || metadata.getHarborTileY().get(i) < 0
-                    || metadata.getHarborCorners().get(i).isEmpty()) {
+            if (metadata.getHarborCorners().get(i).isEmpty()) {
                 continue;
             }
 
