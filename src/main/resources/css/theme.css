@@ -1,0 +1,169 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Banana Republic — Global Theme
+   Fonts  : Orbitron (H1 titles only), Exo2 (all other text)
+   Palette: deep navy, banana yellow, sky blue
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Font faces ────────────────────────────────────────────────────────── */
+@font-face {
+    font-family: 'Orbitron';
+    src: url('/assets/fonts/Orbitron-Bold.ttf');
+    font-weight: 700;
+}
+@font-face {
+    font-family: 'Orbitron';
+    src: url('/assets/fonts/Orbitron-Regular.ttf');
+    font-weight: 400;
+}
+@font-face {
+    font-family: 'Exo2';
+    src: url('/assets/fonts/Exo2-Regular.ttf');
+    font-weight: 400;
+}
+@font-face {
+    font-family: 'Exo2';
+    src: url('/assets/fonts/Exo2-Bold.ttf');
+    font-weight: 700;
+}
+@font-face {
+    font-family: 'Exo2';
+    src: url('/assets/fonts/Exo2-SemiBold.ttf');
+    font-weight: 600;
+}
+
+/* ── Base ──────────────────────────────────────────────────────────────── */
+.root {
+    -fx-font-family: 'Exo2';
+}
+
+.br-root {
+    -fx-background-color: #0B1A2E;
+}
+
+/* ── Typography ────────────────────────────────────────────────────────── */
+
+/* H1: only Orbitron usage in the entire app */
+.br-title {
+    -fx-font-family: 'Orbitron';
+    -fx-font-size: 48px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #E8C42A;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.55), 22, 0.35, 0, 0);
+}
+
+/* Subtitles, captions: Exo2 from here down */
+.br-subtitle {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 11px;
+    -fx-font-weight: 400;
+    -fx-text-fill: #7A93B8;
+}
+
+.br-label {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 14px;
+    -fx-text-fill: #F0F4FF;
+}
+
+.br-label-muted {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 12px;
+    -fx-text-fill: #7A93B8;
+}
+
+/* ── Buttons — all Exo2, three visual weights ──────────────────────────── */
+
+/* Primary: filled yellow — the hero action (NEW GAME) */
+.br-btn-primary {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 13px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #0B1A2E;
+    -fx-background-color: #E8C42A;
+    -fx-background-radius: 3px;
+    -fx-cursor: hand;
+    -fx-padding: 12px 32px;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.4), 12, 0.3, 0, 3);
+}
+.br-btn-primary:hover {
+    -fx-background-color: #F5D440;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.7), 18, 0.4, 0, 4);
+    -fx-scale-x: 1.02;
+    -fx-scale-y: 1.02;
+}
+.br-btn-primary:pressed {
+    -fx-scale-x: 0.97;
+    -fx-scale-y: 0.97;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.2), 6, 0.2, 0, 1);
+}
+
+/* Secondary: outlined blue — second-priority action (LOAD GAME) */
+.br-btn-secondary {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #5AABFF;
+    -fx-background-color: transparent;
+    -fx-border-color: #2A7FE8;
+    -fx-border-width: 1.5px;
+    -fx-border-radius: 3px;
+    -fx-background-radius: 3px;
+    -fx-cursor: hand;
+    -fx-padding: 11px 32px;
+}
+.br-btn-secondary:hover {
+    -fx-background-color: rgba(42,127,232,0.10);
+    -fx-border-color: #5AABFF;
+    -fx-text-fill: #F0F4FF;
+    -fx-scale-x: 1.02;
+    -fx-scale-y: 1.02;
+}
+.br-btn-secondary:pressed {
+    -fx-scale-x: 0.97;
+    -fx-scale-y: 0.97;
+}
+
+/* Ghost: minimal — lowest-priority action (EXIT) */
+.br-btn-ghost {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 12px;
+    -fx-font-weight: 400;
+    -fx-text-fill: #4A6380;
+    -fx-background-color: transparent;
+    -fx-cursor: hand;
+    -fx-padding: 10px 28px;
+}
+.br-btn-ghost:hover {
+    -fx-text-fill: #7A93B8;
+}
+.br-btn-ghost:pressed {
+    -fx-text-fill: #F0F4FF;
+}
+
+/* ── Separator ─────────────────────────────────────────────────────────── */
+.br-separator {
+    -fx-background-color: rgba(232,196,42,0.25);
+    -fx-pref-height: 1px;
+    -fx-max-height: 1px;
+}
+
+/* ── Slider dots ───────────────────────────────────────────────────────── */
+.br-dot {
+    -fx-background-color: rgba(240,244,255,0.25);
+    -fx-background-radius: 50%;
+    -fx-pref-width: 7px;
+    -fx-pref-height: 7px;
+    -fx-cursor: hand;
+}
+.br-dot-active {
+    -fx-background-color: #E8C42A;
+    -fx-pref-width: 22px;
+    -fx-background-radius: 4px;
+}
+
+/* ── Version label ──────────────────────────────────────────────────────── */
+.br-version {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 10px;
+    -fx-text-fill: rgba(122,147,184,0.45);
+}

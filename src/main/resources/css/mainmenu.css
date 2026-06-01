@@ -1,0 +1,243 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Banana Republic — Main Menu CSS
+   Theme  : Techy / Sci-Fi — deep space navy, electric yellow, cyan accents
+   Fonts  : Orbitron (titles only), Exo2 (everything else)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Root ────────────────────────────────────────────────────────────── */
+.mm-root {
+    -fx-background-color: #060D1A;
+}
+
+/* ── Scanline overlay effect (repeating horizontal lines via CSS) ─────── */
+.mm-scanlines {
+    -fx-background-color: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 3px,
+        rgba(0,0,0,0.08) 3px,
+        rgba(0,0,0,0.08) 4px
+    );
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   TYPOGRAPHY
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* Main game title — Orbitron only here */
+.mm-title {
+    -fx-font-family: 'Orbitron';
+    -fx-font-size: 54px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #E8C42A;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.55), 28, 0.5, 0, 0);
+}
+
+/* Subtitle — Exo2 */
+.mm-subtitle {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 11px;
+    -fx-font-weight: 400;
+    -fx-text-fill: #4A9EDB;
+    -fx-letter-spacing: 5px;
+}
+
+/* Flavor text — Exo2 italic */
+.mm-flavor {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 12px;
+    -fx-font-style: italic;
+    -fx-text-fill: rgba(160,185,220,0.7);
+    -fx-wrap-text: true;
+}
+
+/* Last session label — Exo2 */
+.mm-session-label {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 11px;
+    -fx-text-fill: rgba(122,147,184,0.6);
+}
+
+.mm-session-value {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 11px;
+    -fx-font-weight: 600;
+    -fx-text-fill: rgba(74,158,219,0.8);
+}
+
+/* Version stamp — Exo2 */
+.mm-version {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 10px;
+    -fx-text-fill: rgba(74,158,219,0.35);
+    -fx-letter-spacing: 2px;
+}
+
+/* Editorial side stamp — Exo2 */
+.mm-stamp {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 10px;
+    -fx-text-fill: rgba(232,196,42,0.2);
+    -fx-letter-spacing: 3px;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   BUTTONS — all Exo2
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* Primary — solid yellow */
+.mm-btn-primary {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 13px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #060D1A;
+    -fx-background-color: #E8C42A;
+    -fx-background-radius: 2px;
+    -fx-cursor: hand;
+    -fx-padding: 13px 0px;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.45), 14, 0.35, 0, 3);
+}
+.mm-btn-primary:hover {
+    -fx-background-color: #F5D440;
+    -fx-effect:
+        dropshadow(gaussian, rgba(232,196,42,0.8), 22, 0.5, 0, 0),
+        dropshadow(gaussian, rgba(232,196,42,0.3), 40, 0.2, 0, 0);
+    -fx-scale-x: 1.02;
+    -fx-scale-y: 1.02;
+}
+.mm-btn-primary:pressed {
+    -fx-scale-x: 0.97;
+    -fx-scale-y: 0.97;
+    -fx-background-color: #C8A818;
+}
+
+/* Secondary — cyan outlined */
+.mm-btn-secondary {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #4A9EDB;
+    -fx-background-color: rgba(74,158,219,0.06);
+    -fx-border-color: rgba(74,158,219,0.5);
+    -fx-border-width: 1px;
+    -fx-border-radius: 2px;
+    -fx-background-radius: 2px;
+    -fx-cursor: hand;
+    -fx-padding: 12px 0px;
+}
+.mm-btn-secondary:hover {
+    -fx-background-color: rgba(74,158,219,0.15);
+    -fx-border-color: #4A9EDB;
+    -fx-text-fill: #7ABFED;
+    -fx-effect: dropshadow(gaussian, rgba(74,158,219,0.4), 12, 0.3, 0, 0);
+}
+.mm-btn-secondary:pressed {
+    -fx-scale-x: 0.97;
+    -fx-scale-y: 0.97;
+}
+
+/* Ghost — EXIT */
+.mm-btn-ghost {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 12px;
+    -fx-font-weight: 400;
+    -fx-text-fill: rgba(122,147,184,0.55);
+    -fx-background-color: transparent;
+    -fx-cursor: hand;
+    -fx-padding: 10px 0px;
+}
+.mm-btn-ghost:hover {
+    -fx-text-fill: rgba(160,185,220,0.9);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   SEPARATOR — thin glowing line
+   ══════════════════════════════════════════════════════════════════════ */
+.mm-separator {
+    -fx-background-color: linear-gradient(
+        to right,
+        transparent,
+        rgba(232,196,42,0.6) 20%,
+        rgba(232,196,42,0.6) 80%,
+        transparent
+    );
+    -fx-pref-height: 1px;
+    -fx-max-height: 1px;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.4), 6, 0.5, 0, 0);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   SLIDER PANEL — right side
+   ══════════════════════════════════════════════════════════════════════ */
+.mm-slider-frame {
+    /* Cyan glowing border around the image */
+    -fx-border-color:
+        rgba(74,158,219,0.6)
+        rgba(74,158,219,0.3)
+        rgba(74,158,219,0.6)
+        rgba(74,158,219,0.3);
+    -fx-border-width: 1px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-background-color: #0A1628;
+    -fx-effect:
+        dropshadow(gaussian, rgba(74,158,219,0.35), 20, 0.3, 0, 0),
+        dropshadow(gaussian, rgba(0,0,0,0.8), 30, 0.5, 0, 8);
+}
+
+/* Corner accent label on slider */
+.mm-slide-tag {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 9px;
+    -fx-font-weight: 600;
+    -fx-text-fill: rgba(74,158,219,0.7);
+    -fx-letter-spacing: 2px;
+    -fx-background-color: rgba(6,13,26,0.85);
+    -fx-padding: 3px 8px;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   DOTS
+   ══════════════════════════════════════════════════════════════════════ */
+.mm-dot {
+    -fx-background-color: rgba(74,158,219,0.25);
+    -fx-background-radius: 50%;
+    -fx-pref-width: 6px;
+    -fx-pref-height: 6px;
+    -fx-cursor: hand;
+}
+.mm-dot-active {
+    -fx-background-color: #E8C42A;
+    -fx-pref-width: 20px;
+    -fx-pref-height: 6px;
+    -fx-background-radius: 3px;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.6), 6, 0.5, 0, 0);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   HUD CORNER DECORATIONS
+   ══════════════════════════════════════════════════════════════════════ */
+.mm-corner-tl {
+    -fx-border-color: rgba(232,196,42,0.4) transparent transparent rgba(232,196,42,0.4);
+    -fx-border-width: 2px;
+    -fx-pref-width: 18px;
+    -fx-pref-height: 18px;
+}
+.mm-corner-br {
+    -fx-border-color: transparent rgba(74,158,219,0.4) rgba(74,158,219,0.4) transparent;
+    -fx-border-width: 2px;
+    -fx-pref-width: 18px;
+    -fx-pref-height: 18px;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   SESSION INFO BOX
+   ══════════════════════════════════════════════════════════════════════ */
+.mm-session-box {
+    -fx-background-color: rgba(74,158,219,0.05);
+    -fx-border-color: rgba(74,158,219,0.15);
+    -fx-border-width: 1px;
+    -fx-border-radius: 2px;
+    -fx-background-radius: 2px;
+    -fx-padding: 8px 14px;
+}
