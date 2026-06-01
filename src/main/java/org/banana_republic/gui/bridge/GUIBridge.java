@@ -1,20 +1,19 @@
 package org.banana_republic.gui.bridge;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.banana_republic.gui.dto.DiscardStateDTO;
+import org.banana_republic.gui.dto.ExperimentCardDTO;
 import org.banana_republic.gui.dto.GameResultDTO;
 import org.banana_republic.gui.dto.GameStateDTO;
 import org.banana_republic.gui.dto.LobbyConfigDTO;
 import org.banana_republic.gui.dto.LobbyStateDTO;
 import org.banana_republic.gui.dto.PluginStatusDTO;
-import org.banana_republic.gui.dto.TurnTransitionDTO;
-import org.banana_republic.gui.dto.ExperimentCardDTO;
-import org.banana_republic.gui.dto.DiscardStateDTO;
 import org.banana_republic.gui.dto.StealTargetDTO;
+import org.banana_republic.gui.dto.TurnTransitionDTO;
 import org.banana_republic.gui.dto.VictoryDeclarationDTO;
-
-import java.util.List;
-import java.util.Map;
-import java.util.List;
-import java.util.Set;
 
 // Kontrak antara GUI dan backend.
 // GUI hanya boleh berkomunikasi dengan backend melalui interface ini.

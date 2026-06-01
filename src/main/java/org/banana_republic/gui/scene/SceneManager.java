@@ -1,9 +1,7 @@
 package org.banana_republic.gui.scene;
 
 import javafx.scene.Parent;
-import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.layout.StackPane;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import org.banana_republic.gui.bridge.GUIBridge;
