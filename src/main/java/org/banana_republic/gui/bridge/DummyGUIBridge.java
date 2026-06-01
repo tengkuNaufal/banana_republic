@@ -15,6 +15,8 @@ import org.banana_republic.card.CardDeck;
 import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.core.GameEngine;
 import org.banana_republic.core.GameStorage;
+import org.banana_republic.core.PlayerStrategy;
+import org.banana_republic.core.external.BotPluginLoader;
 import org.banana_republic.core.external.GameLoader;
 import org.banana_republic.core.external.PluginLoader;
 import org.banana_republic.core.external.SaveManager;
@@ -141,6 +143,28 @@ public class DummyGUIBridge implements GUIBridge {
     @Override
     public void startGame(LobbyConfigDTO config) {
         System.out.println("[DummyGUIBridge] startGame: " + config.players().size() + " players");
+
+        if (config.botPluginPath() != null) {
+            try {
+                List<PlayerStrategy> strategies = BotPluginLoader.loadFromJar(
+                    java.nio.file.Path.of(config.botPluginPath())
+                );
+                System.out.println("[DummyGUIBridge] Loaded " + strategies.size() + " bot strategy(ies)");
+
+                // Pasangkan strategi ke player yang ditandai isBot=true (urutan index bot)
+                int strategyIdx = 0;
+                for (PlayerSlotDTO slot : config.players()) {
+                    if (slot.isBot() && strategyIdx < strategies.size()) {
+                        // settingsEngine hanya untuk demo — real bridge wajib pakai engine game:
+                        // engine.registerBotStrategy(players.get(slot.index()), strategies.get(strategyIdx))
+                        System.out.println("[DummyGUIBridge] Bot strategy assigned to slot: " + slot.name());
+                        strategyIdx++;
+                    }
+                }
+            } catch (Exception e) {
+                System.err.println("[DummyGUIBridge] Failed to load bot plugin: " + e.getMessage());
+            }
+        }
     }
 
     @Override

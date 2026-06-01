@@ -39,6 +39,9 @@ public class LobbyController {
     private String mapPluginPath = null;
     private String botPluginPath = null;
 
+    // Bot toggle state per player slot
+    private final boolean[] isBot = new boolean[4];
+
     // Plugin status labels (updated after browse)
     private Label mapStatusLabel;
     private Label botStatusLabel;
@@ -196,13 +199,30 @@ public class LobbyController {
 
         TextField nameField = new TextField(slot.name());
         nameField.setPromptText(index == 0 ? "El Presidente..." : "Enter Name...");
-        nameField.setPrefWidth(168);
+        nameField.setPrefWidth(140);
         nameField.getStyleClass().add("lb-text-field");
         nameField.textProperty().addListener((obs, o, n) -> {
             nameField.getStyleClass().remove("lb-text-field-error");
             validate();
         });
         nameFields[index] = nameField;
+
+        Button botToggle = new Button("BOT");
+        botToggle.getStyleClass().add("lb-btn-bot");
+        botToggle.setPrefWidth(40);
+        final int i = index;
+        botToggle.setOnAction(e -> {
+            isBot[i] = !isBot[i];
+            if (isBot[i]) {
+                botToggle.getStyleClass().setAll("lb-btn-bot", "lb-btn-bot-active");
+                if (nameFields[i].getText().trim().isEmpty()) {
+                    nameFields[i].setText("Bot " + (i + 1));
+                }
+            } else {
+                botToggle.getStyleClass().setAll("lb-btn-bot");
+            }
+            validate();
+        });
 
         HBox dotRow = new HBox(7);
         dotRow.setAlignment(Pos.CENTER_LEFT);
@@ -216,7 +236,7 @@ public class LobbyController {
         }
         refreshColorDots(index);
 
-        row.getChildren().addAll(nameField, dotRow);
+        row.getChildren().addAll(nameField, botToggle, dotRow);
         return row;
     }
 
@@ -414,7 +434,7 @@ public class LobbyController {
                 i,
                 nameFields[i].getText().trim(),
                 COLOR_HEX[selectedColor[i]],
-                false,
+                isBot[i],
                 true
             ));
         }
