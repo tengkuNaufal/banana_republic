@@ -19,6 +19,23 @@ public interface GUIBridge {
     // Mengambil seluruh state game untuk dirender layar Game.
     GameStateDTO getGameState();
 
+    // Mengembalikan nama fase giliran saat ini — dipakai untuk phase-aware UI.
+    // Nilai: "SETUP", "ROLL_DICE", "DISCARD", "ROBBER_MOVE", "TRADE_BUILD", "END_TURN", "GAME_OVER"
+    String getTurnPhase();
+
+    // Sisa waktu timer giliran dalam detik (0 jika timer belum berjalan).
+    int getRemainingTimerSeconds();
+
+    // Aksi lempar dadu. d1 dan d2 masing-masing 1–6 (manual override untuk testing).
+    // Mengembalikan total nilai dadu.
+    int rollDice(int d1, int d2);
+
+    // Aksi lempar dadu acak.
+    int rollDice();
+
+    // Dipanggil saat pemain menekan End Turn.
+    void endTurn();
+
     // Mengambil index path yang valid untuk membangun Pipa Transportasi.
     Set<Integer> getValidPipePaths();
 

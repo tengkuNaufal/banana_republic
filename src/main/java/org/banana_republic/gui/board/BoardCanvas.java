@@ -345,13 +345,16 @@ public class BoardCanvas extends Canvas {
 
     // Memetakan warna hex ke nama file gambar bangunan.
     // Diperluas sesuai warna pemain yang dipakai di game.
+    // Maps ownerColor hex (assigned by LobbyController.COLOR_HEX) to building image filename suffix.
+    // Must stay in sync with LobbyController.COLOR_HEX = {"#E84C2A","#2A7FE8","#E8C42A","#2AE87F"}.
     private String colorNameFromHex(String hexColor) {
         if (hexColor == null) return "green";
         return switch (hexColor.toLowerCase()) {
-            case "#ff4444", "#e53935", "#cc3333" -> "red";
-            case "#4488ff", "#1565c0", "#2979ff" -> "blue";
-            case "#ffcc00", "#f9a825", "#fdd835" -> "yellow";
-            default -> "green";
+            case "#e84c2a" -> "red";
+            case "#2a7fe8" -> "blue";
+            case "#e8c42a" -> "yellow";
+            case "#2ae87f" -> "green";
+            default        -> "green";
         };
     }
 
