@@ -1,5 +1,6 @@
 package org.banana_republic.gui.scene;
 
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
@@ -82,24 +83,38 @@ public class SceneManager {
         Scene scene = primaryStage.getScene();
         if (scene == null) return;
 
-        Parent base = scene.getRoot();
-        if (OVERLAY_HOST_ID.equals(base.getId())) return; // overlay sudah aktif
+        Parent current = scene.getRoot();
+        StackPane host;
 
-        // Bungkus root saat ini ke dalam StackPane agar overlay bisa ditumpuk di atasnya.
-        StackPane host = new StackPane();
-        host.setId(OVERLAY_HOST_ID);
-        scene.setRoot(host);            // base terlepas dari scene
-        host.getChildren().add(base);   // pasang kembali base sebagai lapisan bawah
+        if (OVERLAY_HOST_ID.equals(current.getId())) {
+            // Host sudah terpasang dari pemanggilan sebelumnya — pakai ulang, jangan
+            // bungkus ulang base. Cegah juga overlay bertumpuk dua.
+            host = (StackPane) current;
+            for (Node child : host.getChildren()) {
+                if (OVERLAY_LAYER_ID.equals(child.getId())) return;
+            }
+        } else {
+            // Bungkus root game ke dalam host StackPane SATU KALI saja, lalu biarkan
+            // permanen. Sebelumnya method ini menukar root scene (base ⇄ host) tiap
+            // buka/tutup overlay; reparent berulang itu memaksa JavaFX me-resolve ulang
+            // CSS subtree game dan menyisakan state hover yang nyangkut pada tombol
+            // (mis. Declare ikut "membesar" saat tombol lain di-hover). Dengan host
+            // permanen, base tidak pernah di-reparent lagi.
+            host = new StackPane();
+            host.setId(OVERLAY_HOST_ID);
+            scene.setRoot(host);             // base terlepas dari scene
+            host.getChildren().add(current); // pasang kembali base sebagai lapisan bawah
+        }
 
         VictoryDeclarationController controller = new VictoryDeclarationController(bridge);
-        controller.setOnClose(() -> {
-            host.getChildren().remove(controller.getRoot());
-            scene.setRoot(base);        // kembalikan root asli, buang host
-        });
+        controller.getRoot().setId(OVERLAY_LAYER_ID);
+        // Tutup overlay = cukup lepas lapisannya; base tetap di dalam host (tak di-reparent).
+        controller.setOnClose(() -> host.getChildren().remove(controller.getRoot()));
         host.getChildren().add(controller.getRoot());
     }
 
-    private static final String OVERLAY_HOST_ID = "br-overlay-host";
+    private static final String OVERLAY_HOST_ID  = "br-overlay-host";
+    private static final String OVERLAY_LAYER_ID = "br-overlay-layer";
 
     // Dialog Kartu Temuan Dr. Neroifa — overlay di atas scene game saat ini.
     public void showExperimentCardsDialog(Runnable afterAction) {
