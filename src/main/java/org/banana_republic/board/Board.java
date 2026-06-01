@@ -75,44 +75,72 @@ public final class Board {
         this.robberTile = tile;
     }
     
+    // Tiap corner heksagon dibagi oleh hingga 3 petak. Penggabungan dilakukan
+    // berdasarkan POSISI GEOMETRIS corner (flat-top hex) agar topologi benar:
+    // satu titik fisik = satu Intersection, derajat simpul <= 3.
     private void generateIntersections(){
+        Map<Long, Intersection> byPosition = new HashMap<>();
         for (Tile tile : this.tiles.values()){
             for (Tile.Corner corner : Tile.Corner.values()){
-                Intersection intersection = getIntersectionIfExist(tile, corner);
+                long key = cornerKey(tile.getHexCoordinate(), corner.ordinal());
+                Intersection intersection = byPosition.get(key);
 
                 if (intersection == null){
                     intersection = new Intersection();
+                    byPosition.put(key, intersection);
                     this.intersections.add(intersection);
                 }
-                
+
                 tile.setIntersection(corner, intersection);
-                intersection.getAdjTiles().add(tile);
+                if (!intersection.getAdjTiles().contains(tile)){
+                    intersection.getAdjTiles().add(tile);
+                }
             }
         }
     }
 
+    // Sisi s menghubungkan corner s dan corner (s+1) — dua corner berurutan yang
+    // memang bertetangga pada hex. Path di-dedup per pasangan Intersection.
     private void generatePath(){
         for (Tile tile : this.tiles.values()){
             for (Tile.Side side : Tile.Side.values()){
                 Intersection intersectionA = tile.getIntersection(Tile.Corner.values()[side.ordinal()]);
                 Intersection intersectionB = tile.getIntersection(Tile.Corner.values()[(side.ordinal()+1) % 6]);
 
-                if (!intersectionA.getAdjIntersection().contains(intersectionB)){
-                    Path path = new Path(intersectionA, intersectionB);
-                    tile.setPath(side, path);
+                Path path = findPath(intersectionA, intersectionB);
+                if (path == null){
+                    path = new Path(intersectionA, intersectionB);
                     intersectionA.getAdjIntersection().add(intersectionB);
                     intersectionB.getAdjIntersection().add(intersectionA);
                     intersectionA.getAdjPath().add(path);
                     intersectionB.getAdjPath().add(path);
                     this.paths.add(path);
                 }
-                else{
-                    Path path = intersectionA.getAdjPath().stream()
-                        .filter(p -> p.getIntersectionA() == intersectionB || p.getIntersectionB() == intersectionB).findAny().get();
-                    tile.setPath(side, path);
-                }
+                tile.setPath(side, path);
             }
         }
+    }
+
+    private Path findPath(Intersection a, Intersection b){
+        for (Path p : a.getAdjPath()){
+            if ((p.getIntersectionA() == a && p.getIntersectionB() == b)
+                    || (p.getIntersectionA() == b && p.getIntersectionB() == a)){
+                return p;
+            }
+        }
+        return null;
+    }
+
+    // Kunci posisi corner (flat-top hex). Skala/orientasi bebas asalkan konsisten;
+    // corner yang berimpit dari petak berbeda menghasilkan kunci sama.
+    private long cornerKey(HexCoordinate hc, int cornerOrdinal){
+        double sqrt3 = Math.sqrt(3.0);
+        double cx = 1.5 * hc.x;
+        double cy = -(hc.y + 0.5 * hc.x) * sqrt3;
+        double angle = Math.toRadians(60.0 * cornerOrdinal);
+        long kx = Math.round((cx + Math.cos(angle)) * 1000.0);
+        long ky = Math.round((cy + Math.sin(angle)) * 1000.0);
+        return kx * 1_000_003L + ky;
     }
 
     private void placeHarbor(List<HarborConfig> harbors){
@@ -139,29 +167,4 @@ public final class Board {
         //TODO:
     }
 
-    //Helper Function
-    private Intersection getIntersectionIfExist(Tile tile, Tile.Corner corner){
-        //Cari tile yang bersebelahan dengan intersection
-        HexCoordinate coord = tile.getHexCoordinate();
-
-        Tile tile1 = getTile(coord.neighbor(HexDirection.values()[(corner.ordinal())]));
-        Tile tile2 = getTile(coord.neighbor(HexDirection.values()[((corner.ordinal()) - 1 + 6) % 6]));
-
-        //Cek corner dari tile
-        if (tile1 != null) {
-            Intersection intersection1 = tile1.getIntersection(Tile.Corner.values()[(corner.ordinal() + 2) % 6]);
-            if (intersection1 != null){
-                return intersection1;
-            }
-        }
-
-        if (tile2 != null) {
-            Intersection intersection2 = tile2.getIntersection(Tile.Corner.values()[(corner.ordinal() + 4) % 6]);
-            if (intersection2 != null){
-                return intersection2;
-            }
-        }
-
-        return null;
-    }
 }

@@ -317,6 +317,21 @@ public class DummyGUIBridge implements GUIBridge {
     }
 
     @Override
+    public void moveRobber(int coordX, int coordY) {
+        System.out.println("[DummyGUIBridge] moveRobber to (" + coordX + "," + coordY + ")");
+    }
+
+    @Override
+    public void buyExperimentCard() {
+        System.out.println("[DummyGUIBridge] buyExperimentCard");
+    }
+
+    @Override
+    public Map<String, Integer> getBankResources() {
+        return resourceMap(19, 19, 19, 19, 19);
+    }
+
+    @Override
     public List<StealTargetDTO> getStealTargets() {
         if (!"ROBBER_MOVE".equals(phase)) {
             return Collections.emptyList();

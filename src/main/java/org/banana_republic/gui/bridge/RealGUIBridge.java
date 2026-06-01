@@ -1,0 +1,1213 @@
+package org.banana_republic.gui.bridge;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.Stack;
+
+import org.banana_republic.board.Board;
+import org.banana_republic.board.HexCoordinate;
+import org.banana_republic.board.Intersection;
+import org.banana_republic.board.Path;
+import org.banana_republic.board.Tile;
+import org.banana_republic.board.building.Building;
+import org.banana_republic.board.building.BuildingType;
+import org.banana_republic.board.building.Laboratorium;
+import org.banana_republic.board.harbor.Harbor;
+import org.banana_republic.board.harbor.HarborType;
+import org.banana_republic.board.map.StandardMapGenerator;
+import org.banana_republic.card.CardDeck;
+import org.banana_republic.card.ExperimentCard;
+import org.banana_republic.card.KnightCard;
+import org.banana_republic.card.MonopolyCard;
+import org.banana_republic.card.RoadBuildingCard;
+import org.banana_republic.card.VictoryPointCard;
+import org.banana_republic.core.GameEngine;
+import org.banana_republic.core.GameStorage;
+import org.banana_republic.core.TurnPhase;
+import org.banana_republic.core.external.GameLoader;
+import org.banana_republic.core.external.PluginLoader;
+import org.banana_republic.core.external.SaveManager;
+import org.banana_republic.core.resource.ScoreManager;
+import org.banana_republic.gui.board.HexLayout;
+import org.banana_republic.gui.dto.ActivePlayerDTO;
+import org.banana_republic.gui.dto.DiscardStateDTO;
+import org.banana_republic.gui.dto.ExperimentCardDTO;
+import org.banana_republic.gui.dto.GameResultDTO;
+import org.banana_republic.gui.dto.GameStateDTO;
+import org.banana_republic.gui.dto.HarborRenderDTO;
+import org.banana_republic.gui.dto.IntersectionRenderDTO;
+import org.banana_republic.gui.dto.LobbyConfigDTO;
+import org.banana_republic.gui.dto.LobbyStateDTO;
+import org.banana_republic.gui.dto.PathRenderDTO;
+import org.banana_republic.gui.dto.PlayerResultDTO;
+import org.banana_republic.gui.dto.PlayerSlotDTO;
+import org.banana_republic.gui.dto.PlayerSummaryDTO;
+import org.banana_republic.gui.dto.PluginStatusDTO;
+import org.banana_republic.gui.dto.SecretCardDTO;
+import org.banana_republic.gui.dto.StealTargetDTO;
+import org.banana_republic.gui.dto.TileRenderDTO;
+import org.banana_republic.gui.dto.TradeOfferDTO;
+import org.banana_republic.gui.dto.TradePlayerDTO;
+import org.banana_republic.gui.dto.TradeResponseDTO;
+import org.banana_republic.gui.dto.TradeStateDTO;
+import org.banana_republic.gui.dto.TurnTransitionDTO;
+import org.banana_republic.gui.dto.VictoryDeclarationDTO;
+import org.banana_republic.player.Player;
+import org.banana_republic.player.PlayerState;
+import org.banana_republic.resource.Bank;
+import org.banana_republic.resource.BankStorage;
+import org.banana_republic.resource.ResourceBundle;
+import org.banana_republic.resource.ResourceType;
+import org.banana_republic.utils.CardDeckEmptyException;
+
+// Implementasi GUIBridge yang menggerakkan GameEngine sungguhan (tanpa data dummy).
+//
+// Geometri papan (titik intersection & garis path) dihitung langsung dari hex flat-top
+// HexLayout — identik dengan cara BoardCanvas menggambar tile — lalu tiap titik/garis
+// dipetakan ke objek backend (Intersection/Path) lewat tile.getIntersection(Corner)/
+// tile.getPath(Side). Index yang dipakai GUI = index geometris internal di sini, jadi
+// rendering dan klik build selalu konsisten satu sama lain.
+public class RealGUIBridge implements GUIBridge {
+
+    private static final HexLayout LAYOUT = new HexLayout(46.0, 280.0, 300.0);
+    private static final double WELD = 6.0; // toleransi piksel untuk dedup titik/garis
+    private static final int HAND_LIMIT = 7;
+    private static final List<ResourceType> RES_ORDER = List.of(
+        ResourceType.WOOD, ResourceType.BRICK, ResourceType.WHEAT, ResourceType.IRON, ResourceType.BANANA);
+
+    // Harus sinkron dengan LobbyController.COLOR_HEX dan BoardCanvas.colorNameFromHex.
+    private static final Map<Integer, String> colorIndexTable = Map.of(
+        0, "#E84C2A",
+        1, "#2A7FE8",
+        2, "#E8C42A",
+        3, "#2AE87F"
+    );
+
+    private GameEngine engine;
+
+    // Geometri papan + pemetaan ke objek backend (paralel, index = index GUI).
+    private final List<double[]> geomInterPos = new ArrayList<>();
+    private final List<Intersection> geomInter = new ArrayList<>();
+    private final List<double[][]> geomPathPos = new ArrayList<>();
+    private final List<Path> geomPath = new ArrayList<>();
+    private final Map<Intersection, double[]> interPosByObj = new HashMap<>();
+
+    private final List<String> logbook = new ArrayList<>();
+    private int turnNumber = 1;
+    private String previousPlayerName = "";
+    private long gameStartMillis = -1;
+    private HexCoordinate pendingRobberCoord;
+    private Intersection pendingSetupIntersection; // SETUP: post sudah dipilih, menunggu pipa
+    private final List<Player> discardQueue = new ArrayList<>();           // pemain yang wajib buang (>7)
+    private final Map<Player, ResourceBundle> discardChoices = new LinkedHashMap<>();
+
+    private final List<PluginStatusDTO> loadedPlugins = new ArrayList<>();
+    private final SaveManager saveManager = new SaveManager();
+    private final GameLoader gameLoader = new GameLoader();
+
+    public void setGameEngine(GameEngine gameEngine) {
+        this.engine = gameEngine;
+        buildGeometry();
+    }
+
+    // ── Lobby ─────────────────────────────────────────────────────────────
+
+    @Override
+    public LobbyStateDTO getLobbyState() {
+        List<PlayerSlotDTO> players = new ArrayList<>();
+        players.add(new PlayerSlotDTO(0, "El Presidente", colorIndexTable.get(0), false, true));
+        players.add(new PlayerSlotDTO(1, "", colorIndexTable.get(1), false, false));
+        players.add(new PlayerSlotDTO(2, "", colorIndexTable.get(2), false, false));
+        players.add(new PlayerSlotDTO(3, "", colorIndexTable.get(3), false, false));
+        return new LobbyStateDTO(players, false, null, false, null);
+    }
+
+    @Override
+    public void startGame(LobbyConfigDTO config) {
+        List<Player> playerList = new ArrayList<>();
+        for (PlayerSlotDTO slot : config.players()) {
+            if (slot.name() == null || slot.name().isBlank()) {
+                continue;
+            }
+            playerList.add(new PlayerState(slot.name().trim()));
+        }
+        while (playerList.size() < 2) {
+            playerList.add(new PlayerState("Player " + (playerList.size() + 1)));
+        }
+
+        Board board = new StandardMapGenerator().generateBoard();
+        this.engine = new GameEngine(
+            new GameStorage(playerList, board, new BankStorage(), buildDeck()));
+        // Habisnya timer ditangani GUI (di JavaFX thread) lewat End Turn + Transisi Turn,
+        // bukan auto-end di thread timer backend (mencegah race & melewati transisi).
+        engine.getTurnManager().setOnTimeout(() -> {});
+        buildGeometry();
+
+        logbook.clear();
+        turnNumber = 1;
+        gameStartMillis = System.currentTimeMillis();
+        previousPlayerName = playerList.get(0).getName();
+        pendingSetupIntersection = null;
+
+        // Fase SETUP interaktif — pemain memilih sendiri lokasi Pos Pantau & Pipa awal.
+        engine.beginSetup(0);
+        addLog("SETUP: " + current().getName() + ", pilih lokasi Pos Pantau lalu Pipa awal.");
+    }
+
+    // ── Geometri papan ────────────────────────────────────────────────────
+
+    // Bangun titik intersection & garis path flat-top (dedup) lalu petakan ke objek
+    // backend. Urutan slot Tile.Corner/Tile.Side di backend belum tentu sama dengan
+    // urutan sudut HexLayout.hexCorners, jadi transform dihedral (rotasi + refleksi)
+    // corner→slot dipilih otomatis: yang memetakan 54 titik geometris ke 54 objek
+    // Intersection backend secara bijektif. Side diturunkan dari pasangan corner-nya.
+    private void buildGeometry() {
+        geomInterPos.clear();
+        geomInter.clear();
+        geomPathPos.clear();
+        geomPath.clear();
+        if (engine == null) return;
+
+        List<Tile> icTile = new ArrayList<>();      // tile penyumbang tiap titik
+        List<Integer> icCorner = new ArrayList<>(); // index hexCorner tiap titik
+        List<Tile> pcTile = new ArrayList<>();      // tile penyumbang tiap garis
+        List<Integer> pcEdge = new ArrayList<>();   // index sisi geometris tiap garis
+
+        for (Tile tile : engine.getState().getBoard().getTiles()) {
+            HexCoordinate hc = tile.getHexCoordinate();
+            double[] center = LAYOUT.tileCenter(hc.x, hc.y);
+            double[][] corners = LAYOUT.hexCorners(center[0], center[1]);
+            for (int i = 0; i < 6; i++) {
+                int gi = findOrAddPoint(corners[i]);
+                if (gi == icTile.size()) {
+                    icTile.add(tile);
+                    icCorner.add(i);
+                }
+                int pe = findOrAddEdge(corners[i], corners[(i + 1) % 6]);
+                if (pe == pcTile.size()) {
+                    pcTile.add(tile);
+                    pcEdge.add(i);
+                }
+            }
+        }
+
+        int bestR = 0;
+        int bestDir = 1;
+        int bestDistinct = -1;
+        for (int dir = 1; dir >= -1; dir -= 2) {
+            for (int r = 0; r < 6; r++) {
+                Set<Intersection> seen = new HashSet<>();
+                for (int k = 0; k < icTile.size(); k++) {
+                    seen.add(icTile.get(k).getIntersection(
+                        Tile.Corner.values()[cornerSlot(icCorner.get(k), r, dir)]));
+                }
+                if (seen.size() > bestDistinct) {
+                    bestDistinct = seen.size();
+                    bestR = r;
+                    bestDir = dir;
+                }
+            }
+        }
+
+        for (int k = 0; k < icTile.size(); k++) {
+            geomInter.add(icTile.get(k).getIntersection(
+                Tile.Corner.values()[cornerSlot(icCorner.get(k), bestR, bestDir)]));
+        }
+        for (int k = 0; k < pcTile.size(); k++) {
+            int i = pcEdge.get(k);
+            int a = cornerSlot(i, bestR, bestDir);
+            int b = cornerSlot((i + 1) % 6, bestR, bestDir);
+            int side = (b == (a + 1) % 6) ? a : b; // Side s menghubungkan Corner s & s+1
+            geomPath.add(pcTile.get(k).getPath(Tile.Side.values()[side]));
+        }
+
+        interPosByObj.clear();
+        for (int i = 0; i < geomInter.size(); i++) {
+            interPosByObj.put(geomInter.get(i), geomInterPos.get(i));
+        }
+    }
+
+    private int cornerSlot(int i, int r, int dir) {
+        return ((dir * i + r) % 6 + 6) % 6;
+    }
+
+    private int findOrAddPoint(double[] p) {
+        for (int i = 0; i < geomInterPos.size(); i++) {
+            if (samePoint(geomInterPos.get(i), p)) return i;
+        }
+        geomInterPos.add(new double[]{p[0], p[1]});
+        return geomInterPos.size() - 1;
+    }
+
+    private int findOrAddEdge(double[] a, double[] b) {
+        for (int i = 0; i < geomPathPos.size(); i++) {
+            double[][] e = geomPathPos.get(i);
+            if ((samePoint(e[0], a) && samePoint(e[1], b)) || (samePoint(e[0], b) && samePoint(e[1], a))) {
+                return i;
+            }
+        }
+        geomPathPos.add(new double[][]{{a[0], a[1]}, {b[0], b[1]}});
+        return geomPathPos.size() - 1;
+    }
+
+    private boolean samePoint(double[] p, double[] q) {
+        return Math.abs(p[0] - q[0]) < WELD && Math.abs(p[1] - q[1]) < WELD;
+    }
+
+    // ── Game state ────────────────────────────────────────────────────────
+
+    @Override
+    public GameStateDTO getGameState() {
+        ensureEngine();
+        Board board = engine.getState().getBoard();
+
+        List<TileRenderDTO> tiles = new ArrayList<>();
+        for (Tile tile : board.getTiles()) {
+            int x = tile.getHexCoordinate().x;
+            int y = tile.getHexCoordinate().y;
+            double[] pxy = LAYOUT.tileCenter(x, y);
+            tiles.add(new TileRenderDTO(
+                x, y, tile.getType().name(), tile.getToken(), tile.hasRobber(), pxy[0], pxy[1]));
+        }
+
+        List<IntersectionRenderDTO> intersections = new ArrayList<>();
+        for (int i = 0; i < geomInter.size(); i++) {
+            double[] p = geomInterPos.get(i);
+            Building b = geomInter.get(i).getBuilding();
+            String type = null;
+            String owner = null;
+            if (b != null) {
+                type = (b instanceof Laboratorium) ? "LABORATORIUM" : "WATCHPOST";
+                owner = getPlayerColor(b.getOwner());
+            }
+            intersections.add(new IntersectionRenderDTO(i, p[0], p[1], type, owner));
+        }
+
+        List<PathRenderDTO> paths = new ArrayList<>();
+        for (int i = 0; i < geomPath.size(); i++) {
+            double[][] e = geomPathPos.get(i);
+            Path path = geomPath.get(i);
+            String owner = (path != null && path.getPipe() != null)
+                ? getPlayerColor(path.getPipe().getOwner()) : null;
+            paths.add(new PathRenderDTO(i, e[0][0], e[0][1], e[1][0], e[1][1], owner));
+        }
+
+        List<HarborRenderDTO> harbors = new ArrayList<>();
+        for (Harbor harbor : board.getHarbors()) {
+            // Posisi pelabuhan = rata-rata titik akses (di pesisir), digeser keluar ke laut.
+            double sx = 0, sy = 0;
+            int n = 0;
+            for (Intersection ap : harbor.getAccessPoints()) {
+                double[] p = interPosByObj.get(ap);
+                if (p != null) { sx += p[0]; sy += p[1]; n++; }
+            }
+            double px, py;
+            if (n > 0) {
+                double mx = sx / n, my = sy / n;
+                double dx = mx - LAYOUT.cx, dy = my - LAYOUT.cy;
+                double len = Math.hypot(dx, dy);
+                double off = 28.0;
+                px = len > 1e-6 ? mx + dx / len * off : mx;
+                py = len > 1e-6 ? my + dy / len * off : my;
+            } else {
+                double[] c = LAYOUT.tileCenter(harbor.getCoordinate().x, harbor.getCoordinate().y);
+                px = c[0];
+                py = c[1];
+            }
+            harbors.add(new HarborRenderDTO(harborLabel(harbor.getType()), px, py));
+        }
+
+        List<PlayerSummaryDTO> players = new ArrayList<>();
+        for (Player p : allPlayers()) {
+            players.add(new PlayerSummaryDTO(
+                p.getName(), getPlayerColor(p),
+                engine.getScore(p),
+                engine.getScoreManager().calculatePublicScore(p, board),
+                countPipes(p),
+                countBuildings(p, "Watch Post"),
+                countBuildings(p, "Laboratorium"),
+                totalResources(p),
+                handOf(p).size(),
+                p == current()));
+        }
+
+        Player active = current();
+        ActivePlayerDTO activePlayer = new ActivePlayerDTO(
+            active.getName(), getPlayerColor(active), resourceMap(active),
+            handOf(active).size(), getRemainingTimerSeconds());
+
+        return new GameStateDTO(tiles, intersections, paths, harbors, players, activePlayer, List.copyOf(logbook));
+    }
+
+    @Override
+    public String getTurnPhase() {
+        if (engine == null) return TurnPhase.ROLL_DICE.name();
+        return engine.getPhase().name();
+    }
+
+    @Override
+    public int getRemainingTimerSeconds() {
+        if (engine == null) return 0;
+        long millis = engine.getTurnManager().getRemainingTimeMillis();
+        return (int) Math.max(0, millis / 1000);
+    }
+
+    // ── Dice & turn ───────────────────────────────────────────────────────
+
+    @Override
+    public int rollDice(int d1, int d2) {
+        ensureEngine();
+        int total = engine.rollDice(d1, d2);
+        afterRoll(total);
+        return total;
+    }
+
+    @Override
+    public int rollDice() {
+        ensureEngine();
+        int total = engine.rollDice();
+        afterRoll(total);
+        return total;
+    }
+
+    private void afterRoll(int total) {
+        addLog(current().getName() + " melempar dadu " + total + ".");
+        if (total == GameEngine.ROBBER_ROLL) {
+            pendingRobberCoord = null;
+            beginDiscardPhase();
+        }
+    }
+
+    // Susun antrian pemain yang WAJIB buang (>7 kartu), mulai dari pemain aktif searah giliran.
+    // Pemain dengan <= 7 kartu tidak masuk antrian (tidak perlu dialog discard).
+    private void beginDiscardPhase() {
+        discardQueue.clear();
+        discardChoices.clear();
+        List<Player> all = allPlayers();
+        int activeIdx = Math.max(0, all.indexOf(current()));
+        for (int k = 0; k < all.size(); k++) {
+            Player p = all.get((activeIdx + k) % all.size());
+            if (totalResources(p) > HAND_LIMIT) {
+                discardQueue.add(p);
+            }
+        }
+        if (discardQueue.isEmpty()) {
+            // Tidak ada yang perlu buang → langsung ke fase pindah Nimon Ungu.
+            try {
+                engine.applyDiscards(new LinkedHashMap<>());
+            } catch (RuntimeException ignored) {
+                // tetap lanjut
+            }
+            addLog("Dadu 7! Pindahkan Nimon Ungu.");
+        } else {
+            addLog("Dadu 7! " + discardQueue.size() + " pemain harus membuang setengah kartunya.");
+        }
+    }
+
+    @Override
+    public void endTurn() {
+        ensureEngine();
+        previousPlayerName = current().getName();
+        Player winner = engine.endTurn();
+        turnNumber++;
+        if (winner != null) {
+            addLog(winner.getName() + " memenangkan permainan!");
+        } else {
+            addLog("Giliran berpindah ke " + current().getName() + ".");
+        }
+    }
+
+    // ── Build validation ──────────────────────────────────────────────────
+
+    @Override
+    public Set<Integer> getValidPipePaths() {
+        ensureEngine();
+        Set<Integer> valid = new HashSet<>();
+        if (engine.getPhase() == TurnPhase.SETUP) {
+            // SETUP: pipa hanya boleh menempel pada post yang baru dipilih.
+            if (pendingSetupIntersection == null) return valid;
+            for (int i = 0; i < geomPath.size(); i++) {
+                Path p = geomPath.get(i);
+                if (p != null && p.getPipe() == null && pendingSetupIntersection.getAdjPath().contains(p)) {
+                    valid.add(i);
+                }
+            }
+            return valid;
+        }
+
+        Player current = current();
+        if (!canAffordPipe(current) || !hasRemaining(current, BuildingType.TRANSPORT_PIPE)) {
+            return valid;
+        }
+        for (int i = 0; i < geomPath.size(); i++) {
+            Path path = geomPath.get(i);
+            if (path == null || path.getPipe() != null) continue;
+            if (isConnectedToPlayerNetwork(path, current)) {
+                valid.add(i);
+            }
+        }
+        return valid;
+    }
+
+    @Override
+    public Set<Integer> getValidWatchPostIntersections() {
+        ensureEngine();
+        Set<Integer> valid = new HashSet<>();
+        boolean setup = engine.getPhase() == TurnPhase.SETUP;
+        if (setup && pendingSetupIntersection != null) {
+            return valid; // sudah pilih post, sekarang giliran memilih pipa
+        }
+        Player current = current();
+        if (!setup && (!canAffordWatchPost(current) || !hasRemaining(current, BuildingType.WATCHPOST))) {
+            return valid;
+        }
+        for (int i = 0; i < geomInter.size(); i++) {
+            Intersection inter = geomInter.get(i);
+            if (inter.getBuilding() != null) continue;
+            if (hasAdjacentBuilding(inter)) continue;
+            if (!setup && !hasConnectedPipe(inter, current)) continue; // konektivitas hanya di luar SETUP
+            valid.add(i);
+        }
+        return valid;
+    }
+
+    @Override
+    public Set<Integer> getValidLabIntersections() {
+        ensureEngine();
+        Set<Integer> valid = new HashSet<>();
+        if (engine.getPhase() == TurnPhase.SETUP) return valid;
+        Player current = current();
+        if (!canAffordLab(current) || !hasRemaining(current, BuildingType.LABORATORY)) {
+            return valid;
+        }
+        for (int i = 0; i < geomInter.size(); i++) {
+            Building building = geomInter.get(i).getBuilding();
+            if (building != null
+                    && building.getOwner() == current
+                    && "Watch Post".equals(building.getBuildingName())) {
+                valid.add(i);
+            }
+        }
+        return valid;
+    }
+
+    // ── Build actions ─────────────────────────────────────────────────────
+
+    @Override
+    public void buildPipe(int pathIndex) {
+        ensureEngine();
+        if (pathIndex < 0 || pathIndex >= geomPath.size()) return;
+        Path path = geomPath.get(pathIndex);
+        if (path == null) return;
+
+        if (engine.getPhase() == TurnPhase.SETUP) {
+            if (pendingSetupIntersection == null) return;
+            try {
+                String placer = current().getName();
+                engine.placeInitialSettlement(pendingSetupIntersection, path);
+                addLog(placer + " menempatkan Pos Pantau & Pipa awal.");
+                pendingSetupIntersection = null;
+                if (engine.getPhase() != TurnPhase.SETUP) {
+                    addLog("SETUP selesai. " + current().getName() + " mulai melempar dadu.");
+                } else {
+                    addLog("SETUP: giliran " + current().getName() + ".");
+                }
+            } catch (RuntimeException ex) {
+                addLog("Penempatan awal gagal: " + ex.getMessage());
+            }
+            return;
+        }
+
+        try {
+            engine.buildPipe(path);
+            engine.updateStandings();
+            addLog(current().getName() + " membangun Pipa Transportasi.");
+        } catch (RuntimeException ex) {
+            addLog("Gagal membangun Pipa: " + ex.getMessage());
+        }
+    }
+
+    @Override
+    public void buildWatchPost(int intersectionIndex) {
+        ensureEngine();
+        if (intersectionIndex < 0 || intersectionIndex >= geomInter.size()) return;
+        Intersection inter = geomInter.get(intersectionIndex);
+
+        if (engine.getPhase() == TurnPhase.SETUP) {
+            pendingSetupIntersection = inter;
+            addLog(current().getName() + ": pilih jalur Pipa yang menempel pada Pos Pantau.");
+            return;
+        }
+
+        try {
+            engine.buildSettlement(inter);
+            engine.updateStandings();
+            addLog(current().getName() + " membangun Pos Pantau.");
+        } catch (RuntimeException ex) {
+            addLog("Gagal membangun Pos Pantau: " + ex.getMessage());
+        }
+    }
+
+    @Override
+    public void buildLab(int intersectionIndex) {
+        ensureEngine();
+        if (engine.getPhase() == TurnPhase.SETUP) return;
+        if (intersectionIndex < 0 || intersectionIndex >= geomInter.size()) return;
+        try {
+            engine.upgradeToLab(geomInter.get(intersectionIndex));
+            engine.updateStandings();
+            addLog(current().getName() + " meningkatkan Pos Pantau menjadi Laboratorium.");
+        } catch (RuntimeException ex) {
+            addLog("Gagal upgrade Laboratorium: " + ex.getMessage());
+        }
+    }
+
+    // ── Experiment cards ──────────────────────────────────────────────────
+
+    @Override
+    public List<ExperimentCardDTO> getExperimentCards() {
+        ensureEngine();
+        List<ExperimentCardDTO> result = new ArrayList<>();
+        List<ExperimentCard> hand = handOf(current());
+        for (int i = 0; i < hand.size(); i++) {
+            ExperimentCard c = hand.get(i);
+            boolean passive = c instanceof VictoryPointCard;
+            result.add(new ExperimentCardDTO(
+                i, c.getCardName(), categoryOf(c), c.getDescription(), !passive, passive));
+        }
+        return result;
+    }
+
+    @Override
+    public void playExperimentCard(int handIndex) {
+        ensureEngine();
+        List<ExperimentCard> hand = handOf(current());
+        if (handIndex < 0 || handIndex >= hand.size()) {
+            throw new IndexOutOfBoundsException("Indeks kartu di luar tangan pemain aktif");
+        }
+        ExperimentCard card = hand.get(handIndex);
+        if (card instanceof VictoryPointCard) {
+            addLog(card.getCardName() + " bersifat pasif dan tetap tersembunyi hingga skoring.");
+            return;
+        }
+        try {
+            if (card instanceof KnightCard knight) {
+                Tile target = chooseRobberTile();
+                if (target == null) {
+                    addLog("Tidak ada tile valid untuk Nimon Ungu.");
+                    return;
+                }
+                knight.setSelectedTile(target);
+                Player victim = chooseVictim(target);
+                engine.playCard(card, victim != null ? victim : current());
+            } else if (card instanceof MonopolyCard monopoly) {
+                monopoly.setSelectedResource(chooseMonopolyResource());
+                engine.playCard(card);
+            } else if (card instanceof RoadBuildingCard road) {
+                Path[] two = chooseTwoFreePaths();
+                if (two == null) {
+                    addLog("Butuh dua jalur kosong untuk Kartu Pembangunan Jalan.");
+                    return;
+                }
+                road.setSelectedPath(two[0], two[1]);
+                engine.playCard(card);
+            } else {
+                engine.playCard(card);
+            }
+            engine.updateStandings();
+            addLog(current().getName() + " memainkan " + card.getCardName() + ".");
+        } catch (RuntimeException ex) {
+            addLog("Gagal memainkan kartu: " + ex.getMessage());
+        }
+    }
+
+    @Override
+    public void buyExperimentCard() {
+        ensureEngine();
+        try {
+            engine.drawExperimentCard();
+            engine.updateStandings();
+            addLog(current().getName() + " membeli Kartu Temuan Dr. Neroifa.");
+        } catch (CardDeckEmptyException ex) {
+            throw new IllegalStateException("Deck Kartu Temuan sudah habis.");
+        }
+        // Kegagalan lain (resource kurang / fase salah) merambat sebagai RuntimeException.
+    }
+
+    @Override
+    public Map<String, Integer> getBankResources() {
+        ensureEngine();
+        Map<String, Integer> map = new LinkedHashMap<>();
+        Bank bank = engine.getState().getBank();
+        for (ResourceType type : RES_ORDER) {
+            map.put(type.name(), bank.getAvailable(type));
+        }
+        return map;
+    }
+
+    // ── Discard (dadu 7) ──────────────────────────────────────────────────
+
+    @Override
+    public DiscardStateDTO getDiscardState() {
+        ensureEngine();
+        Player p = discardQueue.isEmpty() ? current() : discardQueue.get(0);
+        int total = totalResources(p);
+        int required = total > HAND_LIMIT ? total / 2 : 0;
+        return new DiscardStateDTO(p.getName(), HAND_LIMIT, total, required, resourceMap(p));
+    }
+
+    @Override
+    public void discardResources(Map<String, Integer> selectedResources) {
+        ensureEngine();
+        if (discardQueue.isEmpty()) return;
+        Player p = discardQueue.get(0);
+        discardChoices.put(p, bundleFromMap(selectedResources));
+        discardQueue.remove(0);
+        int discarded = selectedResources.values().stream().mapToInt(v -> v == null ? 0 : v).sum();
+        addLog(p.getName() + " membuang " + discarded + " sumber daya.");
+        if (discardQueue.isEmpty()) {
+            try {
+                engine.applyDiscards(discardChoices);   // → fase ROBBER_MOVE
+            } catch (RuntimeException ex) {
+                addLog("Gagal memproses pembuangan: " + ex.getMessage());
+            }
+        }
+    }
+
+    // ── Robber / steal ────────────────────────────────────────────────────
+
+    // Pemain yang melempar 7 (atau memainkan Kartu Penjaga) memilih sendiri petak tujuan.
+    @Override
+    public void moveRobber(int coordX, int coordY) {
+        ensureEngine();
+        Board board = engine.getState().getBoard();
+        Tile target = board.getTile(new HexCoordinate(coordX, coordY));
+        if (target == null || target == board.getRobberTile()) {
+            return; // bukan petak valid / tidak boleh tetap di petak yang sama
+        }
+        pendingRobberCoord = target.getHexCoordinate();
+        addLog(current().getName() + " memindahkan Nimon Ungu.");
+    }
+
+    @Override
+    public List<StealTargetDTO> getStealTargets() {
+        ensureEngine();
+        if (engine.getPhase() != TurnPhase.ROBBER_MOVE || pendingRobberCoord == null) {
+            return Collections.emptyList();
+        }
+        List<StealTargetDTO> result = new ArrayList<>();
+        for (Player victim : engine.getStealTargets(pendingRobberCoord)) {
+            int idx = allPlayers().indexOf(victim);
+            result.add(new StealTargetDTO(idx, victim.getName(), getPlayerColor(victim), totalResources(victim)));
+        }
+        return result;
+    }
+
+    @Override
+    public void stealResourceFrom(int targetPlayerIndex) {
+        ensureEngine();
+        if (pendingRobberCoord == null) return;
+        List<Player> all = allPlayers();
+        // Korban dipilih pemain, tapi KARTU yang dicuri tetap acak (di backend resourceManager.steal).
+        Player victim = (targetPlayerIndex >= 0 && targetPlayerIndex < all.size())
+            ? all.get(targetPlayerIndex) : null;
+        try {
+            ResourceType stolen = engine.moveRobberAndSteal(pendingRobberCoord, victim);
+            if (victim != null && stolen != null) {
+                addLog(current().getName() + " mencuri 1 " + stolen + " dari " + victim.getName() + ".");
+            } else {
+                addLog("Nimon Ungu dipindahkan tanpa pencurian.");
+            }
+        } catch (RuntimeException ex) {
+            addLog("Gagal mencuri: " + ex.getMessage());
+        } finally {
+            pendingRobberCoord = null;
+        }
+    }
+
+    // ── Turn transition ───────────────────────────────────────────────────
+
+    @Override
+    public TurnTransitionDTO getTurnTransition() {
+        ensureEngine();
+        Player next = current();
+        return new TurnTransitionDTO(previousPlayerName, next.getName(), getPlayerColor(next), turnNumber);
+    }
+
+    // ── Trade ─────────────────────────────────────────────────────────────
+
+    @Override
+    public TradeStateDTO getTradeState() {
+        ensureEngine();
+        List<TradePlayerDTO> others = new ArrayList<>();
+        for (Player p : allPlayers()) {
+            if (p == current()) continue;
+            others.add(new TradePlayerDTO(p.getName(), getPlayerColor(p), resourceMap(p), totalResources(p) > 0));
+        }
+        return new TradeStateDTO(resourceMap(current()), others, maritimeRates(current()));
+    }
+
+    @Override
+    public boolean submitTrade(TradeOfferDTO offer) {
+        ensureEngine();
+        try {
+            if (offer.targetPlayer() == null || offer.targetPlayer().isBlank()) {
+                ResourceType offered = firstNonZero(offer.offered());
+                ResourceType requested = firstNonZero(offer.requested());
+                if (offered == null || requested == null) return false;
+                engine.maritimeTrade(offered, offer.offered().getOrDefault(offered.name(), 0), requested);
+            } else {
+                Player target = findPlayer(offer.targetPlayer());
+                if (target == null) return false;
+                engine.domesticTrade(target, toResourceMap(offer.offered()), toResourceMap(offer.requested()));
+            }
+            addLog(current().getName() + " melakukan perdagangan.");
+            return true;
+        } catch (RuntimeException ex) {
+            addLog("Perdagangan gagal: " + ex.getMessage());
+            return false;
+        }
+    }
+
+    @Override
+    public boolean checkEligibility(String targetPlayerName, TradeOfferDTO offer) {
+        ensureEngine();
+        Player target = findPlayer(targetPlayerName);
+        if (target == null) return false;
+        return engine.getEligibleTradeTargets(toResourceMap(offer.requested())).contains(target);
+    }
+
+    @Override
+    public boolean respondToOffer(TradeResponseDTO response) {
+        // Mode hotseat: eksekusi terjadi langsung saat submitTrade, jadi respons cukup dikonfirmasi.
+        return true;
+    }
+
+    // ── Plugins & persistence ─────────────────────────────────────────────
+
+    @Override
+    public List<PluginStatusDTO> getLoadedPlugins() {
+        return List.copyOf(loadedPlugins);
+    }
+
+    @Override
+    public PluginStatusDTO loadExperimentCardPlugin(String jarPath) {
+        if (jarPath == null || jarPath.isBlank()) {
+            throw new IllegalArgumentException("Path plugin tidak boleh kosong");
+        }
+        java.nio.file.Path path = java.nio.file.Path.of(jarPath);
+        List<ExperimentCard> cards = PluginLoader.loadJar(path);
+        PluginStatusDTO status = new PluginStatusDTO(
+            path.getFileName().toString(), path.toAbsolutePath().toString(), cards.size(), "Loaded");
+        loadedPlugins.add(status);
+        return status;
+    }
+
+    @Override
+    public String saveCurrentGame(String filePath) {
+        ensureEngine();
+        if (filePath == null || filePath.isBlank()) {
+            throw new IllegalArgumentException("Path simpan tidak boleh kosong");
+        }
+        java.nio.file.Path path = java.nio.file.Path.of(filePath).toAbsolutePath();
+        try {
+            saveManager.save(engine, path);
+        } catch (IOException e) {
+            throw new IllegalStateException("Gagal menyimpan permainan", e);
+        }
+        return path.toString();
+    }
+
+    @Override
+    public String loadSavedGame(String filePath) {
+        if (filePath == null || filePath.isBlank()) {
+            throw new IllegalArgumentException("Path muat tidak boleh kosong");
+        }
+        java.nio.file.Path path = java.nio.file.Path.of(filePath).toAbsolutePath();
+        try {
+            engine = gameLoader.loadEngine(path);
+        } catch (IOException e) {
+            throw new IllegalStateException("Gagal memuat permainan", e);
+        }
+        engine.getTurnManager().setOnTimeout(() -> {});
+        buildGeometry();
+        pendingSetupIntersection = null;
+        addLog("Permainan dimuat dari " + path.getFileName() + ".");
+        return path.toString();
+    }
+
+    // ── Victory & result ──────────────────────────────────────────────────
+
+    @Override
+    public VictoryDeclarationDTO getVictoryDeclaration() {
+        ensureEngine();
+        Player p = current();
+        int total = engine.getScore(p);
+        if (total < ScoreManager.WINNING_SCORE) {
+            return null;
+        }
+        int publicPoints = engine.getScoreManager().calculatePublicScore(p, engine.getState().getBoard());
+        int secretPoints = Math.max(0, total - publicPoints);
+        List<SecretCardDTO> secrets = new ArrayList<>();
+        for (ExperimentCard c : handOf(p)) {
+            int vp = c instanceof VictoryPointCard ? 1 : 0;
+            secrets.add(new SecretCardDTO(c.getCardName(), c.getDescription(), secretTypeOf(c), vp));
+        }
+        return new VictoryDeclarationDTO(p.getName(), total, publicPoints, secretPoints, secrets);
+    }
+
+    @Override
+    public void declareVictory() {
+        ensureEngine();
+        Player winner = current();
+        engine.getState().declareWinner(winner);
+        engine.getTurnManager().setPhase(TurnPhase.GAME_OVER);
+        engine.getTurnManager().getTimer().shutdown();
+        addLog(winner.getName() + " mendeklarasikan kemenangan!");
+    }
+
+    @Override
+    public GameResultDTO getGameResult() {
+        ensureEngine();
+        Player winner = engine.getWinner();
+        if (winner == null) {
+            winner = highestScorer();
+        }
+        List<PlayerResultDTO> results = new ArrayList<>();
+        for (Player p : allPlayers()) {
+            results.add(new PlayerResultDTO(
+                p.getName(), getPlayerColor(p),
+                countBuildings(p, "Watch Post"),
+                countBuildings(p, "Laboratorium"),
+                countSpecialCards(p),
+                countSecretPoints(p),
+                engine.getScore(p),
+                p == winner));
+        }
+        int seconds = gameStartMillis < 0 ? 0 : (int) ((System.currentTimeMillis() - gameStartMillis) / 1000);
+        return new GameResultDTO(winner != null ? winner.getName() : "-", seconds, results);
+    }
+
+    // ── Auto-pemilihan efek Kartu Penjaga (Knight) ────────────────────────
+
+    private Tile chooseRobberTile() {
+        Board board = engine.getState().getBoard();
+        Tile robber = board.getRobberTile();
+        Tile best = null;
+        int bestScore = -1;
+        for (Tile tile : board.getTiles()) {
+            if (tile == robber) continue;
+            int score = 0;
+            for (Intersection inter : tile.getAdjIntersections()) {
+                if (inter == null) continue;
+                Building b = inter.getBuilding();
+                if (b != null && b.getOwner() != current() && totalResources(b.getOwner()) > 0) {
+                    score++;
+                }
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                best = tile;
+            }
+        }
+        return best;
+    }
+
+    private Player chooseVictim(Tile tile) {
+        for (Intersection inter : tile.getAdjIntersections()) {
+            if (inter == null) continue;
+            Building b = inter.getBuilding();
+            if (b != null && b.getOwner() != current() && totalResources(b.getOwner()) > 0) {
+                return b.getOwner();
+            }
+        }
+        return null;
+    }
+
+    private ResourceType chooseMonopolyResource() {
+        ResourceType best = ResourceType.WOOD;
+        int bestTotal = -1;
+        for (ResourceType type : RES_ORDER) {
+            int total = 0;
+            for (Player p : allPlayers()) {
+                if (p != current()) total += p.getResourceCount(type);
+            }
+            if (total > bestTotal) {
+                bestTotal = total;
+                best = type;
+            }
+        }
+        return best;
+    }
+
+    private Path[] chooseTwoFreePaths() {
+        Path first = null;
+        for (Path p : engine.getState().getBoard().getPaths()) {
+            if (p.getPipe() != null) continue;
+            if (first == null) {
+                first = p;
+            } else {
+                return new Path[]{first, p};
+            }
+        }
+        return null;
+    }
+
+    // ── Placement helpers ─────────────────────────────────────────────────
+
+    private boolean canAffordPipe(Player player) {
+        return player.getResourceCount(ResourceType.WOOD) >= 1
+            && player.getResourceCount(ResourceType.BRICK) >= 1;
+    }
+
+    private boolean canAffordWatchPost(Player player) {
+        return player.getResourceCount(ResourceType.WOOD) >= 1
+            && player.getResourceCount(ResourceType.BRICK) >= 1
+            && player.getResourceCount(ResourceType.BANANA) >= 1
+            && player.getResourceCount(ResourceType.WHEAT) >= 1;
+    }
+
+    private boolean canAffordLab(Player player) {
+        return player.getResourceCount(ResourceType.IRON) >= 3
+            && player.getResourceCount(ResourceType.WHEAT) >= 2;
+    }
+
+    private boolean hasRemaining(Player player, BuildingType type) {
+        if (!(player instanceof PlayerState ps)) return true;
+        return ps.getRemaining(type) > 0;
+    }
+
+    private boolean hasAdjacentBuilding(Intersection intersection) {
+        for (Intersection adj : intersection.getAdjIntersection()) {
+            if (adj != null && adj.getBuilding() != null) return true;
+        }
+        return false;
+    }
+
+    private boolean hasConnectedPipe(Intersection intersection, Player player) {
+        for (Path path : intersection.getAdjPath()) {
+            if (path.getPipe() != null && path.getPipe().getOwner() == player) return true;
+        }
+        return false;
+    }
+
+    private boolean isConnectedToPlayerNetwork(Path path, Player player) {
+        return isEndpointConnected(path.getIntersectionA(), player)
+            || isEndpointConnected(path.getIntersectionB(), player);
+    }
+
+    private boolean isEndpointConnected(Intersection endpoint, Player player) {
+        Building building = endpoint.getBuilding();
+        if (building != null && building.getOwner() == player) return true;
+        for (Path adj : endpoint.getAdjPath()) {
+            if (adj.getPipe() != null && adj.getPipe().getOwner() == player) return true;
+        }
+        return false;
+    }
+
+    // ── Player / resource helpers ─────────────────────────────────────────
+
+    private void ensureEngine() {
+        if (engine == null) {
+            startGame(new LobbyConfigDTO(getLobbyState().players(), null, null));
+        }
+    }
+
+    private Player current() {
+        return engine.getCurrentPlayer();
+    }
+
+    private List<Player> allPlayers() {
+        return engine.getState().getAllPlayers();
+    }
+
+    private String getPlayerColor(Player target) {
+        if (target == null) return null;
+        List<Player> all = allPlayers();
+        for (int i = 0; i < all.size(); i++) {
+            if (all.get(i) == target) {
+                return colorIndexTable.getOrDefault(i, colorIndexTable.get(0));
+            }
+        }
+        return colorIndexTable.get(0);
+    }
+
+    private List<ExperimentCard> handOf(Player p) {
+        return p instanceof PlayerState ps ? ps.getCards() : Collections.emptyList();
+    }
+
+    private int totalResources(Player p) {
+        int total = 0;
+        for (ResourceType type : RES_ORDER) {
+            total += p.getResourceCount(type);
+        }
+        return total;
+    }
+
+    private Map<String, Integer> resourceMap(Player p) {
+        Map<String, Integer> map = new LinkedHashMap<>();
+        for (ResourceType type : RES_ORDER) {
+            map.put(type.name(), p.getResourceCount(type));
+        }
+        return map;
+    }
+
+    private int countBuildings(Player p, String buildingName) {
+        int count = 0;
+        for (Intersection inter : engine.getState().getBoard().getIntersections()) {
+            Building b = inter.getBuilding();
+            if (b != null && b.getOwner() == p && buildingName.equals(b.getBuildingName())) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private int countPipes(Player p) {
+        int count = 0;
+        for (Path path : engine.getState().getBoard().getPaths()) {
+            if (path.getPipe() != null && path.getPipe().getOwner() == p) count++;
+        }
+        return count;
+    }
+
+    private int countSpecialCards(Player p) {
+        int count = 0;
+        for (ExperimentCard c : handOf(p)) {
+            if (!(c instanceof VictoryPointCard)) count++;
+        }
+        return count;
+    }
+
+    private int countSecretPoints(Player p) {
+        int count = 0;
+        for (ExperimentCard c : handOf(p)) {
+            if (c instanceof VictoryPointCard) count++;
+        }
+        return count;
+    }
+
+    private Player highestScorer() {
+        Player best = null;
+        int bestScore = Integer.MIN_VALUE;
+        for (Player p : allPlayers()) {
+            int s = engine.getScore(p);
+            if (s > bestScore) {
+                bestScore = s;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    private Player findPlayer(String name) {
+        for (Player p : allPlayers()) {
+            if (p.getName().equals(name)) return p;
+        }
+        return null;
+    }
+
+    private Map<ResourceType, Integer> toResourceMap(Map<String, Integer> raw) {
+        Map<ResourceType, Integer> map = new LinkedHashMap<>();
+        if (raw == null) return map;
+        for (Map.Entry<String, Integer> e : raw.entrySet()) {
+            int v = e.getValue() == null ? 0 : e.getValue();
+            if (v > 0) {
+                map.put(ResourceType.valueOf(e.getKey()), v);
+            }
+        }
+        return map;
+    }
+
+    private ResourceBundle bundleFromMap(Map<String, Integer> raw) {
+        ResourceBundle.Builder builder = new ResourceBundle.Builder();
+        if (raw != null) {
+            for (Map.Entry<String, Integer> e : raw.entrySet()) {
+                int v = e.getValue() == null ? 0 : e.getValue();
+                if (v > 0) {
+                    builder.add(ResourceType.valueOf(e.getKey()), v);
+                }
+            }
+        }
+        return builder.build();
+    }
+
+    private ResourceType firstNonZero(Map<String, Integer> raw) {
+        if (raw == null) return null;
+        for (ResourceType type : RES_ORDER) {
+            if (raw.getOrDefault(type.name(), 0) > 0) return type;
+        }
+        return null;
+    }
+
+    private Map<String, Integer> maritimeRates(Player p) {
+        Map<String, Integer> rates = new LinkedHashMap<>();
+        for (ResourceType type : RES_ORDER) {
+            rates.put(type.name(), 4);
+        }
+        for (Harbor harbor : engine.getState().getBoard().getHarbors()) {
+            if (!harbor.canBeUsedBy(p)) continue;
+            HarborType type = harbor.getType();
+            if (type.isGeneric()) {
+                for (ResourceType r : RES_ORDER) {
+                    rates.merge(r.name(), 3, Math::min);
+                }
+            } else if (type.getResource() != null) {
+                rates.merge(type.getResource().name(), type.getRatio(), Math::min);
+            }
+        }
+        return rates;
+    }
+
+    // ── Static helpers ────────────────────────────────────────────────────
+
+    private CardDeck<ExperimentCard> buildDeck() {
+        Stack<ExperimentCard> cards = new Stack<>();
+        for (int i = 0; i < 14; i++) cards.push(new KnightCard());
+        for (int i = 0; i < 5; i++) cards.push(new VictoryPointCard());
+        for (int i = 0; i < 2; i++) cards.push(new RoadBuildingCard());
+        for (int i = 0; i < 2; i++) cards.push(new MonopolyCard());
+        CardDeck<ExperimentCard> deck = new CardDeck<>(cards, cards.size());
+        deck.shuffle();
+        return deck;
+    }
+
+    private String categoryOf(ExperimentCard card) {
+        if (card instanceof KnightCard) return "GUARDIAN";
+        if (card instanceof MonopolyCard) return "MONOPOLY";
+        if (card instanceof RoadBuildingCard) return "ROAD_BUILDING";
+        if (card instanceof VictoryPointCard) return "VICTORY_POINT";
+        return "INNOVATION";
+    }
+
+    private String secretTypeOf(ExperimentCard card) {
+        if (card instanceof KnightCard) return "KNIGHT";
+        if (card instanceof VictoryPointCard) return "VICTORY_POINT";
+        return "PROGRESS";
+    }
+
+    private String harborLabel(HarborType type) {
+        return switch (type.name()) {
+            case "WHEAT_2_1" -> "2:1 🌾";
+            case "BRICK_2_1" -> "2:1 🧱";
+            case "WOOD_2_1" -> "2:1 🪵";
+            case "ORE_2_1", "IRON_2_1" -> "2:1 ⛏";
+            case "BANANA_2_1" -> "2:1 🍌";
+            default -> "3:1";
+        };
+    }
+
+    private void addLog(String entry) {
+        logbook.add(0, entry);
+        while (logbook.size() > 12) {
+            logbook.remove(logbook.size() - 1);
+        }
+    }
+}
