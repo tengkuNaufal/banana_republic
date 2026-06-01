@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Stack;
 
 import org.banana_republic.board.Board;
 import org.banana_republic.board.Dice;
@@ -20,6 +21,9 @@ import org.banana_republic.board.building.WatchPost;
 import org.banana_republic.board.harbor.Harbor;
 import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.card.KnightCard;
+import org.banana_republic.card.MonopolyCard;
+import org.banana_republic.card.RoadBuildingCard;
+import org.banana_republic.card.VictoryPointCard;
 import org.banana_republic.core.action.DomesticTradeManager;
 import org.banana_republic.core.action.MaritimeTradeManager;
 import org.banana_republic.core.resource.ResourceManager;
@@ -387,6 +391,13 @@ public class GameEngine {
         return lastRoll;
     }
 
+    public synchronized void restoreLastRoll(int lastRoll) {
+        if (lastRoll < 0) {
+            throw new IllegalArgumentException("lastRoll must not be negative");
+        }
+        this.lastRoll = lastRoll;
+    }
+
     public synchronized Player getCurrentPlayer() {
         return state.getCurrentPlayer();
     }
@@ -437,6 +448,28 @@ public class GameEngine {
 
     public DomesticTradeManager getDomesticTradeManager() {
         return domesticTradeManager;
+    }
+
+    public Stack<? extends ExperimentCard> getStackCards() {
+        Stack<ExperimentCard> cards = new Stack<>();
+
+        for (int i = 0; i < 14; i++) {
+            cards.push(new KnightCard());
+        }
+
+        for (int i = 0; i < 5; i++) {
+            cards.push(new VictoryPointCard());
+        }
+
+        for (int i = 0; i < 2; i++) {
+            cards.push(new RoadBuildingCard());
+        }
+
+        for (int i = 0; i < 2; i++) {
+            cards.push(new MonopolyCard());
+        }
+
+        return cards;
     }
 
     private void enterTradeBuild() {

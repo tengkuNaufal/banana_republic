@@ -25,7 +25,10 @@ import org.banana_republic.board.harbor.HarborConfig;
 import org.banana_republic.board.harbor.HarborType;
 import org.banana_republic.card.CardDeck;
 import org.banana_republic.card.ExperimentCard;
+import org.banana_republic.core.GameEngine;
 import org.banana_republic.core.GameStorage;
+import org.banana_republic.core.TurnPhase;
+import org.banana_republic.core.TurnTimer;
 import org.banana_republic.player.Player;
 import org.banana_republic.player.PlayerState;
 import org.banana_republic.resource.BankStorage;
@@ -219,6 +222,29 @@ public class GameLoader {
             }
         }
 
+        int lastRoll = root.has("lastRoll") ? root.get("lastRoll").getAsInt() : 0;
+        if (lastRoll < 0) {
+            throw new IllegalArgumentException("lastRoll must not be negative");
+        }
+
+        String turnPhase = TurnPhase.SETUP.name();
+        long turnRemainingTimeMillis = TurnTimer.DEFAULT_DURATION_MILLIS;
+        boolean turnTimerRunning = false;
+        boolean turnTimerPaused = false;
+        if (root.has("turn")) {
+            JsonObject turn = root.getAsJsonObject("turn");
+            turnPhase = turn.has("phase") ? turn.get("phase").getAsString() : turnPhase;
+            turnRemainingTimeMillis = turn.has("remainingTimeMillis")
+                    ? turn.get("remainingTimeMillis").getAsLong()
+                    : turnRemainingTimeMillis;
+            turnTimerRunning = turn.has("timerRunning") && turn.get("timerRunning").getAsBoolean();
+            turnTimerPaused = turn.has("timerPaused") && turn.get("timerPaused").getAsBoolean();
+            TurnPhase.valueOf(turnPhase);
+            if (turnRemainingTimeMillis < 0L) {
+                throw new IllegalArgumentException("turn remaining time must not be negative");
+            }
+        }
+
         return new SaveMetadata(
                 version, currentPlayerIndex, gameOver, playerCount, winnerIndex,
                 bankStock,
@@ -229,7 +255,9 @@ public class GameLoader {
                 harborX, harborY, harborTypes, harborTileX, harborTileY, harborCorners,
                 buildingIntersectionIndices, buildingTypes, buildingOwnerIndices,
                 pipeTileX, pipeTileY, pipeSides, pipeOwnerIndices,
-                pluginPaths
+                pluginPaths,
+                lastRoll,
+                turnPhase, turnRemainingTimeMillis, turnTimerRunning, turnTimerPaused
         );
     }
 
@@ -242,7 +270,31 @@ public class GameLoader {
 
     public GameStorage load(Path filePath) throws IOException {
         SaveMetadata metadata = loadMetadata(filePath);
+        return reconstructStorage(metadata);
+    }
 
+    public GameEngine loadEngine(String filePath) throws IOException {
+        if (filePath == null || filePath.isBlank()) {
+            throw new IllegalArgumentException("file path must not be blank");
+        }
+        return loadEngine(Path.of(filePath));
+    }
+
+    public GameEngine loadEngine(Path filePath) throws IOException {
+        SaveMetadata metadata = loadMetadata(filePath);
+        GameStorage storage = reconstructStorage(metadata);
+        GameEngine engine = new GameEngine(storage);
+        engine.restoreLastRoll(metadata.getLastRoll());
+        engine.getTurnManager().setPhase(TurnPhase.valueOf(metadata.getTurnPhase()));
+        engine.getTurnManager().restoreTimer(
+                metadata.getTurnRemainingTimeMillis(),
+                metadata.isTurnTimerRunning(),
+                metadata.isTurnTimerPaused()
+        );
+        return engine;
+    }
+
+    private GameStorage reconstructStorage(SaveMetadata metadata) throws IOException {
         for (String jarPath : metadata.getPluginPaths()) {
             Path path = Path.of(jarPath);
             if (Files.exists(path)) {
@@ -304,9 +356,7 @@ public class GameLoader {
     private List<HarborConfig> reconstructHarborConfigs(SaveMetadata metadata) {
         List<HarborConfig> harbors = new ArrayList<>();
         for (int i = 0; i < metadata.getHarborTypes().size(); i++) {
-            if (metadata.getHarborX().get(i) < 0 || metadata.getHarborY().get(i) < 0
-                    || metadata.getHarborTileX().get(i) < 0 || metadata.getHarborTileY().get(i) < 0
-                    || metadata.getHarborCorners().get(i).isEmpty()) {
+            if (metadata.getHarborCorners().get(i).isEmpty()) {
                 continue;
             }
 
@@ -530,6 +580,11 @@ public class GameLoader {
         private final List<String> pipeSides;
         private final List<Integer> pipeOwnerIndices;
         private final List<String> pluginPaths;
+        private final int lastRoll;
+        private final String turnPhase;
+        private final long turnRemainingTimeMillis;
+        private final boolean turnTimerRunning;
+        private final boolean turnTimerPaused;
 
         public SaveMetadata(
                 String version,
@@ -567,7 +622,12 @@ public class GameLoader {
                 List<Integer> pipeTileY,
                 List<String> pipeSides,
                 List<Integer> pipeOwnerIndices,
-                List<String> pluginPaths
+                List<String> pluginPaths,
+                int lastRoll,
+                String turnPhase,
+                long turnRemainingTimeMillis,
+                boolean turnTimerRunning,
+                boolean turnTimerPaused
         ) {
             this.version = Objects.requireNonNull(version, "version must not be null");
             this.currentPlayerIndex = currentPlayerIndex;
@@ -605,6 +665,11 @@ public class GameLoader {
             this.pipeSides = List.copyOf(pipeSides);
             this.pipeOwnerIndices = List.copyOf(pipeOwnerIndices);
             this.pluginPaths = List.copyOf(pluginPaths);
+            this.lastRoll = lastRoll;
+            this.turnPhase = Objects.requireNonNull(turnPhase, "turnPhase must not be null");
+            this.turnRemainingTimeMillis = turnRemainingTimeMillis;
+            this.turnTimerRunning = turnTimerRunning;
+            this.turnTimerPaused = turnTimerPaused;
         }
 
         public String getVersion() { return version; }
@@ -643,5 +708,10 @@ public class GameLoader {
         public List<String> getPipeSides() { return pipeSides; }
         public List<Integer> getPipeOwnerIndices() { return pipeOwnerIndices; }
         public List<String> getPluginPaths() { return pluginPaths; }
+        public int getLastRoll() { return lastRoll; }
+        public String getTurnPhase() { return turnPhase; }
+        public long getTurnRemainingTimeMillis() { return turnRemainingTimeMillis; }
+        public boolean isTurnTimerRunning() { return turnTimerRunning; }
+        public boolean isTurnTimerPaused() { return turnTimerPaused; }
     }
 }
