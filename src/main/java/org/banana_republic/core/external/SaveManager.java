@@ -18,7 +18,10 @@ import org.banana_republic.board.building.Building;
 import org.banana_republic.board.building.TransportPipe;
 import org.banana_republic.board.harbor.Harbor;
 import org.banana_republic.card.ExperimentCard;
+import org.banana_republic.core.GameEngine;
 import org.banana_republic.core.GameStorage;
+import org.banana_republic.core.TurnManager;
+import org.banana_republic.core.TurnTimer;
 import org.banana_republic.player.Player;
 import org.banana_republic.player.PlayerState;
 import org.banana_republic.resource.ResourceType;
@@ -57,6 +60,30 @@ public class SaveManager {
         Files.write(filePath, json.getBytes(StandardCharsets.UTF_8));
     }
 
+    public void save(GameEngine engine, String filePath) throws IOException {
+        if (filePath == null || filePath.isBlank()) {
+            throw new IllegalArgumentException("file path must not be blank");
+        }
+
+        save(engine, Path.of(filePath));
+    }
+
+    public void save(GameEngine engine, Path filePath) throws IOException {
+        Objects.requireNonNull(engine, "engine must not be null");
+        Objects.requireNonNull(filePath, "file path must not be null");
+        if (filePath.toString().isBlank()) {
+            throw new IllegalArgumentException("file path must not be blank");
+        }
+
+        Path parent = filePath.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+
+        String json = GSON.toJson(createSaveObject(engine));
+        Files.write(filePath, json.getBytes(StandardCharsets.UTF_8));
+    }
+
     private JsonObject createSaveObject(GameStorage storage) {
         JsonObject root = new JsonObject();
         root.addProperty("version", SAVE_VERSION);
@@ -75,9 +102,26 @@ public class SaveManager {
         root.add("pipes", buildPipesArray(storage));
         root.add("plugins", buildPluginsArray());
 
-        // TODO: save timer state — blocked until TurnManager implements turn timer (Ashkar's module)
-
         return root;
+    }
+
+    private JsonObject createSaveObject(GameEngine engine) {
+        JsonObject root = createSaveObject(engine.getState());
+        root.addProperty("lastRoll", engine.getLastRoll());
+        root.add("turn", buildTurnObject(engine));
+        return root;
+    }
+
+    private JsonObject buildTurnObject(GameEngine engine) {
+        TurnManager turnManager = engine.getTurnManager();
+        TurnTimer timer = turnManager.getTimer();
+
+        JsonObject turn = new JsonObject();
+        turn.addProperty("phase", turnManager.getPhase().name());
+        turn.addProperty("remainingTimeMillis", timer.getRemainingTimeMillis());
+        turn.addProperty("timerRunning", timer.isRunning());
+        turn.addProperty("timerPaused", timer.isPaused());
+        return turn;
     }
 
     private JsonObject buildBankObject(GameStorage storage) {

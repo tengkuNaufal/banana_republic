@@ -91,6 +91,26 @@ public class TurnTimer {
         return running;
     }
 
+    public synchronized boolean isPaused() {
+        return paused;
+    }
+
+    public synchronized void restoreState(long remainingMillis, boolean running, boolean paused) {
+        if (remainingMillis < 0L) {
+            throw new IllegalArgumentException("remainingMillis must not be negative");
+        }
+
+        cancelTicking();
+        this.remainingMillis = Math.min(remainingMillis, durationMillis);
+        this.running = running && this.remainingMillis > 0L;
+        this.paused = this.running && paused;
+
+        if (this.running && !this.paused) {
+            deadlineMillis = System.currentTimeMillis() + this.remainingMillis;
+            scheduleTicking();
+        }
+    }
+
     public void onTimeout() {
         Runnable callback;
         synchronized (this) {
