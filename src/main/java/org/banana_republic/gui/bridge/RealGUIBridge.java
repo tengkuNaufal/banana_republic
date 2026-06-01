@@ -105,12 +105,28 @@ public class RealGUIBridge implements GUIBridge {
             tiles.add(new TileRenderDTO(coordX, coordY, terrain, token, hasRobber, pxy[0], pxy[1]));
         }
 
+        // TODO: populate intersections menggunakan board.getIntersections() dengan urutan index
+        // yang SAMA dengan yang dipakai buildWatchPost/buildLab agar highlight valid placement bekerja
         List<IntersectionRenderDTO> intersections = new ArrayList<>();
+
+        // TODO: populate paths menggunakan board.getPaths() dengan urutan index
+        // yang SAMA dengan yang dipakai buildPipe agar highlight valid pipe bekerja
         List<PathRenderDTO> paths = new ArrayList<>();
+
+        // TODO: populate harbors dari board.getHarbors()
         List<HarborRenderDTO> harbors = new ArrayList<>();
+
+        // TODO: populate players dari gameStorage.getAllPlayers() → PlayerSummaryDTO
+        // (nama, warna, pipeCount, watchPostCount, labCount, resourceTotal, devCardCount, VP, isActive)
         List<PlayerSummaryDTO> players = new ArrayList<>();
-        ActivePlayerDTO activePlayer = null; //TODO:
+
+        // TODO: buat ActivePlayerDTO dari engine.getCurrentPlayer()
+        // (nama, warna, map resource per jenis, devCardCount, timerSeconds)
+        ActivePlayerDTO activePlayer = null;
+
+        // TODO: logbook — kumpulkan event dari engine atau simpan di field List<String>
         List<String> logbook = new ArrayList<>();
+
         return new GameStateDTO(tiles, intersections, paths, harbors, players, activePlayer, logbook);
     }
 
