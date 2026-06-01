@@ -105,24 +105,3 @@ public interface GUIBridge {
     // Mengambil seluruh data hasil akhir untuk dirender layar Game Result.
     GameResultDTO getGameResult();
 }
-
-
-    List<PluginStatusDTO> getLoadedPlugins();
-
-    PluginStatusDTO loadExperimentCardPlugin(String jarPath);
-
-    String saveCurrentGame(String filePath);
-
-    String loadSavedGame(String filePath);
-
-    // Mengambil data popup Victory Declaration untuk pemain aktif.
-    // Mengembalikan null jika pemain aktif belum memenuhi syarat deklarasi kemenangan.
-    VictoryDeclarationDTO getVictoryDeclaration();
-
-    // Dipanggil saat pemain menekan "Reveal Secrets & Win Game" di popup Victory Declaration.
-    // Mengakhiri permainan dengan pemain aktif sebagai pemenang.
-    void declareVictory();
-
-    // Mengambil seluruh data hasil akhir untuk dirender layar Game Result.
-    GameResultDTO getGameResult();
-}

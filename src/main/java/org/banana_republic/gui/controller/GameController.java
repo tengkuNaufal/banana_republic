@@ -628,8 +628,6 @@ public class GameController {
         // Icon action buttons
         HBox iconBtns = new HBox(8);
         iconBtns.setAlignment(Pos.CENTER);
-        VBox declareBtn = iconButton("🏆", "Declare");
-        declareBtn.setOnMouseClicked(e -> SceneManager.getInstance().showVictoryDeclaration());
         iconBtns.getChildren().addAll(
             iconButton("⇄",  "Trade", null),
             iconButton("🃏", "Cards", () -> SceneManager.getInstance().showExperimentCardsDialog(this::refreshAfterDialogAction)),
@@ -659,84 +657,12 @@ public class GameController {
         if (action != null) {
             btn.setOnMouseClicked(e -> action.run());
         }
-        if (action != null) {
-            btn.setOnMouseClicked(e -> action.run());
-        }
         Label iconL = new Label(icon);
         iconL.getStyleClass().add("gm-icon-label");
         Label tipL = new Label(tooltip);
         tipL.getStyleClass().add("gm-icon-tip");
         btn.getChildren().addAll(iconL, tipL);
         return btn;
-    }
-
-    private void showSettingsPluginsDialog() {
-        new SettingsPluginsDialogController(bridge).show(SceneManager.getInstance().getStage());
-    }
-
-    private void saveGameShortcut() {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle("Save Current Game");
-        chooser.getExtensionFilters().add(
-            new FileChooser.ExtensionFilter("Banana Republic Save", "*.json")
-        );
-        chooser.setInitialFileName("banana-republic-save.json");
-
-        File selectedFile = chooser.showSaveDialog(SceneManager.getInstance().getStage());
-        if (selectedFile == null) {
-            return;
-        }
-
-        File saveFile = withJsonExtension(selectedFile);
-        try {
-            String savedPath = bridge.saveCurrentGame(saveFile.getAbsolutePath());
-            showBoardToast("Game saved\n" + savedPath, false);
-        } catch (RuntimeException ex) {
-            showBoardToast("Save failed\n" + ex.getMessage(), true);
-        }
-    }
-
-    private File withJsonExtension(File file) {
-        if (file.getName().toLowerCase(Locale.ROOT).endsWith(".json")) {
-            return file;
-        }
-
-        File parent = file.getParentFile();
-        return parent == null
-            ? new File(file.getName() + ".json")
-            : new File(parent, file.getName() + ".json");
-    }
-
-    private void showBoardToast(String message, boolean error) {
-        Label toast = new Label(message);
-        toast.setWrapText(true);
-        toast.setMaxWidth(420);
-        toast.setStyle(
-            "-fx-background-color: " + (error ? "rgba(70,18,22,0.94)" : "rgba(6,13,26,0.94)") + "; " +
-            "-fx-background-radius: 10; " +
-            "-fx-border-color: " + (error ? "rgba(232,76,42,0.85)" : "rgba(232,196,42,0.85)") + "; " +
-            "-fx-border-radius: 10; -fx-border-width: 1; " +
-            "-fx-padding: 12 16 12 16; " +
-            "-fx-font-family: 'Exo2'; -fx-font-size: 12px; " +
-            "-fx-text-fill: #F2E8C9; " +
-            "-fx-effect: dropshadow(gaussian,rgba(0,0,0,0.65),20,0.35,0,5);"
-        );
-        toast.setMouseTransparent(true);
-        StackPane.setAlignment(toast, Pos.TOP_CENTER);
-        StackPane.setMargin(toast, new Insets(24, 0, 0, 0));
-        boardArea.getChildren().add(toast);
-
-        javafx.animation.PauseTransition pause =
-            new javafx.animation.PauseTransition(javafx.util.Duration.millis(1800));
-        pause.setOnFinished(ev -> {
-            javafx.animation.FadeTransition fade =
-                new javafx.animation.FadeTransition(javafx.util.Duration.millis(450), toast);
-            fade.setFromValue(1.0);
-            fade.setToValue(0.0);
-            fade.setOnFinished(done -> boardArea.getChildren().remove(toast));
-            fade.play();
-        });
-        pause.play();
     }
 
     private void showSettingsPluginsDialog() {
