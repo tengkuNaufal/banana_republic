@@ -207,11 +207,22 @@
     -fx-border-color: transparent;
     -fx-border-width: 1;
     -fx-border-radius: 6;
+    -fx-border-color: transparent;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
     -fx-padding: 8 10 8 10;
     -fx-cursor: hand;
 }
 .gm-icon-btn:hover {
     -fx-background-color: #0D2840;
+    -fx-border-color: #E8C42A;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.28), 10, 0.3, 0, 0);
+}
+.gm-icon-btn:pressed {
+    -fx-background-color: #1A1500;
+    -fx-border-color: #E8C42A;
+    -fx-scale-x: 0.96;
+    -fx-scale-y: 0.96;
     -fx-border-color: #E8C42A;
     -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.28), 10, 0.3, 0, 0);
 }
@@ -229,11 +240,20 @@
 .gm-icon-btn:hover .gm-icon-label,
 .gm-icon-btn:pressed .gm-icon-label {
     -fx-text-fill: #E8C42A;
+    -fx-text-fill: #7A93B8;
+}
+.gm-icon-btn:hover .gm-icon-label,
+.gm-icon-btn:pressed .gm-icon-label {
+    -fx-text-fill: #E8C42A;
 }
 .gm-icon-tip {
     -fx-font-family: 'Exo2';
     -fx-font-size: 8px;
     -fx-text-fill: #4A6080;
+}
+.gm-icon-btn:hover .gm-icon-tip,
+.gm-icon-btn:pressed .gm-icon-tip {
+    -fx-text-fill: #C8D8F0;
 }
 .gm-icon-btn:hover .gm-icon-tip,
 .gm-icon-btn:pressed .gm-icon-tip {
