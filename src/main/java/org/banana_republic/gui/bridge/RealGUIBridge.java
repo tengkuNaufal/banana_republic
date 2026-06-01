@@ -18,6 +18,7 @@ import org.banana_republic.card.CardDeck;
 import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.core.GameEngine;
 import org.banana_republic.core.GameStorage;
+import org.banana_republic.core.resource.ScoreManager;
 import org.banana_republic.gui.board.HexLayout;
 import org.banana_republic.gui.dto.ActivePlayerDTO;
 import org.banana_republic.gui.dto.GameStateDTO;
@@ -150,9 +151,6 @@ public class RealGUIBridge implements GUIBridge {
         }
 
         List<HarborRenderDTO> harbors = new ArrayList<>();
-        // RESPONSE (backend → GUI) — satu pelabuhan di tepian papan.
-        // label: "3:1", "2:1 🪵", "2:1 🧱", dsb — langsung dirender ke Canvas.
-        // px/py adalah posisi label di piksel, sedikit di luar batas hex board.
         for (Harbor harbor : board.getHarbors()){
             String label = harbor.getType().toString();
             double[] pxy = LAYOUT.tileCenter(harbor.getCoordinate().x, harbor.getCoordinate().y);
@@ -163,10 +161,46 @@ public class RealGUIBridge implements GUIBridge {
         }
 
         List<PlayerSummaryDTO> players = new ArrayList<>();
+        for (Player player : gameStorage.getAllPlayers()){
+            String name = player.getName();
+            String color = getPlayerColor(player);
 
-        ActivePlayerDTO activePlayer = null;
+            ScoreManager scoreManager = engine.getScoreManager();
+            int victoryPoints = scoreManager.calculateScore(player, board);
+            int publicVictoryPoints = scoreManager.calculatePublicScore(player, board);
+            int pipeCount = (int) board.getPaths().stream().filter(p -> {
+                return p.getPipe() != null && p.getPipe().getOwner() == player;
+            }).count();
 
-        List<String> logbook = new ArrayList<>();
+            int watchPostCount = (int) board.getIntersections().stream().filter(p -> {
+                return p.getBuilding() != null 
+                && p.getBuilding().getOwner() == player
+                && p.getBuilding().getBuildingName().toUpperCase().replaceAll("\\s", "") == "WATCHPOST";
+            }).count();
+
+            int labCount = (int) board.getIntersections().stream().filter(p -> {
+                return p.getBuilding() != null 
+                && p.getBuilding().getOwner() == player
+                && p.getBuilding().getBuildingName().toUpperCase().replaceAll("\\s", "") == "LABORATORIUM";
+            }).count();
+
+            int resourceTotal = 0;
+            for (ResourceType type : ResourceType.values()){
+                resourceTotal += player.getResourceCount(type);
+            }
+
+            PlayerState ps = (PlayerState) player;
+            int devCardCount = ps.getCards().size();
+
+            boolean isActive = player == engine.getCurrentPlayer();
+
+            players.add(new PlayerSummaryDTO(name, color, victoryPoints, publicVictoryPoints, pipeCount,
+                            watchPostCount, labCount, resourceTotal, devCardCount, isActive));
+        }
+
+        ActivePlayerDTO activePlayer;
+
+        List<String> logbook = new ArrayList<>(); //TODO:
 
         return new GameStateDTO(tiles, intersections, paths, harbors, players, activePlayer, logbook);
     }
