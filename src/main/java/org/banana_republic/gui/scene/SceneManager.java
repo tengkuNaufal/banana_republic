@@ -58,6 +58,11 @@ public class SceneManager {
         switchScene(SceneFactory.createGame(bridge));
     }
 
+    // Dipanggil dari GameController setelah pemain menekan End Turn.
+    public void showTurnTransition() {
+        switchScene(SceneFactory.createTurnTransition(bridge));
+    }
+
     private void switchScene(Scene scene) {
         primaryStage.setScene(scene);
         if (!primaryStage.isShowing()) primaryStage.show();

@@ -3,6 +3,7 @@ package org.banana_republic.gui.bridge;
 import org.banana_republic.gui.dto.GameStateDTO;
 import org.banana_republic.gui.dto.LobbyConfigDTO;
 import org.banana_republic.gui.dto.LobbyStateDTO;
+import org.banana_republic.gui.dto.TurnTransitionDTO;
 
 import java.util.Set;
 
@@ -53,4 +54,8 @@ public interface GUIBridge {
 
     // Dipanggil saat pemain mengkonfirmasi upgrade Laboratorium di intersection tertentu.
     void buildLab(int intersectionIndex);
+
+    // Mengambil data yang dibutuhkan layar Transisi Turn.
+    // Dipanggil tepat setelah endTurn() — sebelum pemain berikutnya memulai.
+    TurnTransitionDTO getTurnTransition();
 }

@@ -1,0 +1,120 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Banana Republic — Turn Transition Screen CSS
+   Prefix : tt- (TurnTransition)
+   Palette: inherits from theme.css — deep navy bg, banana yellow accents
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Root ────────────────────────────────────────────────────────────── */
+.tt-root {
+    -fx-background-color: #060D1A;
+}
+
+/* ── Top game title ──────────────────────────────────────────────────── */
+.tt-game-title {
+    -fx-font-family: 'Orbitron';
+    -fx-font-size: 13px;
+    -fx-font-weight: 700;
+    -fx-text-fill: rgba(232,196,42,0.45);
+    -fx-letter-spacing: 0.18em;
+}
+
+/* ── Centre icon card ────────────────────────────────────────────────── */
+.tt-icon-card {
+    -fx-background-color: #0D1E38;
+    -fx-background-radius: 16;
+    -fx-border-color: #1A2940;
+    -fx-border-width: 1;
+    -fx-border-radius: 16;
+    -fx-padding: 24 28 24 28;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.55), 28, 0.4, 0, 8);
+}
+
+.tt-icon-label {
+    -fx-font-size: 38px;
+}
+
+/* ── Status text ─────────────────────────────────────────────────────── */
+.tt-turn-complete {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 22px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #E8EDF5;
+}
+
+.tt-waiting-line {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 14px;
+    -fx-font-weight: 400;
+    -fx-text-fill: #4A6080;
+}
+
+/* The next player's name gets the accent colour — set inline via player color */
+.tt-next-player-name {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 14px;
+    -fx-font-weight: 700;
+}
+
+/* ── Turn counter badge ───────────────────────────────────────────────── */
+.tt-turn-badge {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 10px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #4A6080;
+    -fx-background-color: #0D1E38;
+    -fx-background-radius: 20;
+    -fx-border-color: #1A2940;
+    -fx-border-width: 1;
+    -fx-border-radius: 20;
+    -fx-padding: 4 14 4 14;
+}
+
+/* ── Primary CTA — "I AM READY, START MY TURN!" ─────────────────────── */
+.tt-btn-ready {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 13px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #0B1A2E;
+    -fx-background-color: #E8C42A;
+    -fx-background-radius: 5;
+    -fx-padding: 14 40 14 40;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.5), 16, 0.35, 0, 4);
+}
+.tt-btn-ready:hover {
+    -fx-background-color: #F5D440;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.80), 24, 0.45, 0, 6);
+    -fx-scale-x: 1.03;
+    -fx-scale-y: 1.03;
+}
+.tt-btn-ready:pressed {
+    -fx-scale-x: 0.97;
+    -fx-scale-y: 0.97;
+    -fx-background-color: #C8A818;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.2), 6, 0.2, 0, 1);
+}
+
+/* ── Footer hint — "PASS THE DEVICE TO THE NEXT PLAYER" ─────────────── */
+.tt-hint-icon {
+    -fx-font-size: 12px;
+    -fx-text-fill: #283850;
+}
+.tt-hint-text {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 10px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #283850;
+    -fx-letter-spacing: 0.12em;
+}
+
+/* ── Ambient grid lines (decorative horizontal rules) ────────────────── */
+.tt-rule {
+    -fx-background-color: rgba(26,41,64,0.60);
+    -fx-pref-height: 1px;
+    -fx-max-height: 1px;
+}
+
+/* ── Player color dot ────────────────────────────────────────────────── */
+.tt-player-dot {
+    /* radius set in code; fill set inline with player color */
+}

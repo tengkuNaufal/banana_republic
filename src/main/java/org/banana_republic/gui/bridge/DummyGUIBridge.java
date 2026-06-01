@@ -23,6 +23,14 @@ public class DummyGUIBridge implements GUIBridge {
     private long timerStartMillis = -1;
     private static final int TIMER_DURATION_SEC = 90;
 
+    // Untuk simulasi TurnTransition
+    private int    turnNumber         = 1;
+    private String previousPlayerName = "Gro";
+    private int    nextPlayerIndex    = 0;
+
+    private static final String[] DUMMY_NAMES  = {"Kebin", "Stewart", "Gro"};
+    private static final String[] DUMMY_COLORS = {"#E84C2A", "#2A7FE8", "#E8C42A"};
+
     @Override
     public LobbyStateDTO getLobbyState() {
         return new LobbyStateDTO(
@@ -83,6 +91,9 @@ public class DummyGUIBridge implements GUIBridge {
     @Override
     public void endTurn() {
         System.out.println("[DummyGUIBridge] endTurn");
+        previousPlayerName = DUMMY_NAMES[nextPlayerIndex % DUMMY_NAMES.length];
+        nextPlayerIndex    = (nextPlayerIndex + 1) % DUMMY_NAMES.length;
+        turnNumber++;
         phase = "ROLL_DICE";
         timerStartMillis = -1;
     }
@@ -115,6 +126,13 @@ public class DummyGUIBridge implements GUIBridge {
     @Override
     public void buildLab(int intersectionIndex) {
         System.out.println("[DummyGUIBridge] buildLab at intersection " + intersectionIndex);
+    }
+
+    @Override
+    public TurnTransitionDTO getTurnTransition() {
+        String nextName  = DUMMY_NAMES[nextPlayerIndex % DUMMY_NAMES.length];
+        String nextColor = DUMMY_COLORS[nextPlayerIndex % DUMMY_COLORS.length];
+        return new TurnTransitionDTO(previousPlayerName, nextName, nextColor, turnNumber);
     }
 
     // ── Tiles ─────────────────────────────────────────────────────────────

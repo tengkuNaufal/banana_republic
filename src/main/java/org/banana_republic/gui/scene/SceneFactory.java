@@ -6,6 +6,7 @@ import org.banana_republic.gui.controller.GameController;
 import org.banana_republic.gui.controller.LobbyController;
 import org.banana_republic.gui.controller.MainMenuController;
 import org.banana_republic.gui.controller.SplashController;
+import org.banana_republic.gui.controller.TurnTransitionController;
 
 // Factory yang membangun Scene untuk setiap layar.
 // Semua layout dibangun secara programmatic — tidak menggunakan FXML
@@ -31,6 +32,11 @@ public class SceneFactory {
 
     public static Scene createGame(GUIBridge bridge) {
         GameController controller = new GameController(bridge);
+        return new Scene(controller.getRoot(), 1100, 700);
+    }
+
+    public static Scene createTurnTransition(GUIBridge bridge) {
+        TurnTransitionController controller = new TurnTransitionController(bridge);
         return new Scene(controller.getRoot(), 1100, 700);
     }
 }

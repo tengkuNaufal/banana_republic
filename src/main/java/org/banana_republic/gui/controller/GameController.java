@@ -2,14 +2,11 @@ package org.banana_republic.gui.controller;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
-import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.Spinner;
-import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseEvent;
@@ -23,6 +20,7 @@ import org.banana_republic.gui.board.BoardCanvas;
 import org.banana_republic.gui.board.BuildMode;
 import org.banana_republic.gui.bridge.GUIBridge;
 import org.banana_republic.gui.dto.*;
+import org.banana_republic.gui.scene.SceneManager;
 
 import java.util.*;
 
@@ -449,8 +447,13 @@ public class GameController {
         btnEndTurn.setOnMouseClicked(e -> {
             exitBuildMode();
             bridge.endTurn();
-            refreshUI();
-            refreshPhaseArea("ROLL_DICE");
+            // Fade out then switch to turn transition screen
+            javafx.animation.FadeTransition ft =
+                new javafx.animation.FadeTransition(javafx.util.Duration.millis(280), root);
+            ft.setFromValue(1.0);
+            ft.setToValue(0.0);
+            ft.setOnFinished(ev -> SceneManager.getInstance().showTurnTransition());
+            ft.play();
         });
 
         area.getChildren().addAll(rollDiceArea, tradeBuildArea, sep, timerBox, btnEndTurn);
