@@ -1,5 +1,25 @@
 package org.banana_republic.gui.controller;
 
+import java.io.File;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+import org.banana_republic.gui.board.BoardCanvas;
+import org.banana_republic.gui.board.BuildMode;
+import org.banana_republic.gui.bridge.GUIBridge;
+import org.banana_republic.gui.dto.ActivePlayerDTO;
+import org.banana_republic.gui.dto.GameStateDTO;
+import org.banana_republic.gui.dto.IntersectionRenderDTO;
+import org.banana_republic.gui.dto.PathRenderDTO;
+import org.banana_republic.gui.dto.PlayerSummaryDTO;
+import org.banana_republic.gui.scene.SceneManager;
+
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.geometry.Insets;
@@ -10,19 +30,16 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseEvent;
-import javafx.scene.layout.*;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
+import javafx.stage.FileChooser;
 import javafx.util.Duration;
-
-import org.banana_republic.gui.board.BoardCanvas;
-import org.banana_republic.gui.board.BuildMode;
-import org.banana_republic.gui.bridge.GUIBridge;
-import org.banana_republic.gui.dto.*;
-import org.banana_republic.gui.scene.SceneManager;
-
-import java.util.*;
 
 public class GameController {
 
@@ -33,7 +50,8 @@ public class GameController {
     private static final int    TIMER_WARN_SEC    = 20;
 
     private final GUIBridge  bridge;
-    private final BorderPane root;
+    private final BorderPane gamePane;   // the actual game layout
+    private final StackPane  root;       // wrapper that holds gamePane + dialog overlays
 
     // ── Board ────────────────────────────────────────────────────────────
     private BoardCanvas boardCanvas;
@@ -78,9 +96,11 @@ public class GameController {
 
     public GameController(GUIBridge bridge) {
         this.bridge = bridge;
-        root = new BorderPane();
+        gamePane = new BorderPane();
+        gamePane.setPrefSize(W, H);
+        gamePane.getStyleClass().add("gm-root");
+        root = new StackPane(gamePane);
         root.setPrefSize(W, H);
-        root.getStyleClass().add("gm-root");
         root.getStylesheets().addAll(
             getClass().getResource("/css/theme.css").toExternalForm(),
             getClass().getResource("/css/game.css").toExternalForm()
@@ -90,15 +110,15 @@ public class GameController {
         startTimerTimeline();
     }
 
-    public BorderPane getRoot() { return root; }
+    public StackPane getRoot() { return root; }
 
     // ── Initial build ────────────────────────────────────────────────────
 
     private void build() {
         cachedState = bridge.getGameState();
-        root.setCenter(buildBoardArea(cachedState));
-        root.setRight(buildRightPanel(cachedState));
-        root.setBottom(buildBottomBar(cachedState));
+        gamePane.setCenter(buildBoardArea(cachedState));
+        gamePane.setRight(buildRightPanel(cachedState));
+        gamePane.setBottom(buildBottomBar(cachedState));
     }
 
     // ── State refresh — called after any action that changes game state ──
@@ -111,6 +131,21 @@ public class GameController {
         refreshResourceBar(cachedState.activePlayer());
         refreshPhaseArea(bridge.getTurnPhase());
         boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
+    }
+
+    private void refreshAfterDialogAction() {
+        exitBuildMode();
+        refreshUI();
+        showPhaseDialogIfNeeded();
+    }
+
+    private void showPhaseDialogIfNeeded() {
+        String phase = bridge.getTurnPhase();
+        if ("DISCARD".equals(phase)) {
+            SceneManager.getInstance().showDiscardCardDialog(this::refreshAfterDialogAction);
+        } else if ("ROBBER_MOVE".equals(phase)) {
+            SceneManager.getInstance().showStealCardDialog(this::refreshAfterDialogAction);
+        }
     }
 
     // ── Board area ────────────────────────────────────────────────────────
@@ -515,6 +550,7 @@ public class GameController {
             System.out.println("[GameController] Rolled: " + dieVal1 + "+" + dieVal2 + " = " + result);
             refreshUI();
             refreshPhaseArea(bridge.getTurnPhase());
+            showPhaseDialogIfNeeded();
         });
 
         Label btnRollRandom = new Label("⟳  RANDOM");
@@ -530,6 +566,7 @@ public class GameController {
             System.out.println("[GameController] Random roll: " + d1 + "+" + d2 + " = " + result);
             refreshUI();
             refreshPhaseArea(bridge.getTurnPhase());
+            showPhaseDialogIfNeeded();
         });
 
         VBox rightGroup = new VBox(6);
@@ -607,15 +644,27 @@ public class GameController {
         // Icon action buttons
         HBox iconBtns = new HBox(8);
         iconBtns.setAlignment(Pos.CENTER);
+
         iconBtns.getChildren().addAll(
-            iconButton("⇄",  "Trade"),
-            iconButton("🃏", "Cards"),
-            iconButton("💾", "Save"),
-            iconButton("⚙",  "Settings")
+            iconButton("⇄",  "Trade", () -> {
+                if ("TRADE_BUILD".equals(bridge.getTurnPhase())) openTradeDialog();
+            }),
+            iconButton("🃏", "Cards", () -> SceneManager.getInstance().showExperimentCardsDialog(this::refreshAfterDialogAction)),
+            iconButton("💾", "Save", this::saveGameShortcut),
+            iconButton("⚙",  "Settings", this::showSettingsPluginsDialog),
+            iconButton("🏆", "Declare", () -> SceneManager.getInstance().showVictoryDeclaration())
         );
 
         box.getChildren().addAll(buildGroup, divider, iconBtns);
         return box;
+    }
+
+    private void openTradeDialog() {
+        TradeController dialog = new TradeController(bridge, submitted -> {
+            root.getChildren().remove(root.getChildren().size() - 1);
+            if (submitted) refreshUI();
+        });
+        root.getChildren().add(dialog.getOverlay());
     }
 
     private Label makeBuildBtn(String text, BuildMode mode) {
@@ -627,10 +676,14 @@ public class GameController {
         return btn;
     }
 
-    private VBox iconButton(String icon, String tooltip) {
+    // action boleh null untuk tombol yang belum punya aksi.
+    private VBox iconButton(String icon, String tooltip, Runnable action) {
         VBox btn = new VBox(2);
         btn.setAlignment(Pos.CENTER);
         btn.getStyleClass().add("gm-icon-btn");
+        if (action != null) {
+            btn.setOnMouseClicked(e -> action.run());
+        }
         Label iconL = new Label(icon);
         iconL.getStyleClass().add("gm-icon-label");
         Label tipL = new Label(tooltip);
@@ -639,15 +692,85 @@ public class GameController {
         return btn;
     }
 
+    private void showSettingsPluginsDialog() {
+        new SettingsPluginsDialogController(bridge).show(SceneManager.getInstance().getStage());
+    }
+
+    private void saveGameShortcut() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Save Current Game");
+        chooser.getExtensionFilters().add(
+            new FileChooser.ExtensionFilter("Banana Republic Save", "*.json")
+        );
+        chooser.setInitialFileName("banana-republic-save.json");
+
+        File selectedFile = chooser.showSaveDialog(SceneManager.getInstance().getStage());
+        if (selectedFile == null) {
+            return;
+        }
+
+        File saveFile = withJsonExtension(selectedFile);
+        try {
+            String savedPath = bridge.saveCurrentGame(saveFile.getAbsolutePath());
+            showBoardToast("Game saved\n" + savedPath, false);
+        } catch (RuntimeException ex) {
+            showBoardToast("Save failed\n" + ex.getMessage(), true);
+        }
+    }
+
+    private File withJsonExtension(File file) {
+        if (file.getName().toLowerCase(Locale.ROOT).endsWith(".json")) {
+            return file;
+        }
+
+        File parent = file.getParentFile();
+        return parent == null
+            ? new File(file.getName() + ".json")
+            : new File(parent, file.getName() + ".json");
+    }
+
+    private void showBoardToast(String message, boolean error) {
+        Label toast = new Label(message);
+        toast.setWrapText(true);
+        toast.setMaxWidth(420);
+        toast.setStyle(
+            "-fx-background-color: " + (error ? "rgba(70,18,22,0.94)" : "rgba(6,13,26,0.94)") + "; " +
+            "-fx-background-radius: 10; " +
+            "-fx-border-color: " + (error ? "rgba(232,76,42,0.85)" : "rgba(232,196,42,0.85)") + "; " +
+            "-fx-border-radius: 10; -fx-border-width: 1; " +
+            "-fx-padding: 12 16 12 16; " +
+            "-fx-font-family: 'Exo2'; -fx-font-size: 12px; " +
+            "-fx-text-fill: #F2E8C9; " +
+            "-fx-effect: dropshadow(gaussian,rgba(0,0,0,0.65),20,0.35,0,5);"
+        );
+        toast.setMouseTransparent(true);
+        StackPane.setAlignment(toast, Pos.TOP_CENTER);
+        StackPane.setMargin(toast, new Insets(24, 0, 0, 0));
+        boardArea.getChildren().add(toast);
+
+        javafx.animation.PauseTransition pause =
+            new javafx.animation.PauseTransition(javafx.util.Duration.millis(1800));
+        pause.setOnFinished(ev -> {
+            javafx.animation.FadeTransition fade =
+                new javafx.animation.FadeTransition(javafx.util.Duration.millis(450), toast);
+            fade.setFromValue(1.0);
+            fade.setToValue(0.0);
+            fade.setOnFinished(done -> boardArea.getChildren().remove(toast));
+            fade.play();
+        });
+        pause.play();
+    }
+
     // ── Phase visibility switch ───────────────────────────────────────────
 
     // Shows rollDiceArea or tradeBuildArea depending on current phase.
     private void refreshPhaseArea(String phase) {
         boolean isRollPhase = "ROLL_DICE".equals(phase);
+        boolean isTradeBuildPhase = "TRADE_BUILD".equals(phase);
         rollDiceArea.setVisible(isRollPhase);
         rollDiceArea.setManaged(isRollPhase);
-        tradeBuildArea.setVisible(!isRollPhase);
-        tradeBuildArea.setManaged(!isRollPhase);
+        tradeBuildArea.setVisible(isTradeBuildPhase);
+        tradeBuildArea.setManaged(isTradeBuildPhase);
     }
 
     // ── Build button styles ───────────────────────────────────────────────
@@ -784,3 +907,4 @@ public class GameController {
         }
     }
 }
+

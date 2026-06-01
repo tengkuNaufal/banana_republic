@@ -3,6 +3,7 @@ package org.banana_republic.gui.scene;
 import javafx.scene.Scene;
 import org.banana_republic.gui.bridge.GUIBridge;
 import org.banana_republic.gui.controller.GameController;
+import org.banana_republic.gui.controller.GameResultController;
 import org.banana_republic.gui.controller.LobbyController;
 import org.banana_republic.gui.controller.MainMenuController;
 import org.banana_republic.gui.controller.SplashController;
@@ -37,6 +38,11 @@ public class SceneFactory {
 
     public static Scene createTurnTransition(GUIBridge bridge) {
         TurnTransitionController controller = new TurnTransitionController(bridge);
+        return new Scene(controller.getRoot(), 1100, 700);
+    }
+
+    public static Scene createGameResult(GUIBridge bridge) {
+        GameResultController controller = new GameResultController(bridge);
         return new Scene(controller.getRoot(), 1100, 700);
     }
 }

@@ -1,11 +1,22 @@
 package org.banana_republic.gui.bridge;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.banana_republic.gui.dto.DiscardStateDTO;
+import org.banana_republic.gui.dto.ExperimentCardDTO;
+import org.banana_republic.gui.dto.GameResultDTO;
 import org.banana_republic.gui.dto.GameStateDTO;
 import org.banana_republic.gui.dto.LobbyConfigDTO;
 import org.banana_republic.gui.dto.LobbyStateDTO;
+import org.banana_republic.gui.dto.TradeOfferDTO;
+import org.banana_republic.gui.dto.TradeResponseDTO;
+import org.banana_republic.gui.dto.TradeStateDTO;
+import org.banana_republic.gui.dto.PluginStatusDTO;
+import org.banana_republic.gui.dto.StealTargetDTO;
 import org.banana_republic.gui.dto.TurnTransitionDTO;
-
-import java.util.Set;
+import org.banana_republic.gui.dto.VictoryDeclarationDTO;
 
 // Kontrak antara GUI dan backend.
 // GUI hanya boleh berkomunikasi dengan backend melalui interface ini.
@@ -55,7 +66,60 @@ public interface GUIBridge {
     // Dipanggil saat pemain mengkonfirmasi upgrade Laboratorium di intersection tertentu.
     void buildLab(int intersectionIndex);
 
+
+    // Mengambil daftar Kartu Temuan Dr. Neroifa milik pemain aktif.
+    List<ExperimentCardDTO> getExperimentCards();
+
+    // Memainkan kartu temuan yang dipilih berdasarkan handIndex dari ExperimentCardDTO.
+    void playExperimentCard(int handIndex);
+
+    // Mengambil state discard saat fase DISCARD setelah dadu bernilai 7.
+    DiscardStateDTO getDiscardState();
+
+    // Mengirim pilihan discard resource pemain aktif. Key resource memakai ResourceType.name().
+    void discardResources(Map<String, Integer> selectedResources);
+
+    // Mengambil kandidat pemain yang bisa dicuri resource-nya setelah Nimon Ungu dipindahkan.
+    List<StealTargetDTO> getStealTargets();
+
+    // Mengkonfirmasi pencurian resource. Gunakan -1 jika tidak ada target dan fase perlu dilewati.
+    void stealResourceFrom(int targetPlayerIndex);
+
     // Mengambil data yang dibutuhkan layar Transisi Turn.
     // Dipanggil tepat setelah endTurn() — sebelum pemain berikutnya memulai.
     TurnTransitionDTO getTurnTransition();
+
+    // Mengambil seluruh state yang dibutuhkan Trade Dialog.
+    TradeStateDTO getTradeState();
+
+    // Dipanggil saat pemain aktif submit penawaran Domestic atau Maritime Trade.
+    // Mengembalikan true jika trade berhasil dieksekusi.
+    boolean submitTrade(TradeOfferDTO offer);
+
+    // Mengecek apakah pemain target memiliki resource yang diminta dalam jumlah cukup.
+    // Dipanggil live saat pemain mengubah jumlah resource di dialog, untuk update eligibility.
+    boolean checkEligibility(String targetPlayerName, TradeOfferDTO offer);
+
+    // Dipanggil saat pemain non-aktif merespons penawaran trade (Accept/Reject/Counter).
+    // Mengembalikan true jika aksi berhasil diproses.
+    boolean respondToOffer(TradeResponseDTO response);
+
+    List<PluginStatusDTO> getLoadedPlugins();
+
+    PluginStatusDTO loadExperimentCardPlugin(String jarPath);
+
+    String saveCurrentGame(String filePath);
+
+    String loadSavedGame(String filePath);
+
+    // Mengambil data popup Victory Declaration untuk pemain aktif.
+    // Mengembalikan null jika pemain aktif belum memenuhi syarat deklarasi kemenangan.
+    VictoryDeclarationDTO getVictoryDeclaration();
+
+    // Dipanggil saat pemain menekan "Reveal Secrets & Win Game" di popup Victory Declaration.
+    // Mengakhiri permainan dengan pemain aktif sebagai pemenang.
+    void declareVictory();
+
+    // Mengambil seluruh data hasil akhir untuk dirender layar Game Result.
+    GameResultDTO getGameResult();
 }
