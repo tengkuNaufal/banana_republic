@@ -8,6 +8,8 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
 import javafx.stage.FileChooser;
+import org.banana_republic.core.PlayerStrategy;
+import org.banana_republic.core.external.BotPluginLoader;
 import org.banana_republic.gui.bridge.GUIBridge;
 import org.banana_republic.gui.dto.LobbyConfigDTO;
 import org.banana_republic.gui.dto.LobbyStateDTO;
@@ -15,8 +17,11 @@ import org.banana_republic.gui.dto.PlayerSlotDTO;
 import org.banana_republic.gui.scene.SceneManager;
 
 import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class LobbyController {
 
@@ -32,7 +37,7 @@ public class LobbyController {
     private final TextField[]  nameFields    = new TextField[4];
     private final int[]        selectedColor = new int[]{ 0, 1, 2, 3 };
     private final Circle[][]   colorDots     = new Circle[4][4];
-    private final HBox[]       playerRows    = new HBox[4];
+    private final VBox[]       playerRows    = new VBox[4];
     private VBox               playerSlotsBox;
 
     // Plugin paths (null = not loaded)
@@ -41,6 +46,12 @@ public class LobbyController {
 
     // Bot toggle state per player slot
     private final boolean[] isBot = new boolean[4];
+
+    // Loaded bot strategies and their UI selectors
+    private List<PlayerStrategy> loadedStrategies = new ArrayList<>();
+    private List<String>         strategyNames    = new ArrayList<>();
+    @SuppressWarnings("unchecked")
+    private final ComboBox<String>[] strategyBoxes = new ComboBox[4];
 
     // Plugin status labels (updated after browse)
     private Label mapStatusLabel;
@@ -193,9 +204,8 @@ public class LobbyController {
         refreshPlayerRows();
     }
 
-    private HBox buildPlayerRow(int index, PlayerSlotDTO slot) {
-        HBox row = new HBox(10);
-        row.setAlignment(Pos.CENTER_LEFT);
+    private VBox buildPlayerRow(int index, PlayerSlotDTO slot) {
+        final int i = index;
 
         TextField nameField = new TextField(slot.name());
         nameField.setPromptText(index == 0 ? "El Presidente..." : "Enter Name...");
@@ -207,10 +217,21 @@ public class LobbyController {
         });
         nameFields[index] = nameField;
 
+        ComboBox<String> stratBox = new ComboBox<>();
+        stratBox.setPromptText("Select strategy...");
+        stratBox.setPrefWidth(160);
+        stratBox.getStyleClass().add("lb-combo-box");
+        stratBox.setVisible(false);
+        stratBox.setManaged(false);
+        if (!strategyNames.isEmpty()) {
+            stratBox.getItems().setAll(strategyNames);
+            stratBox.setValue(strategyNames.get(0));
+        }
+        strategyBoxes[index] = stratBox;
+
         Button botToggle = new Button("BOT");
         botToggle.getStyleClass().add("lb-btn-bot");
         botToggle.setPrefWidth(40);
-        final int i = index;
         botToggle.setOnAction(e -> {
             isBot[i] = !isBot[i];
             if (isBot[i]) {
@@ -218,8 +239,12 @@ public class LobbyController {
                 if (nameFields[i].getText().trim().isEmpty()) {
                     nameFields[i].setText("Bot " + (i + 1));
                 }
+                stratBox.setVisible(true);
+                stratBox.setManaged(true);
             } else {
                 botToggle.getStyleClass().setAll("lb-btn-bot");
+                stratBox.setVisible(false);
+                stratBox.setManaged(false);
             }
             validate();
         });
@@ -236,8 +261,13 @@ public class LobbyController {
         }
         refreshColorDots(index);
 
-        row.getChildren().addAll(nameField, botToggle, dotRow);
-        return row;
+        HBox topRow = new HBox(10);
+        topRow.setAlignment(Pos.CENTER_LEFT);
+        topRow.getChildren().addAll(nameField, botToggle, dotRow);
+
+        VBox wrapper = new VBox(5);
+        wrapper.getChildren().addAll(topRow, stratBox);
+        return wrapper;
     }
 
     private void refreshPlayerRows() {
@@ -375,7 +405,24 @@ public class LobbyController {
         File f = openJarChooser("Load Bot Strategy Plugin");
         if (f == null) return;
         botPluginPath = f.getAbsolutePath();
-        botStatusLabel.setText(f.getName());
+        try {
+            loadedStrategies = BotPluginLoader.loadFromJar(Path.of(botPluginPath));
+            strategyNames = loadedStrategies.stream()
+                .map(s -> s.getClass().getSimpleName())
+                .collect(java.util.stream.Collectors.toList());
+
+            for (int i = 0; i < 4; i++) {
+                if (strategyBoxes[i] != null) {
+                    strategyBoxes[i].getItems().setAll(strategyNames);
+                    if (!strategyNames.isEmpty()) {
+                        strategyBoxes[i].setValue(strategyNames.get(0));
+                    }
+                }
+            }
+            botStatusLabel.setText(f.getName() + " (" + loadedStrategies.size() + " strategi)");
+        } catch (Exception e) {
+            botStatusLabel.setText("Gagal memuat: " + e.getMessage());
+        }
         botStatusLabel.getStyleClass().setAll("lb-plugin-status-loaded");
         botSlot.getStyleClass().setAll("lb-plugin-slot", "lb-plugin-slot-loaded");
     }
@@ -439,7 +486,14 @@ public class LobbyController {
             ));
         }
 
-        LobbyConfigDTO config = new LobbyConfigDTO(players, mapPluginPath, botPluginPath);
+        Map<Integer, String> botStrategyNames = new HashMap<>();
+        for (int i = 0; i < playerCount; i++) {
+            if (isBot[i] && strategyBoxes[i] != null && strategyBoxes[i].getValue() != null) {
+                botStrategyNames.put(i, strategyBoxes[i].getValue());
+            }
+        }
+
+        LobbyConfigDTO config = new LobbyConfigDTO(players, mapPluginPath, botPluginPath, botStrategyNames);
         bridge.startGame(config);
         SceneManager.getInstance().showGame();
     }
