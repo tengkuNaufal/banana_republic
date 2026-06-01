@@ -124,8 +124,8 @@ public class RealGUIBridge implements GUIBridge {
     public LobbyStateDTO getLobbyState() {
         List<PlayerSlotDTO> players = new ArrayList<>();
         players.add(new PlayerSlotDTO(0, "El Presidente", colorIndexTable.get(0), false, true));
-        players.add(new PlayerSlotDTO(1, "", colorIndexTable.get(1), false, false));
-        players.add(new PlayerSlotDTO(2, "", colorIndexTable.get(2), false, false));
+        players.add(new PlayerSlotDTO(1, "Lil Bah", colorIndexTable.get(1), false, true));
+        players.add(new PlayerSlotDTO(2, "Dimas", colorIndexTable.get(2), false, true));
         players.add(new PlayerSlotDTO(3, "", colorIndexTable.get(3), false, false));
         return new LobbyStateDTO(players, false, null, false, null);
     }
@@ -266,7 +266,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public GameStateDTO getGameState() {
-        ensureEngine();
         Board board = engine.getState().getBoard();
 
         List<TileRenderDTO> tiles = new ArrayList<>();
@@ -370,7 +369,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public int rollDice(int d1, int d2) {
-        ensureEngine();
         int total = engine.rollDice(d1, d2);
         afterRoll(total);
         return total;
@@ -378,7 +376,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public int rollDice() {
-        ensureEngine();
         int total = engine.rollDice();
         afterRoll(total);
         return total;
@@ -420,7 +417,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public void endTurn() {
-        ensureEngine();
         previousPlayerName = current().getName();
         Player winner = engine.endTurn();
         turnNumber++;
@@ -435,7 +431,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public Set<Integer> getValidPipePaths() {
-        ensureEngine();
         Set<Integer> valid = new HashSet<>();
         if (engine.getPhase() == TurnPhase.SETUP) {
             // SETUP: pipa hanya boleh menempel pada post yang baru dipilih.
@@ -465,7 +460,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public Set<Integer> getValidWatchPostIntersections() {
-        ensureEngine();
         Set<Integer> valid = new HashSet<>();
         boolean setup = engine.getPhase() == TurnPhase.SETUP;
         if (setup && pendingSetupIntersection != null) {
@@ -487,7 +481,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public Set<Integer> getValidLabIntersections() {
-        ensureEngine();
         Set<Integer> valid = new HashSet<>();
         if (engine.getPhase() == TurnPhase.SETUP) return valid;
         Player current = current();
@@ -509,7 +502,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public void buildPipe(int pathIndex) {
-        ensureEngine();
         if (pathIndex < 0 || pathIndex >= geomPath.size()) return;
         Path path = geomPath.get(pathIndex);
         if (path == null) return;
@@ -543,7 +535,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public void buildWatchPost(int intersectionIndex) {
-        ensureEngine();
         if (intersectionIndex < 0 || intersectionIndex >= geomInter.size()) return;
         Intersection inter = geomInter.get(intersectionIndex);
 
@@ -564,7 +555,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public void buildLab(int intersectionIndex) {
-        ensureEngine();
         if (engine.getPhase() == TurnPhase.SETUP) return;
         if (intersectionIndex < 0 || intersectionIndex >= geomInter.size()) return;
         try {
@@ -580,7 +570,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public List<ExperimentCardDTO> getExperimentCards() {
-        ensureEngine();
         List<ExperimentCardDTO> result = new ArrayList<>();
         List<ExperimentCard> hand = handOf(current());
         for (int i = 0; i < hand.size(); i++) {
@@ -594,7 +583,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public void playExperimentCard(int handIndex) {
-        ensureEngine();
         List<ExperimentCard> hand = handOf(current());
         if (handIndex < 0 || handIndex >= hand.size()) {
             throw new IndexOutOfBoundsException("Indeks kartu di luar tangan pemain aktif");
@@ -637,7 +625,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public void buyExperimentCard() {
-        ensureEngine();
         try {
             engine.drawExperimentCard();
             engine.updateStandings();
@@ -650,7 +637,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public Map<String, Integer> getBankResources() {
-        ensureEngine();
         Map<String, Integer> map = new LinkedHashMap<>();
         Bank bank = engine.getState().getBank();
         for (ResourceType type : RES_ORDER) {
@@ -663,7 +649,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public DiscardStateDTO getDiscardState() {
-        ensureEngine();
         Player p = discardQueue.isEmpty() ? current() : discardQueue.get(0);
         int total = totalResources(p);
         int required = total > HAND_LIMIT ? total / 2 : 0;
@@ -672,7 +657,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public void discardResources(Map<String, Integer> selectedResources) {
-        ensureEngine();
         if (discardQueue.isEmpty()) return;
         Player p = discardQueue.get(0);
         discardChoices.put(p, bundleFromMap(selectedResources));
@@ -693,7 +677,6 @@ public class RealGUIBridge implements GUIBridge {
     // Pemain yang melempar 7 (atau memainkan Kartu Penjaga) memilih sendiri petak tujuan.
     @Override
     public void moveRobber(int coordX, int coordY) {
-        ensureEngine();
         Board board = engine.getState().getBoard();
         Tile target = board.getTile(new HexCoordinate(coordX, coordY));
         if (target == null || target == board.getRobberTile()) {
@@ -705,7 +688,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public List<StealTargetDTO> getStealTargets() {
-        ensureEngine();
         if (engine.getPhase() != TurnPhase.ROBBER_MOVE || pendingRobberCoord == null) {
             return Collections.emptyList();
         }
@@ -719,7 +701,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public void stealResourceFrom(int targetPlayerIndex) {
-        ensureEngine();
         if (pendingRobberCoord == null) return;
         List<Player> all = allPlayers();
         // Korban dipilih pemain, tapi KARTU yang dicuri tetap acak (di backend resourceManager.steal).
@@ -743,7 +724,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public TurnTransitionDTO getTurnTransition() {
-        ensureEngine();
         Player next = current();
         return new TurnTransitionDTO(previousPlayerName, next.getName(), getPlayerColor(next), turnNumber);
     }
@@ -752,7 +732,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public TradeStateDTO getTradeState() {
-        ensureEngine();
         List<TradePlayerDTO> others = new ArrayList<>();
         for (Player p : allPlayers()) {
             if (p == current()) continue;
@@ -763,7 +742,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public boolean submitTrade(TradeOfferDTO offer) {
-        ensureEngine();
         try {
             if (offer.targetPlayer() == null || offer.targetPlayer().isBlank()) {
                 ResourceType offered = firstNonZero(offer.offered());
@@ -785,7 +763,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public boolean checkEligibility(String targetPlayerName, TradeOfferDTO offer) {
-        ensureEngine();
         Player target = findPlayer(targetPlayerName);
         if (target == null) return false;
         return engine.getEligibleTradeTargets(toResourceMap(offer.requested())).contains(target);
@@ -819,7 +796,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public String saveCurrentGame(String filePath) {
-        ensureEngine();
         if (filePath == null || filePath.isBlank()) {
             throw new IllegalArgumentException("Path simpan tidak boleh kosong");
         }
@@ -854,7 +830,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public VictoryDeclarationDTO getVictoryDeclaration() {
-        ensureEngine();
         Player p = current();
         int total = engine.getScore(p);
         if (total < ScoreManager.WINNING_SCORE) {
@@ -872,7 +847,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public void declareVictory() {
-        ensureEngine();
         Player winner = current();
         engine.getState().declareWinner(winner);
         engine.getTurnManager().setPhase(TurnPhase.GAME_OVER);
@@ -882,7 +856,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public GameResultDTO getGameResult() {
-        ensureEngine();
         Player winner = engine.getWinner();
         if (winner == null) {
             winner = highestScorer();
@@ -1019,13 +992,7 @@ public class RealGUIBridge implements GUIBridge {
         return false;
     }
 
-    // ── Player / resource helpers ─────────────────────────────────────────
-
-    private void ensureEngine() {
-        if (engine == null) {
-            startGame(new LobbyConfigDTO(getLobbyState().players(), null, null));
-        }
-    }
+    // ── Player / resource helpers ────────────────────────────────────────
 
     private Player current() {
         return engine.getCurrentPlayer();
