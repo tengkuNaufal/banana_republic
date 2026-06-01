@@ -7,15 +7,23 @@ import java.util.Map;
 import java.util.Set;
 
 import org.banana_republic.board.Board;
+import org.banana_republic.board.Tile;
 import org.banana_republic.board.map.StandardMapGenerator;
 import org.banana_republic.card.CardDeck;
 import org.banana_republic.card.ExperimentCard;
 import org.banana_republic.core.GameEngine;
 import org.banana_republic.core.GameStorage;
+import org.banana_republic.gui.board.HexLayout;
+import org.banana_republic.gui.dto.ActivePlayerDTO;
 import org.banana_republic.gui.dto.GameStateDTO;
+import org.banana_republic.gui.dto.HarborRenderDTO;
+import org.banana_republic.gui.dto.IntersectionRenderDTO;
 import org.banana_republic.gui.dto.LobbyConfigDTO;
 import org.banana_republic.gui.dto.LobbyStateDTO;
+import org.banana_republic.gui.dto.PathRenderDTO;
 import org.banana_republic.gui.dto.PlayerSlotDTO;
+import org.banana_republic.gui.dto.PlayerSummaryDTO;
+import org.banana_republic.gui.dto.TileRenderDTO;
 import org.banana_republic.gui.dto.TurnTransitionDTO;
 import org.banana_republic.player.Player;
 import org.banana_republic.player.PlayerState;
@@ -24,12 +32,15 @@ import org.banana_republic.resource.BankStorage;
 // Implementasi GUIBridge yang akan digunakan.
 public class RealGUIBridge implements  GUIBridge{
     private GameEngine engine;
+
     private static final Map<Integer, String> colorIndexTable = Map.of(
         0, "green",
         1, "red",
         2, "blue",
         3, "yellow"
     );
+
+    private static final HexLayout LAYOUT = new HexLayout(46.0, 280.0, 300.0);
 
     public void setGameEngine(GameEngine gameEngine){
         this.engine = gameEngine;
@@ -89,7 +100,30 @@ public class RealGUIBridge implements  GUIBridge{
     // Mengambil seluruh state game untuk dirender layar Game.
     @Override
     public GameStateDTO getGameState(){
-        return null; //TODO:
+        GameStorage gameStorage = engine.getState();
+        Board board = gameStorage.getBoard();
+
+        List<TileRenderDTO> tiles =  new ArrayList<>();
+        for (Tile tile : board.getTiles()){
+            int coordX = tile.getHexCoordinate().x;
+            int coordY = tile.getHexCoordinate().y;
+            String terrain = tile.getType().toString();
+            int token = tile.getToken();
+            boolean hasRobber = tile.hasRobber();
+            double[] pxy = LAYOUT.tileCenter(coordX, coordY);
+            double px = pxy[0];
+            double py = pxy[1];
+
+            tiles.add(new TileRenderDTO(coordX, coordY, terrain, token, hasRobber, px, py));
+        }
+
+        List<IntersectionRenderDTO> intersections = new ArrayList<>();        
+        List<PathRenderDTO> paths = new ArrayList<>();
+        List<HarborRenderDTO> harbors = new ArrayList<>();
+        List<PlayerSummaryDTO> players = new ArrayList<>();
+        ActivePlayerDTO activePlayer;
+        List<String> logbook = new ArrayList<>();
+        return new GameStateDTO(tiles, intersections, paths, harbors, players, activePlayer, logbook);
     }
 
     // Mengembalikan nama fase giliran saat ini — dipakai untuk phase-aware UI.
