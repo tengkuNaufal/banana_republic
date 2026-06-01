@@ -3,8 +3,10 @@ package org.banana_republic.gui.bridge;
 import org.banana_republic.gui.dto.GameStateDTO;
 import org.banana_republic.gui.dto.LobbyConfigDTO;
 import org.banana_republic.gui.dto.LobbyStateDTO;
+import org.banana_republic.gui.dto.PluginStatusDTO;
 import org.banana_republic.gui.dto.TurnTransitionDTO;
 
+import java.util.List;
 import java.util.Set;
 
 // Kontrak antara GUI dan backend.
@@ -58,4 +60,11 @@ public interface GUIBridge {
     // Mengambil data yang dibutuhkan layar Transisi Turn.
     // Dipanggil tepat setelah endTurn() — sebelum pemain berikutnya memulai.
     TurnTransitionDTO getTurnTransition();
+    List<PluginStatusDTO> getLoadedPlugins();
+
+    PluginStatusDTO loadExperimentCardPlugin(String jarPath);
+
+    String saveCurrentGame(String filePath);
+
+    String loadSavedGame(String filePath);
 }
