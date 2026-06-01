@@ -77,7 +77,15 @@ public class RealGUIBridge implements GUIBridge {
         for (PlayerSlotDTO playerConfig : config.players()) {
             playerList.add(new PlayerState(playerConfig.name()));
         }
-        Board board = new StandardMapGenerator().generateBoard(); //TODO: plugin map
+
+        Board board;
+        // if (config.mapPluginPath() == null){
+            board = new StandardMapGenerator().generateBoard();
+        // }
+        // else{
+        //     //TODO: ubah saat implementasi plugin map
+        // }
+
         this.engine = new GameEngine(
             new GameStorage(
                 playerList,
@@ -105,26 +113,49 @@ public class RealGUIBridge implements GUIBridge {
             tiles.add(new TileRenderDTO(coordX, coordY, terrain, token, hasRobber, pxy[0], pxy[1]));
         }
 
-        // TODO: populate intersections menggunakan board.getIntersections() dengan urutan index
-        // yang SAMA dengan yang dipakai buildWatchPost/buildLab agar highlight valid placement bekerja
+        int idx = 0;
         List<IntersectionRenderDTO> intersections = new ArrayList<>();
+        for (Intersection intersection : board.getIntersections()){
+            double px = 0;
+            double py = 0;
+            Tile tile = intersection.getAdjTiles().getFirst();
+            int corner = 0;
 
-        // TODO: populate paths menggunakan board.getPaths() dengan urutan index
-        // yang SAMA dengan yang dipakai buildPipe agar highlight valid pipe bekerja
+            assert tile.getAdjIntersections().length == 6;
+
+            for (Intersection adjIntersect : tile.getAdjIntersections()){
+                if (adjIntersect == intersection){
+                    double[] TilePxy = LAYOUT.tileCenter(tile.getHexCoordinate().x, tile.getHexCoordinate().y);
+                    double[] pxy = LAYOUT.hexCorners(TilePxy[0], TilePxy[1])[(corner+4)%6];
+                    px = pxy[0];
+                    py = pxy[1];
+                    break;
+                }
+                corner++;
+            }
+
+            assert corner != 6;
+
+            Building building = intersection.getBuilding();
+            String buildingType = null;
+            String ownerColor = null;
+            if (building != null){
+                buildingType = building.getBuildingName().toUpperCase().replaceAll("\\s", "");
+                ownerColor = getPlayerColor(building.getOwner());
+            }
+
+            intersections.add(new IntersectionRenderDTO(idx, px, py, buildingType, ownerColor));
+            idx++;
+        }
+
         List<PathRenderDTO> paths = new ArrayList<>();
 
-        // TODO: populate harbors dari board.getHarbors()
         List<HarborRenderDTO> harbors = new ArrayList<>();
 
-        // TODO: populate players dari gameStorage.getAllPlayers() → PlayerSummaryDTO
-        // (nama, warna, pipeCount, watchPostCount, labCount, resourceTotal, devCardCount, VP, isActive)
         List<PlayerSummaryDTO> players = new ArrayList<>();
 
-        // TODO: buat ActivePlayerDTO dari engine.getCurrentPlayer()
-        // (nama, warna, map resource per jenis, devCardCount, timerSeconds)
         ActivePlayerDTO activePlayer = null;
 
-        // TODO: logbook — kumpulkan event dari engine atau simpan di field List<String>
         List<String> logbook = new ArrayList<>();
 
         return new GameStateDTO(tiles, intersections, paths, harbors, players, activePlayer, logbook);
@@ -309,5 +340,21 @@ public class RealGUIBridge implements GUIBridge {
             if (adj.getPipe() != null && adj.getPipe().getOwner() == player) return true;
         }
         return false;
+    }
+
+    //── Player helpers ─────────────────────────────────────────────────
+    private String getPlayerColor(Player target){
+        if (target == null){
+            return null;
+        }
+
+        int i = 0;
+        for (Player player : engine.getState().getAllPlayers()){
+            if (player == target){
+                return colorIndexTable.get(i);
+            }
+            i++;
+        }
+        return null;
     }
 }
