@@ -78,6 +78,7 @@ public class RealGUIBridge implements GUIBridge {
 
     private static final HexLayout LAYOUT = new HexLayout(46.0, 280.0, 300.0);
     private static final double WELD = 6.0; // toleransi piksel untuk dedup titik/garis
+    private static final double HARBOR_SEA_OFFSET = LAYOUT.size * 1.75;
     private static final int HAND_LIMIT = 7;
     private static final List<ResourceType> RES_ORDER = List.of(
         ResourceType.WOOD, ResourceType.BRICK, ResourceType.WHEAT, ResourceType.IRON, ResourceType.BANANA);
@@ -302,18 +303,24 @@ public class RealGUIBridge implements GUIBridge {
         List<HarborRenderDTO> harbors = new ArrayList<>();
         for (Harbor harbor : board.getHarbors()) {
             // Posisi pelabuhan = rata-rata titik akses (di pesisir), digeser keluar ke laut.
+            List<double[]> accessPoints = new ArrayList<>();
             double sx = 0, sy = 0;
             int n = 0;
             for (Intersection ap : harbor.getAccessPoints()) {
                 double[] p = interPosByObj.get(ap);
-                if (p != null) { sx += p[0]; sy += p[1]; n++; }
+                if (p != null) {
+                    accessPoints.add(new double[]{p[0], p[1]});
+                    sx += p[0];
+                    sy += p[1];
+                    n++;
+                }
             }
             double px, py;
             if (n > 0) {
                 double mx = sx / n, my = sy / n;
                 double dx = mx - LAYOUT.cx, dy = my - LAYOUT.cy;
                 double len = Math.hypot(dx, dy);
-                double off = 28.0;
+                double off = HARBOR_SEA_OFFSET;
                 px = len > 1e-6 ? mx + dx / len * off : mx;
                 py = len > 1e-6 ? my + dy / len * off : my;
             } else {
@@ -321,7 +328,7 @@ public class RealGUIBridge implements GUIBridge {
                 px = c[0];
                 py = c[1];
             }
-            harbors.add(new HarborRenderDTO(harborLabel(harbor.getType()), px, py));
+            harbors.add(new HarborRenderDTO(harbor.getType().toString(), px, py, accessPoints));
         }
 
         List<PlayerSummaryDTO> players = new ArrayList<>();
@@ -1191,17 +1198,6 @@ public class RealGUIBridge implements GUIBridge {
         if (card instanceof KnightCard) return "KNIGHT";
         if (card instanceof VictoryPointCard) return "VICTORY_POINT";
         return "PROGRESS";
-    }
-
-    private String harborLabel(HarborType type) {
-        return switch (type.name()) {
-            case "WHEAT_2_1" -> "2:1 🌾";
-            case "BRICK_2_1" -> "2:1 🧱";
-            case "WOOD_2_1" -> "2:1 🪵";
-            case "ORE_2_1", "IRON_2_1" -> "2:1 ⛏";
-            case "BANANA_2_1" -> "2:1 🍌";
-            default -> "3:1";
-        };
     }
 
     private void addLog(String entry) {

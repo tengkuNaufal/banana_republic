@@ -145,13 +145,15 @@ public final class Board {
 
     private void placeHarbor(List<HarborConfig> harbors){
         for (HarborConfig harbor : harbors){
+            validateHarborConfig(harbor);
             List<Intersection> accessPoints = new ArrayList<>();
             for (Tile.Corner corner : harbor.tileCorners){
                 Intersection intersection = getIntersection(harbor.tileCoordinate, corner);
                 accessPoints.add(intersection);
             }
+            validateHarborAccessPoints(harbor, accessPoints);
 
-            Harbor newHarbor = new Harbor(harbor.tileCoordinate, harbor.type, accessPoints);
+            Harbor newHarbor = new Harbor(harbor.coordinate, harbor.type, accessPoints);
             this.harbors.add(newHarbor);
             for (Intersection point : accessPoints){
                 point.setHarbor(newHarbor);
@@ -165,6 +167,57 @@ public final class Board {
 
     private void validateHarbor(){
         //TODO:
+    }
+
+    private void validateHarborConfig(HarborConfig harbor) {
+        if (harbor == null) {
+            throw new IllegalArgumentException("Harbor config tidak boleh null");
+        }
+        if (harbor.coordinate == null || harbor.type == null || harbor.tileCoordinate == null || harbor.tileCorners == null) {
+            throw new IllegalArgumentException("Harbor config tidak lengkap");
+        }
+        if (tiles.containsKey(harbor.coordinate)) {
+            throw new IllegalArgumentException("Pelabuhan tidak boleh berada di tile daratan: " + harbor.coordinate);
+        }
+        if (!tiles.containsKey(harbor.tileCoordinate)) {
+            throw new IllegalArgumentException("Tile akses pelabuhan tidak ditemukan: " + harbor.tileCoordinate);
+        }
+        if (harbor.tileCorners.size() != 2 || harbor.tileCorners.get(0) == harbor.tileCorners.get(1)) {
+            throw new IllegalArgumentException("Pelabuhan harus punya tepat 2 intersection akses yang berbeda");
+        }
+        int a = harbor.tileCorners.get(0).ordinal();
+        int b = harbor.tileCorners.get(1).ordinal();
+        if ((a + 1) % Tile.Corner.values().length != b && (b + 1) % Tile.Corner.values().length != a) {
+            throw new IllegalArgumentException("Dua intersection akses pelabuhan harus bertetangga pada pinggir tile");
+        }
+    }
+
+    private void validateHarborAccessPoints(HarborConfig harbor, List<Intersection> accessPoints) {
+        for (Intersection point : accessPoints) {
+            if (point == null) {
+                throw new IllegalArgumentException("Intersection akses pelabuhan tidak ditemukan");
+            }
+            if (point.getAdjTiles().size() > 2) {
+                throw new IllegalArgumentException("Pelabuhan tidak boleh memakai intersection tengah peta");
+            }
+        }
+        if (countTilesTouchingBoth(accessPoints.get(0), accessPoints.get(1)) != 1) {
+            throw new IllegalArgumentException("Pelabuhan harus berada pada sisi luar/pinggir peta");
+        }
+    }
+
+    private int countTilesTouchingBoth(Intersection a, Intersection b) {
+        int count = 0;
+        for (Tile tile : tiles.values()) {
+            boolean hasA = false;
+            boolean hasB = false;
+            for (Intersection point : tile.getAdjIntersections()) {
+                hasA = hasA || point == a;
+                hasB = hasB || point == b;
+            }
+            if (hasA && hasB) count++;
+        }
+        return count;
     }
 
 }

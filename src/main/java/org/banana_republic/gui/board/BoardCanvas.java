@@ -378,6 +378,8 @@ public class BoardCanvas extends Canvas {
         double size = 32;
         double half = size / 2.0;
 
+        drawHarborConnections(gc, harbor);
+
         // Derive image key and display rate from HarborType enum name.
         // e.g. "WOOD_2_1" → key="WOOD", rate="2:1"
         //      "GENERIC_3_1" → key="ANY", rate="3:1"
@@ -410,6 +412,30 @@ public class BoardCanvas extends Canvas {
     }
 
     // Maps HarborType enum name → harbor image cache key.
+    private void drawHarborConnections(GraphicsContext gc, HarborRenderDTO harbor) {
+        if (harbor.accessPoints() == null || harbor.accessPoints().isEmpty()) return;
+
+        gc.save();
+        gc.setStroke(Color.rgb(245, 225, 150, 0.9));
+        gc.setLineWidth(2.0);
+        gc.setLineDashes(7, 5);
+        for (double[] access : harbor.accessPoints()) {
+            if (access == null || access.length < 2) continue;
+            gc.strokeLine(harbor.px(), harbor.py(), access[0], access[1]);
+        }
+        gc.setLineDashes(0);
+
+        for (double[] access : harbor.accessPoints()) {
+            if (access == null || access.length < 2) continue;
+            gc.setFill(Color.rgb(245, 225, 150, 0.85));
+            gc.fillOval(access[0] - 5, access[1] - 5, 10, 10);
+            gc.setStroke(Color.rgb(8, 20, 42, 0.9));
+            gc.setLineWidth(1.5);
+            gc.strokeOval(access[0] - 5, access[1] - 5, 10, 10);
+        }
+        gc.restore();
+    }
+
     private String harborImageKey(String enumName) {
         if (enumName == null) return "ANY";
         return switch (enumName) {
