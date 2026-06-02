@@ -3,6 +3,7 @@ package org.banana_republic.gui.controller;
 import java.io.File;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -22,7 +23,10 @@ import org.banana_republic.gui.dto.TileRenderDTO;
 import org.banana_republic.gui.scene.SceneManager;
 
 import javafx.animation.KeyFrame;
+import javafx.animation.PauseTransition;
+import javafx.animation.ScaleTransition;
 import javafx.animation.Timeline;
+import javafx.animation.FadeTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
@@ -48,6 +52,7 @@ public class GameController {
     private static final int H = 700;
     private static final double SNAP_PATH         = 18.0;
     private static final double SNAP_INTERSECTION = 16.0;
+    private static final double SNAP_TILE         = 42.0;
     private static final int    TIMER_WARN_SEC    = 20;
 
     private final GUIBridge  bridge;
@@ -94,6 +99,7 @@ public class GameController {
 
     // ── State cache ──────────────────────────────────────────────────────
     private GameStateDTO cachedState;
+    private boolean botTurnScheduled;
 
     public GameController(GUIBridge bridge) {
         this.bridge = bridge;
@@ -134,6 +140,7 @@ public class GameController {
         refreshPhaseArea(bridge.getTurnPhase());
         maybeAutoSetupMode();
         boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
+        scheduleBotTurnIfNeeded();
     }
 
     // Selama fase SETUP, masuk otomatis ke mode build yang tepat (Pos Pantau lalu Pipa)
@@ -163,8 +170,153 @@ public class GameController {
         if ("DISCARD".equals(phase)) {
             SceneManager.getInstance().showDiscardCardDialog(this::refreshAfterDialogAction);
         } else if ("ROBBER_MOVE".equals(phase)) {
-            SceneManager.getInstance().showStealCardDialog(this::refreshAfterDialogAction);
+            enterRobberMoveMode();
         }
+    }
+
+    private void scheduleBotTurnIfNeeded() {
+        if (botTurnScheduled || !bridge.isCurrentPlayerBot()) {
+            return;
+        }
+
+        String phase = bridge.getTurnPhase();
+        if (!"SETUP".equals(phase) && !"ROLL_DICE".equals(phase)) {
+            return;
+        }
+
+        botTurnScheduled = true;
+        PauseTransition pause = new PauseTransition(Duration.millis("SETUP".equals(phase) ? 900 : 1300));
+        StackPane botOverlay = showBotActivityOverlay(phase);
+        pause.setOnFinished(e -> {
+            boolean fullTurn = "ROLL_DICE".equals(phase);
+            botTurnScheduled = fullTurn;
+            hideBotActivityOverlay(botOverlay);
+            bridge.runCurrentBotTurn();
+            if (fullTurn) {
+                showBotDicePopup(bridge.getLastRoll());
+            } else {
+                showBotSetupPopup();
+            }
+            refreshUI();
+
+            if ("GAME_OVER".equals(bridge.getTurnPhase())) {
+                botTurnScheduled = false;
+                SceneManager.getInstance().showGameResult();
+            } else if (fullTurn) {
+                PauseTransition resultPause = new PauseTransition(Duration.millis(1800));
+                resultPause.setOnFinished(done -> {
+                    botTurnScheduled = false;
+                    SceneManager.getInstance().showTurnTransition();
+                });
+                resultPause.play();
+            } else {
+                botTurnScheduled = false;
+                scheduleBotTurnIfNeeded();
+            }
+        });
+        pause.play();
+    }
+
+    private StackPane showBotActivityOverlay(String phase) {
+        if (boardArea == null || cachedState == null) {
+            return null;
+        }
+
+        String botName = cachedState.activePlayer().name();
+        Label icon = new Label("BOT");
+        icon.getStyleClass().add("gm-bot-activity-icon");
+        Label title = new Label("Bot " + botName);
+        title.getStyleClass().add("gm-bot-activity-title");
+        Label subtitle = new Label("SETUP".equals(phase)
+            ? "Choosing initial post and pipe..."
+            : "Rolling dice and planning actions...");
+        subtitle.getStyleClass().add("gm-bot-activity-subtitle");
+
+        VBox card = new VBox(8, icon, title, subtitle);
+        card.setAlignment(Pos.CENTER);
+        card.getStyleClass().add("gm-bot-activity-card");
+
+        StackPane overlay = new StackPane(card);
+        overlay.getStyleClass().add("gm-bot-activity-overlay");
+        overlay.setMouseTransparent(true);
+        overlay.setOpacity(0);
+        boardArea.getChildren().add(overlay);
+
+        FadeTransition fade = new FadeTransition(Duration.millis(220), overlay);
+        fade.setFromValue(0);
+        fade.setToValue(1);
+        fade.play();
+
+        ScaleTransition pulse = new ScaleTransition(Duration.millis(520), card);
+        pulse.setFromX(0.96);
+        pulse.setFromY(0.96);
+        pulse.setToX(1.02);
+        pulse.setToY(1.02);
+        pulse.setAutoReverse(true);
+        pulse.setCycleCount(4);
+        pulse.play();
+
+        return overlay;
+    }
+
+    private void hideBotActivityOverlay(StackPane overlay) {
+        if (overlay == null || boardArea == null) {
+            return;
+        }
+
+        FadeTransition fade = new FadeTransition(Duration.millis(180), overlay);
+        fade.setFromValue(overlay.getOpacity());
+        fade.setToValue(0);
+        fade.setOnFinished(e -> boardArea.getChildren().remove(overlay));
+        fade.play();
+    }
+
+    private void showBotDicePopup(int total) {
+        if (total < 2 || total > 12) {
+            return;
+        }
+        int[] dice = diceFacesForTotal(total);
+        showDicePopup(dice[0], dice[1], "BOT ROLL");
+    }
+
+    private void showBotSetupPopup() {
+        Label title = new Label("BOT SETUP");
+        title.getStyleClass().add("gm-bot-setup-title");
+        Label subtitle = new Label("Initial post and pipe placed.");
+        subtitle.getStyleClass().add("gm-bot-setup-subtitle");
+        VBox popup = new VBox(8, title, subtitle);
+        popup.setAlignment(Pos.CENTER);
+        popup.getStyleClass().add("gm-bot-setup-popup");
+        popup.setMouseTransparent(true);
+        boardArea.getChildren().add(popup);
+
+        FadeTransition fadeIn = new FadeTransition(Duration.millis(180), popup);
+        fadeIn.setFromValue(0);
+        fadeIn.setToValue(1);
+        fadeIn.play();
+
+        PauseTransition pause = new PauseTransition(Duration.millis(900));
+        pause.setOnFinished(e -> {
+            FadeTransition fadeOut = new FadeTransition(Duration.millis(300), popup);
+            fadeOut.setFromValue(1);
+            fadeOut.setToValue(0);
+            fadeOut.setOnFinished(done -> boardArea.getChildren().remove(popup));
+            fadeOut.play();
+        });
+        pause.play();
+    }
+
+    private int[] diceFacesForTotal(int total) {
+        int first = Math.max(1, Math.min(6, total - 1));
+        int second = total - first;
+        if (second < 1) {
+            second = 1;
+            first = total - 1;
+        } else if (second > 6) {
+            second = 6;
+            first = total - 6;
+        }
+        return new int[]{first, second};
     }
 
     // ── Board area ────────────────────────────────────────────────────────
@@ -194,13 +346,25 @@ public class GameController {
     // ── Mouse handling ────────────────────────────────────────────────────
 
     private void handleMouseMove(MouseEvent e) {
-        if (currentMode == BuildMode.NONE || cachedState == null) return;
+        if (cachedState == null) return;
 
         // Canvas is centered inside boardArea — compute offset to get canvas-local coords
         double offsetX = (boardArea.getWidth()  - BoardCanvas.canvasWidth())  / 2.0;
         double offsetY = (boardArea.getHeight() - BoardCanvas.canvasHeight()) / 2.0;
         double mx = e.getX() - offsetX;
         double my = e.getY() - offsetY;
+
+        if (currentMode == BuildMode.ROBBER) {
+            Integer robberTile = findNearestTile(mx, my);
+            if (!Objects.equals(robberTile, hoveredIndex)) {
+                hoveredIndex = robberTile;
+                boardArea.setCursor(hoveredIndex != null ? Cursor.HAND : Cursor.DEFAULT);
+                boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
+            }
+            return;
+        }
+
+        if (currentMode == BuildMode.NONE) return;
 
         Integer newHovered = currentMode == BuildMode.PIPE
             ? findNearestPath(mx, my)
@@ -214,6 +378,21 @@ public class GameController {
     }
 
     private void handleMouseClick(MouseEvent e) {
+        if (currentMode == BuildMode.ROBBER && cachedState != null) {
+            double offsetX = (boardArea.getWidth()  - BoardCanvas.canvasWidth())  / 2.0;
+            double offsetY = (boardArea.getHeight() - BoardCanvas.canvasHeight()) / 2.0;
+            double mx = e.getX() - offsetX;
+            double my = e.getY() - offsetY;
+            Integer tileIndex = findNearestTile(mx, my);
+            if (tileIndex == null) return;
+
+            TileRenderDTO tile = cachedState.tiles().get(tileIndex);
+            bridge.moveRobber(tile.coordX(), tile.coordY());
+            exitBuildMode();
+            SceneManager.getInstance().showStealCardDialog(this::refreshAfterDialogAction);
+            return;
+        }
+
         if (currentMode == BuildMode.NONE || hoveredIndex == null) return;
         int idx = hoveredIndex;
         switch (currentMode) {
@@ -246,6 +425,43 @@ public class GameController {
             if (dist < bestDist) { bestDist = dist; bestIdx = i.index(); }
         }
         return bestIdx;
+    }
+
+    private Integer findNearestTile(double mx, double my) {
+        double bestDist = SNAP_TILE;
+        Integer bestIdx = null;
+        for (int i = 0; i < cachedState.tiles().size(); i++) {
+            TileRenderDTO tile = cachedState.tiles().get(i);
+            if (tile.hasRobber()) continue;
+            if (!validIndices.isEmpty() && !validIndices.contains(i)) continue;
+            double dist = Math.hypot(mx - tile.px(), my - tile.py());
+            if (dist < bestDist) {
+                bestDist = dist;
+                bestIdx = i;
+            }
+        }
+        return bestIdx;
+    }
+
+    private void enterRobberMoveMode() {
+        currentMode = BuildMode.ROBBER;
+        validIndices = validRobberTileIndices();
+        hoveredIndex = null;
+        updateBuildButtonStyles();
+        if (boardCanvas != null && cachedState != null) {
+            boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
+        }
+    }
+
+    private Set<Integer> validRobberTileIndices() {
+        Set<Integer> valid = new HashSet<>();
+        if (cachedState == null) return valid;
+        for (int i = 0; i < cachedState.tiles().size(); i++) {
+            if (!cachedState.tiles().get(i).hasRobber()) {
+                valid.add(i);
+            }
+        }
+        return valid;
     }
 
     // ── Build mode ────────────────────────────────────────────────────────
@@ -669,9 +885,9 @@ public class GameController {
                 if ("TRADE_BUILD".equals(bridge.getTurnPhase())) openTradeDialog();
             }),
             iconButton("🃏", "Cards", () -> SceneManager.getInstance().showExperimentCardsDialog(this::refreshAfterDialogAction)),
-            iconButton("💾", "Save", this::saveGameShortcut),
             iconButton("⚙",  "Settings", this::showSettingsPluginsDialog),
-            iconButton("🏆", "Declare", () -> SceneManager.getInstance().showVictoryDeclaration())
+            iconButton("🏆", "Declare", () -> SceneManager.getInstance().showVictoryDeclaration()),
+            iconButton("⎋", "Exit", this::showExitGameDialog)
         );
 
         box.getChildren().addAll(buildGroup, divider, iconBtns);
@@ -718,6 +934,20 @@ public class GameController {
     }
 
     private void saveGameShortcut() {
+        File selectedFile = chooseSaveFile();
+        if (selectedFile == null) {
+            return;
+        }
+
+        try {
+            String savedPath = saveCurrentGameTo(selectedFile);
+            showBoardToast("Game saved\n" + savedPath, false);
+        } catch (RuntimeException ex) {
+            showBoardToast("Save failed\n" + ex.getMessage(), true);
+        }
+    }
+
+    private File chooseSaveFile() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Save Current Game");
         chooser.getExtensionFilters().add(
@@ -727,16 +957,14 @@ public class GameController {
 
         File selectedFile = chooser.showSaveDialog(SceneManager.getInstance().getStage());
         if (selectedFile == null) {
-            return;
+            return null;
         }
 
-        File saveFile = withJsonExtension(selectedFile);
-        try {
-            String savedPath = bridge.saveCurrentGame(saveFile.getAbsolutePath());
-            showBoardToast("Game saved\n" + savedPath, false);
-        } catch (RuntimeException ex) {
-            showBoardToast("Save failed\n" + ex.getMessage(), true);
-        }
+        return withJsonExtension(selectedFile);
+    }
+
+    private String saveCurrentGameTo(File saveFile) {
+        return bridge.saveCurrentGame(saveFile.getAbsolutePath());
     }
 
     private File withJsonExtension(File file) {
@@ -748,6 +976,78 @@ public class GameController {
         return parent == null
             ? new File(file.getName() + ".json")
             : new File(parent, file.getName() + ".json");
+    }
+
+    private void showExitGameDialog() {
+        exitBuildMode();
+
+        StackPane overlay = new StackPane();
+        overlay.getStyleClass().add("gm-exit-overlay");
+        overlay.setPrefSize(root.getWidth(), root.getHeight());
+
+        VBox dialog = new VBox(14);
+        dialog.getStyleClass().add("gm-exit-dialog");
+        dialog.setAlignment(Pos.CENTER);
+        dialog.setMaxWidth(580);
+
+        Label icon = new Label("⎋");
+        icon.getStyleClass().add("gm-exit-icon");
+
+        Label title = new Label("Exit Current Game?");
+        title.getStyleClass().add("gm-exit-title");
+
+        Label message = new Label("Choose whether to save your current game before returning to the main menu.");
+        message.getStyleClass().add("gm-exit-message");
+        message.setWrapText(true);
+        message.setMaxWidth(430);
+
+        Label status = new Label("");
+        status.getStyleClass().add("gm-exit-status");
+        status.setVisible(false);
+        status.setManaged(false);
+        status.setWrapText(true);
+        status.setMaxWidth(340);
+
+        HBox actions = new HBox(10);
+        actions.setAlignment(Pos.CENTER);
+
+        Label saveExit = exitDialogButton("SAVE & EXIT", "gm-exit-btn-primary");
+        saveExit.setOnMouseClicked(e -> {
+            File saveFile = chooseSaveFile();
+            if (saveFile == null) {
+                return;
+            }
+            try {
+                saveCurrentGameTo(saveFile);
+                SceneManager.getInstance().showMainMenu();
+            } catch (RuntimeException ex) {
+                status.setText("Save failed: " + ex.getMessage());
+                status.setVisible(true);
+                status.setManaged(true);
+            }
+        });
+
+        Label exitNoSave = exitDialogButton("EXIT WITHOUT SAVING", "gm-exit-btn-danger");
+        exitNoSave.setOnMouseClicked(e -> SceneManager.getInstance().showMainMenu());
+
+        Label cancel = exitDialogButton("CANCEL", "gm-exit-btn-secondary");
+        cancel.setOnMouseClicked(e -> root.getChildren().remove(overlay));
+
+        actions.getChildren().addAll(saveExit, exitNoSave, cancel);
+        dialog.getChildren().addAll(icon, title, message, status, actions);
+        overlay.getChildren().add(dialog);
+
+        root.getChildren().add(overlay);
+    }
+
+    private Label exitDialogButton(String text, String styleClass) {
+        Label button = new Label(text);
+        button.getStyleClass().add(styleClass);
+        button.setAlignment(Pos.CENTER);
+        double width = text.length() > 12 ? 190 : 145;
+        button.setMinWidth(width);
+        button.setPrefWidth(width);
+        return button;
     }
 
     private void showBoardToast(String message, boolean error) {
@@ -886,6 +1186,10 @@ public class GameController {
 
     // Shows a brief dice popup on top of the board then fades out automatically.
     private void showDicePopup(int d1, int d2) {
+        showDicePopup(d1, d2, null);
+    }
+
+    private void showDicePopup(int d1, int d2, String caption) {
         javafx.scene.canvas.Canvas face1 = drawDieFace(d1);
         javafx.scene.canvas.Canvas face2 = drawDieFace(d2);
 
@@ -901,7 +1205,14 @@ public class GameController {
         HBox diceRow = new HBox(12, face1, plusLabel, face2);
         diceRow.setAlignment(javafx.geometry.Pos.CENTER);
 
-        VBox popup = new VBox(8, diceRow, totalLabel);
+        VBox popup = new VBox(8);
+        popup.setAlignment(javafx.geometry.Pos.CENTER);
+        if (caption != null && !caption.isBlank()) {
+            Label captionLabel = new Label(caption);
+            captionLabel.getStyleClass().add("gm-dice-popup-caption");
+            popup.getChildren().add(captionLabel);
+        }
+        popup.getChildren().addAll(diceRow, totalLabel);
         popup.setAlignment(javafx.geometry.Pos.CENTER);
         popup.setStyle(
             "-fx-background-color: rgba(6,13,26,0.90); " +
@@ -912,8 +1223,23 @@ public class GameController {
             "-fx-effect: dropshadow(gaussian,rgba(0,0,0,0.8),24,0.5,0,6);"
         );
         popup.setMouseTransparent(true);
+        popup.setOpacity(0);
+        popup.setScaleX(0.92);
+        popup.setScaleY(0.92);
 
         boardArea.getChildren().add(popup);
+
+        FadeTransition fadeIn = new FadeTransition(Duration.millis(180), popup);
+        fadeIn.setFromValue(0);
+        fadeIn.setToValue(1);
+        fadeIn.play();
+
+        ScaleTransition scaleIn = new ScaleTransition(Duration.millis(220), popup);
+        scaleIn.setFromX(0.92);
+        scaleIn.setFromY(0.92);
+        scaleIn.setToX(1);
+        scaleIn.setToY(1);
+        scaleIn.play();
 
         // Auto-dismiss after 1.8s with fade-out
         javafx.animation.PauseTransition pause =
