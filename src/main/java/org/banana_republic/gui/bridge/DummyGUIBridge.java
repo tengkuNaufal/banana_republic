@@ -71,6 +71,7 @@ public class DummyGUIBridge implements GUIBridge {
     private int    turnNumber         = 1;
     private String previousPlayerName = "Gro";
     private int    activePlayerIndex  = 0;
+    private int    lastRollTotal      = 0;
 
     private static final String[] DUMMY_NAMES  = {"Kebin", "Stewart", "Gro"};
     private static final String[] DUMMY_COLORS = {"#E84C2A", "#2A7FE8", "#E8C42A"};
@@ -197,6 +198,21 @@ public class DummyGUIBridge implements GUIBridge {
     }
 
     @Override
+    public boolean isCurrentPlayerBot() {
+        return false;
+    }
+
+    @Override
+    public void runCurrentBotTurn() {
+        // Dummy bridge has no real bot execution.
+    }
+
+    @Override
+    public int getLastRoll() {
+        return lastRollTotal;
+    }
+
+    @Override
     public int getRemainingTimerSeconds() {
         if (timerStartMillis < 0) return TIMER_DURATION_SEC;
         long elapsedSec = (System.currentTimeMillis() - timerStartMillis) / 1000;
@@ -208,6 +224,7 @@ public class DummyGUIBridge implements GUIBridge {
         System.out.println("[DummyGUIBridge] rollDice manual: " + d1 + "+" + d2);
         AudioEngine.getInstance().playSfx(SfxEvent.DICE_ROLL);
         int total = d1 + d2;
+        lastRollTotal = total;
         addLog(DUMMY_NAMES[activePlayerIndex] + " rolled a " + total + ".");
         if (total == 7) {
             phase = "DISCARD";

@@ -3,14 +3,18 @@ package org.banana_republic.gui.controller;
 import java.io.File;
 import java.util.List;
 
+import org.banana_republic.audio.AudioEngine;
+import org.banana_republic.audio.SfxEvent;
 import org.banana_republic.gui.bridge.GUIBridge;
 import org.banana_republic.gui.dto.PluginStatusDTO;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Slider;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -27,6 +31,9 @@ public class SettingsPluginsDialogController {
     private final VBox pluginListBox = new VBox(8);
     private final Label statusLabel = new Label("");
     private String pendingSavePath;
+    private Slider bgmSlider;
+    private Slider sfxSlider;
+    private CheckBox muteCheckBox;
 
     public SettingsPluginsDialogController(GUIBridge bridge) {
         this.bridge = bridge;
@@ -66,6 +73,8 @@ public class SettingsPluginsDialogController {
             actionCard("✿", "Load Card\nPlugin (.jar)", "BROWSE\nFILES", "gm-dialog-plugin-icon", this::loadPlugin)
         );
 
+        VBox audioPanel = buildAudioPanel();
+
         VBox pluginPanel = new VBox(8);
         pluginPanel.getStyleClass().add("gm-dialog-list-panel");
         pluginPanel.setPadding(new Insets(12));
@@ -92,14 +101,90 @@ public class SettingsPluginsDialogController {
         applyBtn.setOnMouseClicked(e -> applyAndClose());
         footer.getChildren().addAll(cancelBtn, applyBtn);
 
-        root.getChildren().addAll(titleRow, actionCards, pluginPanel, footerLine, footer);
+        root.getChildren().addAll(titleRow, actionCards, audioPanel, pluginPanel, footerLine, footer);
 
-        Scene scene = new Scene(root, 560, 410);
+        Scene scene = new Scene(root, 560, 500);
         scene.getStylesheets().addAll(
             getClass().getResource("/css/theme.css").toExternalForm(),
             getClass().getResource("/css/game.css").toExternalForm()
         );
         dialog.setScene(scene);
+    }
+
+    private VBox buildAudioPanel() {
+        AudioEngine audio = AudioEngine.getInstance();
+
+        VBox panel = new VBox(10);
+        panel.getStyleClass().add("gm-dialog-audio-panel");
+        panel.setPadding(new Insets(12));
+
+        HBox header = new HBox(8);
+        header.setAlignment(Pos.CENTER_LEFT);
+        Label title = new Label("AUDIO SETTINGS");
+        title.getStyleClass().add("gm-dialog-audio-title");
+        Region headerSpacer = new Region();
+        HBox.setHgrow(headerSpacer, Priority.ALWAYS);
+
+        muteCheckBox = new CheckBox("Mute All");
+        muteCheckBox.getStyleClass().add("gm-dialog-audio-check");
+        muteCheckBox.setSelected(audio.isMuted());
+        muteCheckBox.selectedProperty().addListener((obs, oldValue, muted) -> {
+            audio.setMuted(muted);
+            statusLabel.setText(muted ? "Audio muted." : "Audio unmuted.");
+        });
+        header.getChildren().addAll(title, headerSpacer, muteCheckBox);
+
+        bgmSlider = audioSlider(audio.getBgmVolume());
+        bgmSlider.valueProperty().addListener((obs, oldValue, value) ->
+            audio.setBgmVolume(value.doubleValue() / 100.0)
+        );
+
+        sfxSlider = audioSlider(audio.getSfxVolume());
+        sfxSlider.valueProperty().addListener((obs, oldValue, value) ->
+            audio.setSfxVolume(value.doubleValue() / 100.0)
+        );
+        sfxSlider.setOnMouseReleased(e -> audio.playSfx(SfxEvent.BUILD));
+
+        panel.getChildren().addAll(
+            header,
+            audioRow("BGM", bgmSlider),
+            audioRow("SFX", sfxSlider)
+        );
+        return panel;
+    }
+
+    private Slider audioSlider(double value) {
+        Slider slider = new Slider(0, 100, value * 100.0);
+        slider.getStyleClass().add("gm-dialog-audio-slider");
+        slider.setShowTickMarks(false);
+        slider.setShowTickLabels(false);
+        slider.setBlockIncrement(5);
+        slider.setMajorTickUnit(25);
+        return slider;
+    }
+
+    private HBox audioRow(String labelText, Slider slider) {
+        HBox row = new HBox(12);
+        row.setAlignment(Pos.CENTER_LEFT);
+
+        Label label = new Label(labelText);
+        label.getStyleClass().add("gm-dialog-audio-label");
+        label.setMinWidth(44);
+
+        Label valueLabel = new Label(formatVolume(slider.getValue()));
+        valueLabel.getStyleClass().add("gm-dialog-audio-value");
+        valueLabel.setMinWidth(42);
+        slider.valueProperty().addListener((obs, oldValue, value) ->
+            valueLabel.setText(formatVolume(value.doubleValue()))
+        );
+
+        HBox.setHgrow(slider, Priority.ALWAYS);
+        row.getChildren().addAll(label, slider, valueLabel);
+        return row;
+    }
+
+    private String formatVolume(double value) {
+        return Math.round(value) + "%";
     }
 
     private VBox actionCard(String icon, String title, String buttonText, String iconStyle, Runnable action) {

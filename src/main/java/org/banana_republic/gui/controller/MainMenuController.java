@@ -5,7 +5,9 @@ import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.Slider;
 import javafx.scene.effect.GaussianBlur;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
@@ -18,6 +20,8 @@ import javafx.scene.shape.Rectangle;
 import javafx.stage.FileChooser;
 import javafx.util.Duration;
 
+import org.banana_republic.audio.AudioEngine;
+import org.banana_republic.audio.SfxEvent;
 import org.banana_republic.gui.scene.SceneManager;
 
 import java.io.File;
@@ -187,9 +191,12 @@ public class MainMenuController {
         VBox.setMargin(btnExit, new Insets(6,  0, 0, 0));
         VBox.setMargin(loadStatusLabel, new Insets(6, 0, 0, 2));
 
+        VBox audioBox = buildAudioSettingsBox();
+        VBox.setMargin(audioBox, new Insets(14, 0, 0, 0));
+
         // Session info box
         HBox sessionBox = buildSessionBox();
-        VBox.setMargin(sessionBox, new Insets(28, 0, 0, 0));
+        VBox.setMargin(sessionBox, new Insets(14, 0, 0, 0));
 
         // Wire actions
         btnNew.setOnAction(e ->
@@ -202,6 +209,7 @@ public class MainMenuController {
             title, subtitle, sep,
             flavorLabel,
             btnNew, btnLoad, btnExit, loadStatusLabel,
+            audioBox,
             sessionBox
         );
         return panel;
@@ -211,6 +219,80 @@ public class MainMenuController {
         Button btn = new Button(text);
         btn.getStyleClass().add(styleClass);
         return btn;
+    }
+
+    private VBox buildAudioSettingsBox() {
+        AudioEngine audio = AudioEngine.getInstance();
+
+        VBox box = new VBox(8);
+        box.getStyleClass().add("mm-audio-box");
+        box.setMaxWidth(230);
+
+        HBox header = new HBox(8);
+        header.setAlignment(Pos.CENTER_LEFT);
+        Label title = new Label("AUDIO");
+        title.getStyleClass().add("mm-audio-title");
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        CheckBox mute = new CheckBox("Mute");
+        mute.getStyleClass().add("mm-audio-check");
+        mute.setSelected(audio.isMuted());
+        mute.selectedProperty().addListener((obs, oldValue, muted) -> audio.setMuted(muted));
+        header.getChildren().addAll(title, spacer, mute);
+
+        Slider bgmSlider = audioSlider(audio.getBgmVolume());
+        bgmSlider.valueProperty().addListener((obs, oldValue, value) ->
+            audio.setBgmVolume(value.doubleValue() / 100.0)
+        );
+
+        Slider sfxSlider = audioSlider(audio.getSfxVolume());
+        sfxSlider.valueProperty().addListener((obs, oldValue, value) ->
+            audio.setSfxVolume(value.doubleValue() / 100.0)
+        );
+        sfxSlider.setOnMouseReleased(e -> audio.playSfx(SfxEvent.BUILD));
+
+        box.getChildren().addAll(
+            header,
+            audioControlRow("BGM", bgmSlider),
+            audioControlRow("SFX", sfxSlider)
+        );
+        return box;
+    }
+
+    private Slider audioSlider(double value) {
+        Slider slider = new Slider(0, 100, value * 100.0);
+        slider.getStyleClass().add("mm-audio-slider");
+        slider.setShowTickMarks(false);
+        slider.setShowTickLabels(false);
+        slider.setBlockIncrement(5);
+        slider.setMajorTickUnit(25);
+        return slider;
+    }
+
+    private HBox audioControlRow(String labelText, Slider slider) {
+        HBox row = new HBox(8);
+        row.setAlignment(Pos.CENTER_LEFT);
+
+        Label label = new Label(labelText);
+        label.getStyleClass().add("mm-audio-label");
+        label.setMinWidth(30);
+
+        Label value = new Label(formatVolume(slider.getValue()));
+        value.getStyleClass().add("mm-audio-value");
+        value.setMinWidth(36);
+
+        slider.valueProperty().addListener((obs, oldValue, newValue) ->
+            value.setText(formatVolume(newValue.doubleValue()))
+        );
+        HBox.setHgrow(slider, Priority.ALWAYS);
+
+        row.getChildren().addAll(label, slider, value);
+        return row;
+    }
+
+    private String formatVolume(double value) {
+        return Math.round(value) + "%";
     }
 
     private void showLoadGameDialog() {

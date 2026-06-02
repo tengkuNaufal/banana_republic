@@ -35,6 +35,15 @@ public interface GUIBridge {
     // Nilai: "SETUP", "ROLL_DICE", "DISCARD", "ROBBER_MOVE", "TRADE_BUILD", "END_TURN", "GAME_OVER"
     String getTurnPhase();
 
+    // True jika pemain aktif dikendalikan oleh bot plugin.
+    boolean isCurrentPlayerBot();
+
+    // Menjalankan giliran bot aktif setelah GUI sempat menampilkan giliran bot tersebut.
+    void runCurrentBotTurn();
+
+    // Total roll terakhir, dipakai GUI untuk menampilkan animasi dadu bot.
+    int getLastRoll();
+
     // Sisa waktu timer giliran dalam detik (0 jika timer belum berjalan).
     int getRemainingTimerSeconds();
 
