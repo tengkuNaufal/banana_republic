@@ -11,6 +11,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.Stack;
 
+import org.banana_republic.audio.AudioEngine;
+import org.banana_republic.audio.SfxEvent;
 import org.banana_republic.board.Board;
 import org.banana_republic.board.HexCoordinate;
 import org.banana_republic.board.Intersection;
@@ -30,7 +32,9 @@ import org.banana_republic.card.RoadBuildingCard;
 import org.banana_republic.card.VictoryPointCard;
 import org.banana_republic.core.GameEngine;
 import org.banana_republic.core.GameStorage;
+import org.banana_republic.core.PlayerStrategy;
 import org.banana_republic.core.TurnPhase;
+import org.banana_republic.core.external.BotPluginLoader;
 import org.banana_republic.core.external.GameLoader;
 import org.banana_republic.core.external.PluginLoader;
 import org.banana_republic.core.external.SaveManager;
@@ -133,11 +137,14 @@ public class RealGUIBridge implements GUIBridge {
     @Override
     public void startGame(LobbyConfigDTO config) {
         List<Player> playerList = new ArrayList<>();
+        Map<Integer, Player> playersBySlot = new HashMap<>();
         for (PlayerSlotDTO slot : config.players()) {
             if (slot.name() == null || slot.name().isBlank()) {
                 continue;
             }
-            playerList.add(new PlayerState(slot.name().trim()));
+            Player player = new PlayerState(slot.name().trim());
+            playerList.add(player);
+            playersBySlot.put(slot.index(), player);
         }
         while (playerList.size() < 2) {
             playerList.add(new PlayerState("Player " + (playerList.size() + 1)));
@@ -156,10 +163,94 @@ public class RealGUIBridge implements GUIBridge {
         gameStartMillis = System.currentTimeMillis();
         previousPlayerName = playerList.get(0).getName();
         pendingSetupIntersection = null;
+        registerBotStrategies(config, playersBySlot);
 
         // Fase SETUP interaktif — pemain memilih sendiri lokasi Pos Pantau & Pipa awal.
         engine.beginSetup(0);
         addLog("SETUP: " + current().getName() + ", pilih lokasi Pos Pantau lalu Pipa awal.");
+    }
+
+    private void registerBotStrategies(LobbyConfigDTO config, Map<Integer, Player> playersBySlot) {
+        if (config.botPluginPath() == null || config.botPluginPath().isBlank()) {
+            return;
+        }
+
+        java.nio.file.Path pluginPath = java.nio.file.Path.of(config.botPluginPath());
+        List<PlayerStrategy> strategies;
+        try {
+            strategies = BotPluginLoader.loadFromJar(pluginPath);
+        } catch (RuntimeException ex) {
+            addLog("Gagal memuat bot plugin: " + ex.getMessage());
+            return;
+        }
+        if (strategies.isEmpty()) {
+            addLog("Bot plugin tidak berisi strategi yang valid.");
+            return;
+        }
+
+        Map<String, PlayerStrategy> strategiesByName = new LinkedHashMap<>();
+        for (PlayerStrategy strategy : strategies) {
+            strategiesByName.put(strategy.getClass().getSimpleName(), strategy);
+            strategiesByName.put(strategy.getClass().getName(), strategy);
+        }
+
+        Map<Integer, String> chosenStrategies = config.botStrategyNames() == null
+            ? Collections.emptyMap()
+            : config.botStrategyNames();
+        for (PlayerSlotDTO slot : config.players()) {
+            if (!slot.isBot()) {
+                continue;
+            }
+
+            Player player = playersBySlot.get(slot.index());
+            if (player == null) {
+                continue;
+            }
+
+            String chosenName = chosenStrategies.get(slot.index());
+            PlayerStrategy strategy = strategiesByName.get(chosenName);
+            if (strategy == null) {
+                strategy = strategies.get(0);
+            }
+
+            engine.registerBotStrategy(player, strategy);
+            addLog(player.getName() + " memakai bot " + strategy.getClass().getSimpleName() + ".");
+        }
+    }
+
+    private boolean autoPlaceInitialSettlementForBot(Player bot) {
+        List<Integer> postIndices = new ArrayList<>(getValidWatchPostIntersections());
+        Collections.sort(postIndices);
+        for (int postIndex : postIndices) {
+            Intersection intersection = geomInter.get(postIndex);
+            pendingSetupIntersection = intersection;
+
+            List<Integer> pipeIndices = new ArrayList<>(getValidPipePaths());
+            Collections.sort(pipeIndices);
+            if (pipeIndices.isEmpty()) {
+                pendingSetupIntersection = null;
+                continue;
+            }
+
+            try {
+                Path pipe = geomPath.get(pipeIndices.get(0));
+                engine.placeInitialSettlement(intersection, pipe);
+                pendingSetupIntersection = null;
+                AudioEngine.getInstance().playSfx(SfxEvent.BUILD);
+                addLog("Bot " + bot.getName() + " menempatkan Pos Pantau & Pipa awal.");
+                if (engine.getPhase() == TurnPhase.SETUP) {
+                    addLog("SETUP: giliran " + current().getName() + ".");
+                } else {
+                    addLog("SETUP selesai. " + current().getName() + " mulai melempar dadu.");
+                }
+                return true;
+            } catch (RuntimeException ex) {
+                pendingSetupIntersection = null;
+            }
+        }
+
+        addLog("Bot " + bot.getName() + " tidak menemukan lokasi setup yang valid.");
+        return false;
     }
 
     // ── Geometri papan ────────────────────────────────────────────────────
@@ -359,6 +450,53 @@ public class RealGUIBridge implements GUIBridge {
     }
 
     @Override
+    public boolean isCurrentPlayerBot() {
+        return engine != null && engine.isBotPlayer(current());
+    }
+
+    @Override
+    public void runCurrentBotTurn() {
+        if (!isCurrentPlayerBot()) {
+            return;
+        }
+
+        Player bot = current();
+        if (engine.getPhase() == TurnPhase.SETUP) {
+            autoPlaceInitialSettlementForBot(bot);
+            return;
+        }
+
+        if (engine.getPhase() != TurnPhase.ROLL_DICE) {
+            return;
+        }
+
+        previousPlayerName = bot.getName();
+        BotSnapshot before = snapshotBot(bot);
+        engine.runBotTurnIfNeeded();
+        BotSnapshot after = snapshotBot(bot);
+
+        addLog("Bot " + bot.getName() + " melempar dadu " + engine.getLastRoll() + ".");
+        if (engine.getLastRoll() == GameEngine.ROBBER_ROLL) {
+            addLog("Bot " + bot.getName() + " memproses discard dan memindahkan Nimon Ungu otomatis.");
+        }
+        addBotDeltaLog(bot, before, after);
+        if (engine.getPhase() == TurnPhase.GAME_OVER) {
+            Player winner = engine.getWinner();
+            if (winner != null) {
+                addLog(winner.getName() + " memenangkan permainan!");
+            }
+        } else {
+            turnNumber++;
+            addLog("Giliran berpindah ke " + current().getName() + ".");
+        }
+    }
+
+    @Override
+    public int getLastRoll() {
+        return engine == null ? 0 : engine.getLastRoll();
+    }
+
+    @Override
     public int getRemainingTimerSeconds() {
         if (engine == null) return 0;
         long millis = engine.getTurnManager().getRemainingTimeMillis();
@@ -382,6 +520,7 @@ public class RealGUIBridge implements GUIBridge {
     }
 
     private void afterRoll(int total) {
+        AudioEngine.getInstance().playSfx(SfxEvent.DICE_ROLL);
         addLog(current().getName() + " melempar dadu " + total + ".");
         if (total == GameEngine.ROBBER_ROLL) {
             pendingRobberCoord = null;
@@ -511,6 +650,7 @@ public class RealGUIBridge implements GUIBridge {
             try {
                 String placer = current().getName();
                 engine.placeInitialSettlement(pendingSetupIntersection, path);
+                AudioEngine.getInstance().playSfx(SfxEvent.BUILD);
                 addLog(placer + " menempatkan Pos Pantau & Pipa awal.");
                 pendingSetupIntersection = null;
                 if (engine.getPhase() != TurnPhase.SETUP) {
@@ -527,6 +667,7 @@ public class RealGUIBridge implements GUIBridge {
         try {
             engine.buildPipe(path);
             engine.updateStandings();
+            AudioEngine.getInstance().playSfx(SfxEvent.BUILD);
             addLog(current().getName() + " membangun Pipa Transportasi.");
         } catch (RuntimeException ex) {
             addLog("Gagal membangun Pipa: " + ex.getMessage());
@@ -547,6 +688,7 @@ public class RealGUIBridge implements GUIBridge {
         try {
             engine.buildSettlement(inter);
             engine.updateStandings();
+            AudioEngine.getInstance().playSfx(SfxEvent.BUILD);
             addLog(current().getName() + " membangun Pos Pantau.");
         } catch (RuntimeException ex) {
             addLog("Gagal membangun Pos Pantau: " + ex.getMessage());
@@ -560,6 +702,7 @@ public class RealGUIBridge implements GUIBridge {
         try {
             engine.upgradeToLab(geomInter.get(intersectionIndex));
             engine.updateStandings();
+            AudioEngine.getInstance().playSfx(SfxEvent.BUILD);
             addLog(current().getName() + " meningkatkan Pos Pantau menjadi Laboratorium.");
         } catch (RuntimeException ex) {
             addLog("Gagal upgrade Laboratorium: " + ex.getMessage());
@@ -990,6 +1133,59 @@ public class RealGUIBridge implements GUIBridge {
             if (adj.getPipe() != null && adj.getPipe().getOwner() == player) return true;
         }
         return false;
+    }
+
+    private record BotSnapshot(
+        Map<String, Integer> resources,
+        int pipes,
+        int watchPosts,
+        int labs,
+        int cards,
+        int score
+    ) {}
+
+    private BotSnapshot snapshotBot(Player bot) {
+        return new BotSnapshot(
+            resourceMap(bot),
+            countPipes(bot),
+            countBuildings(bot, "Watch Post"),
+            countBuildings(bot, "Laboratorium"),
+            handOf(bot).size(),
+            engine.getScore(bot)
+        );
+    }
+
+    private void addBotDeltaLog(Player bot, BotSnapshot before, BotSnapshot after) {
+        List<String> changes = new ArrayList<>();
+        addDelta(changes, "Pipa", before.pipes(), after.pipes());
+        addDelta(changes, "Pos", before.watchPosts(), after.watchPosts());
+        addDelta(changes, "Lab", before.labs(), after.labs());
+        addDelta(changes, "Kartu", before.cards(), after.cards());
+        addDelta(changes, "VP", before.score(), after.score());
+
+        for (String key : before.resources().keySet()) {
+            int delta = after.resources().getOrDefault(key, 0) - before.resources().getOrDefault(key, 0);
+            if (delta != 0) {
+                changes.add(key + " " + signed(delta));
+            }
+        }
+
+        if (changes.isEmpty()) {
+            addLog("Bot " + bot.getName() + " tidak melakukan aksi tambahan.");
+        } else {
+            addLog("Aktivitas bot " + bot.getName() + ": " + String.join(", ", changes) + ".");
+        }
+    }
+
+    private void addDelta(List<String> changes, String label, int before, int after) {
+        int delta = after - before;
+        if (delta != 0) {
+            changes.add(label + " " + signed(delta));
+        }
+    }
+
+    private String signed(int delta) {
+        return delta > 0 ? "+" + delta : String.valueOf(delta);
     }
 
     // ── Player / resource helpers ────────────────────────────────────────
