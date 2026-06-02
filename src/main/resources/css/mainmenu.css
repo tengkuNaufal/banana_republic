@@ -253,3 +253,54 @@
     -fx-background-radius: 2px;
     -fx-padding: 8px 14px;
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   AUDIO SETTINGS
+   ══════════════════════════════════════════════════════════════════════ */
+.mm-audio-box {
+    -fx-background-color: rgba(6,13,26,0.64);
+    -fx-border-color: rgba(74,158,219,0.18);
+    -fx-border-width: 1px;
+    -fx-border-radius: 3px;
+    -fx-background-radius: 3px;
+    -fx-padding: 10px 12px;
+}
+
+.mm-audio-title {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 11px;
+    -fx-font-weight: 800;
+    -fx-text-fill: rgba(232,196,42,0.92);
+}
+
+.mm-audio-label,
+.mm-audio-value {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 10px;
+    -fx-font-weight: 700;
+    -fx-text-fill: rgba(207,231,255,0.82);
+}
+
+.mm-audio-value {
+    -fx-text-fill: rgba(232,196,42,0.88);
+}
+
+.mm-audio-check {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 10px;
+    -fx-text-fill: rgba(160,185,220,0.78);
+}
+
+.mm-audio-slider .track {
+    -fx-background-color: rgba(74,158,219,0.22);
+    -fx-background-radius: 4;
+    -fx-pref-height: 4;
+}
+
+.mm-audio-slider .thumb {
+    -fx-background-color: #E8C42A;
+    -fx-background-radius: 8;
+    -fx-pref-width: 12px;
+    -fx-pref-height: 12px;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.42), 8, 0.3, 0, 0);
+}
