@@ -20,14 +20,17 @@ import org.banana_republic.gui.dto.IntersectionRenderDTO;
 import org.banana_republic.gui.dto.PathRenderDTO;
 import org.banana_republic.gui.dto.PlayerSummaryDTO;
 import org.banana_republic.gui.dto.TileRenderDTO;
+import org.banana_republic.gui.dto.TradeResultDTO;
 import org.banana_republic.gui.scene.SceneManager;
 
+import javafx.animation.FadeTransition;
 import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
 import javafx.animation.ScaleTransition;
 import javafx.animation.Timeline;
-import javafx.animation.FadeTransition;
+import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
+import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
 import javafx.scene.control.Label;
@@ -76,6 +79,11 @@ public class GameController {
 
     // Bank status — jumlah resource tiap tipe yang tersisa di Bank
     private final Map<String, Label> bankCountLabels = new LinkedHashMap<>();
+
+    // Node-node sumber/tujuan animasi trade (posisi diukur saat trade berhasil).
+    private final Map<String, javafx.scene.Node> resourceCardNodes = new LinkedHashMap<>(); // kartu resource pemain (bottom bar)
+    private final Map<String, javafx.scene.Node> bankCellNodes      = new LinkedHashMap<>(); // sel resource bank (sidebar)
+    private final Map<String, javafx.scene.Node> playerCardNodes    = new HashMap<>();       // kartu ringkasan pemain (per nama)
 
     // Bottom bar — resource counts (keyed by resource type string)
     private final Map<String, Label> resourceCountLabels = new LinkedHashMap<>();
@@ -553,6 +561,7 @@ public class GameController {
         String[] types  = {"WOOD", "BRICK", "WHEAT", "IRON", "BANANA"};
         String[] labels = {"WOOD", "BRICK", "WHEAT", "ORE",  "BANANA"};
         bankCountLabels.clear();
+        bankCellNodes.clear();
         Map<String, Integer> bank = bridge.getBankResources();
         for (int i = 0; i < types.length; i++) {
             int count = bank.getOrDefault(types[i], 0);
@@ -567,6 +576,7 @@ public class GameController {
             cell.setAlignment(Pos.CENTER);
             HBox.setHgrow(cell, Priority.ALWAYS);
             cell.setMaxWidth(Double.MAX_VALUE);
+            bankCellNodes.put(types[i], cell);
             row.getChildren().add(cell);
         }
 
@@ -587,8 +597,11 @@ public class GameController {
 
     private void populatePlayerCards(GameStateDTO state) {
         playerCardsBox.getChildren().clear();
+        playerCardNodes.clear();
         for (PlayerSummaryDTO player : state.players()) {
-            playerCardsBox.getChildren().add(buildPlayerCard(player));
+            VBox card = buildPlayerCard(player);
+            playerCardNodes.put(player.name(), card);
+            playerCardsBox.getChildren().add(card);
         }
     }
 
@@ -705,11 +718,14 @@ public class GameController {
         String[] labels = {"WOOD", "BRICK", "WHEAT", "ORE",  "BANANA"};
         resourceCountLabels.clear();
 
+        resourceCardNodes.clear();
         for (int i = 0; i < types.length; i++) {
             int count = active.resources().getOrDefault(types[i], 0);
             Label countLabel = new Label(String.valueOf(count));
             resourceCountLabels.put(types[i], countLabel);
-            bar.getChildren().add(buildResourceCard(types[i], labels[i], count, countLabel));
+            StackPane card = buildResourceCard(types[i], labels[i], count, countLabel);
+            resourceCardNodes.put(types[i], card);
+            bar.getChildren().add(card);
         }
         return bar;
     }
@@ -970,9 +986,12 @@ public class GameController {
     }
 
     private void openTradeDialog() {
-        TradeController dialog = new TradeController(bridge, submitted -> {
+        TradeController dialog = new TradeController(bridge, result -> {
             root.getChildren().remove(root.getChildren().size() - 1);
-            if (submitted) refreshUI();
+            if (result != null) {
+                animateTradeCards(result);
+                refreshUI();
+            }
         });
         root.getChildren().add(dialog.getOverlay());
     }
@@ -1043,6 +1062,89 @@ public class GameController {
 
         backdrop.getChildren().add(card);
         root.getChildren().add(backdrop);
+    }
+
+    private static final String[] ANIM_TYPES = {"WOOD", "BRICK", "WHEAT", "IRON", "BANANA"};
+    private static final int    MAX_CARDS_PER_TYPE = 4;
+    private static final double FLY_W = 38, FLY_H = 52;
+
+    private void animateTradeCards(TradeResultDTO result) {
+        if (result == null) return;
+        for (String key : ANIM_TYPES) {
+            int received = result.received().getOrDefault(key, 0);
+            int given    = result.given().getOrDefault(key, 0);
+            Point2D playerPt = centerInRoot(resourceCardNodes.get(key));
+            Point2D otherPt  = tradePartnerPoint(result, key);
+            // Diterima: lawan/bank → deck pemain.
+            flyCards(key, received, otherPt, playerPt);
+            // Diberikan: deck pemain → lawan/bank.
+            flyCards(key, given, playerPt, otherPt);
+        }
+    }
+
+    // Titik sumber/tujuan di sisi lawan transaksi: bank (maritime) atau kartu pemain lawan.
+    private Point2D tradePartnerPoint(TradeResultDTO result, String key) {
+        if (result.maritime()) {
+            return centerInRoot(bankCellNodes.get(key));
+        }
+        Point2D p = centerInRoot(playerCardNodes.get(result.targetName()));
+        return p != null ? p : centerInRoot(bankCellNodes.get(key));
+    }
+
+    // Pusat sebuah node dalam koordinat lokal `root`. null bila node tidak ada/belum tampil.
+    private Point2D centerInRoot(javafx.scene.Node node) {
+        if (node == null || node.getScene() == null) return null;
+        Bounds b = node.localToScene(node.getBoundsInLocal());
+        return root.sceneToLocal(b.getMinX() + b.getWidth() / 2.0,
+                                 b.getMinY() + b.getHeight() / 2.0);
+    }
+
+    private void flyCards(String key, int amount, Point2D from, Point2D to) {
+        if (amount <= 0 || from == null || to == null) return;
+        Image img = cardImages.get(key);
+        if (img == null) return;
+        int count = Math.min(amount, MAX_CARDS_PER_TYPE);
+        for (int i = 0; i < count; i++) {
+            flyOneCard(img, from, to, i * 90);
+        }
+    }
+
+    private void flyOneCard(Image img, Point2D from, Point2D to, int delayMs) {
+        ImageView iv = new ImageView(img);
+        iv.setFitWidth(FLY_W);
+        iv.setFitHeight(FLY_H);
+        iv.setPreserveRatio(false);
+        iv.setManaged(false);
+        iv.setMouseTransparent(true);
+        iv.setEffect(new javafx.scene.effect.DropShadow(10, Color.rgb(0, 0, 0, 0.55)));
+        iv.relocate(from.getX() - FLY_W / 2.0, from.getY() - FLY_H / 2.0);
+        iv.setOpacity(0);
+        root.getChildren().add(iv);
+
+        javafx.animation.TranslateTransition move =
+            new javafx.animation.TranslateTransition(Duration.millis(640), iv);
+        move.setFromX(0);
+        move.setFromY(0);
+        move.setToX(to.getX() - from.getX());
+        move.setToY(to.getY() - from.getY());
+        move.setInterpolator(javafx.animation.Interpolator.EASE_BOTH);
+
+        javafx.animation.FadeTransition fadeIn =
+            new javafx.animation.FadeTransition(Duration.millis(150), iv);
+        fadeIn.setFromValue(0);
+        fadeIn.setToValue(1);
+
+        javafx.animation.FadeTransition fadeOut =
+            new javafx.animation.FadeTransition(Duration.millis(200), iv);
+        fadeOut.setFromValue(1);
+        fadeOut.setToValue(0);
+        fadeOut.setDelay(Duration.millis(440));
+
+        javafx.animation.ParallelTransition pt =
+            new javafx.animation.ParallelTransition(move, fadeIn, fadeOut);
+        pt.setDelay(Duration.millis(delayMs));
+        pt.setOnFinished(e -> root.getChildren().remove(iv));
+        pt.play();
     }
 
     private void saveGameShortcut() {

@@ -64,10 +64,10 @@ public class PlacementManager {
             }
         }
 
-        state.getCurrentPlayer().removeResource(ResourceType.WOOD, 1);
-        state.getCurrentPlayer().removeResource(ResourceType.BRICK, 1);
-        state.getCurrentPlayer().removeResource(ResourceType.BANANA, 1);
-        state.getCurrentPlayer().removeResource(ResourceType.WHEAT, 1);
+        chargeToBank(state, ResourceType.WOOD, 1);
+        chargeToBank(state, ResourceType.BRICK, 1);
+        chargeToBank(state, ResourceType.BANANA, 1);
+        chargeToBank(state, ResourceType.WHEAT, 1);
 
         selectedIntersect.setBuilding(new WatchPost(state.getCurrentPlayer()));
 
@@ -112,8 +112,8 @@ public class PlacementManager {
             }
         }
 
-        state.getCurrentPlayer().removeResource(ResourceType.IRON, 3);
-        state.getCurrentPlayer().removeResource(ResourceType.WHEAT, 2);
+        chargeToBank(state, ResourceType.WHEAT, 2);
+        chargeToBank(state, ResourceType.IRON, 3);
 
         selectedIntersect.setBuilding(new Laboratorium(state.getCurrentPlayer()));
 
@@ -146,9 +146,14 @@ public class PlacementManager {
             throw new IllegalArgumentException("Not enough resources to build pipe");
         }
 
-        state.getCurrentPlayer().removeResource(ResourceType.WOOD, 1);
-        state.getCurrentPlayer().removeResource(ResourceType.BRICK, 1);
+        chargeToBank(state, ResourceType.WOOD, 1);
+        chargeToBank(state, ResourceType.BRICK, 1);
 
         selectedPath.setPipe(new TransportPipe(state.getCurrentPlayer()));
+    }
+
+    private void chargeToBank(GameState state, ResourceType type, int amount){
+        state.getCurrentPlayer().removeResource(type, amount);
+        state.getBank().returnResource(type, amount);
     }
 }

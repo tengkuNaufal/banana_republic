@@ -1,38 +1,47 @@
 package org.banana_republic.gui.controller;
 
-import javafx.animation.FadeTransition;
-import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
-import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
-import javafx.scene.layout.*;
-import javafx.scene.shape.Rectangle;
-import javafx.scene.paint.Color;
-import javafx.scene.shape.Circle;
-import javafx.util.Duration;
-
-import org.banana_republic.gui.bridge.GUIBridge;
-import org.banana_republic.gui.dto.TradeOfferDTO;
-import org.banana_republic.gui.dto.TradePlayerDTO;
-import org.banana_republic.gui.dto.TradeStateDTO;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import org.banana_republic.gui.bridge.GUIBridge;
+import org.banana_republic.gui.dto.TradeOfferDTO;
+import org.banana_republic.gui.dto.TradePlayerDTO;
+import org.banana_republic.gui.dto.TradeResultDTO;
+import org.banana_republic.gui.dto.TradeStateDTO;
+
+import javafx.animation.FadeTransition;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
+import javafx.scene.shape.Rectangle;
+import javafx.util.Duration;
+
 public class TradeController {
 
     private static final String[] RES_KEYS   = {"WOOD", "BRICK", "WHEAT", "IRON", "BANANA"};
     private static final String[] RES_LABELS = {"WOOD", "BRICK", "WHEAT", "ORE",  "BANANA"};
 
-    private final GUIBridge         bridge;
-    private final Consumer<Boolean> onClose;
+    private final GUIBridge                 bridge;
+    private final Consumer<TradeResultDTO>  onClose;
 
     private final StackPane overlay;
+
+    // Ringkasan trade yang berhasil — diteruskan ke onClose saat dismiss(true) agar
+    // GameController bisa menganimasikan perpindahan kartu. null = trade tidak terjadi.
+    private TradeResultDTO pendingResult;
 
     // ── Tab state ─────────────────────────────────────────────────────────
     private boolean isDomestic = true;
@@ -75,7 +84,7 @@ public class TradeController {
     private ImageView bannerDomestic;
     private ImageView bannerMaritime;
 
-    public TradeController(GUIBridge bridge, Consumer<Boolean> onClose) {
+    public TradeController(GUIBridge bridge, Consumer<TradeResultDTO> onClose) {
         this.bridge     = bridge;
         this.onClose    = onClose;
         this.tradeState = bridge.getTradeState();
@@ -953,6 +962,15 @@ public class TradeController {
                 // Eksekusi trade ke backend SAAT diterima (sebelumnya tak pernah dijalankan
                 // sehingga resource tidak berubah meski UI menampilkan sukses).
                 boolean ok = bridge.submitTrade(acceptedOffer);
+                if (ok) {
+                    // acceptedOffer berorientasi dari sudut pandang pemain aktif:
+                    // offered = diberikan pemain aktif, requested = diterima pemain aktif.
+                    pendingResult = new TradeResultDTO(
+                        new LinkedHashMap<>(acceptedOffer.offered()),
+                        new LinkedHashMap<>(acceptedOffer.requested()),
+                        false,
+                        acceptedOffer.targetPlayer());
+                }
                 showResultBanner(ok ? "✅" : "⚠️",
                     ok ? "Trade Accepted!" : "Trade Failed",
                     () -> dismiss(ok));
@@ -1049,8 +1067,12 @@ public class TradeController {
         String giveKey = getCurrentMaritimeGiveKey();
         Map<String, Integer> offered   = Map.of(giveKey, giveAmounts.get(giveKey));
         Map<String, Integer> requested = Map.of(maritimeReceiveKey, 1);
-        bridge.submitTrade(new TradeOfferDTO(offered, requested, null));
-        dismiss(true);
+        boolean ok = bridge.submitTrade(new TradeOfferDTO(offered, requested, null));
+        if (ok) {
+            pendingResult = new TradeResultDTO(
+                new LinkedHashMap<>(offered), new LinkedHashMap<>(requested), true, null);
+        }
+        dismiss(ok);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────
@@ -1142,9 +1164,10 @@ public class TradeController {
     }
 
     private void dismiss(boolean submitted) {
+        TradeResultDTO result = submitted ? pendingResult : null;
         FadeTransition ft = new FadeTransition(Duration.millis(140), overlay);
         ft.setToValue(0);
-        ft.setOnFinished(e -> onClose.accept(submitted));
+        ft.setOnFinished(e -> onClose.accept(result));
         ft.play();
     }
 }
