@@ -90,17 +90,15 @@ public class ExperimentCardsDialogController {
         cancel.getStyleClass().add("dlg-btn-ghost");
         cancel.setOnMouseClicked(e -> closeDialog.run());
 
-        // Tombol beli/buat Kartu Temuan baru — biaya 1 Pisang + 1 Bijih + 1 Gandum.
-        Label buyButton = new Label("＋  BELI KARTU (1 Pisang, 1 Bijih, 1 Gandum)");
-        buyButton.getStyleClass().add("dlg-btn-ghost");
-        buyButton.setOnMouseClicked(e -> buyCard());
+        // Pembelian Kartu Temuan dipindahkan ke tombol di panel bawah (sebaris dengan
+        // tombol bangunan), sehingga dialog ini fokus untuk memainkan kartu di tangan.
 
         playButton = new Label("▶  MAINKAN KARTU TERPILIH");
         playButton.getStyleClass().add("dlg-btn-primary");
         playButton.setDisable(true);
         playButton.setOnMouseClicked(e -> playSelectedCard());
 
-        footer.getChildren().addAll(errorLabel, spacer(), buyButton, cancel, playButton);
+        footer.getChildren().addAll(errorLabel, spacer(), cancel, playButton);
 
         modal.getChildren().addAll(header, scroll, footer);
         StackPane.setAlignment(modal, Pos.CENTER);
@@ -193,21 +191,6 @@ public class ExperimentCardsDialogController {
             bridge.playExperimentCard(selected.handIndex());
             closeDialog.run();
             afterAction.run();
-        } catch (RuntimeException ex) {
-            errorLabel.setText(ex.getMessage());
-        }
-    }
-
-    private void buyCard() {
-        try {
-            bridge.buyExperimentCard();
-            // Sinkronkan resource bar / bank di layar belakang, lalu segarkan daftar kartu.
-            afterAction.run();
-            selectedIndex = -1;
-            playButton.setDisable(true);
-            cards = bridge.getExperimentCards();
-            populateCards();
-            errorLabel.setText("");
         } catch (RuntimeException ex) {
             errorLabel.setText(ex.getMessage());
         }

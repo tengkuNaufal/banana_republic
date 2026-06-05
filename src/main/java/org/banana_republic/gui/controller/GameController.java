@@ -98,6 +98,9 @@ public class GameController {
     // ── Timer Timeline — berjalan di JavaFX thread, polling bridge ───────
     private Timeline timerTimeline;
 
+    // ── Hamburger menu (pojok kiri atas) ─────────────────────────────────
+    private VBox menuPanel;   // panel pilihan Save/Settings/Exit yang muncul saat hamburger diklik
+
     // ── Dice stepper values (1–6 each) ────────────────────────────────────
     // Dipakai manual roll — disimpan sebagai field agar bisa dibaca saat ROLL ditekan
     private int dieVal1 = 1;
@@ -138,6 +141,58 @@ public class GameController {
         gamePane.setCenter(buildBoardArea(cachedState));
         gamePane.setRight(buildRightPanel(cachedState));
         gamePane.setBottom(buildBottomBar(cachedState));
+        root.getChildren().add(buildHamburgerMenu());
+    }
+
+    // ── Hamburger menu ────────────────────────────────────────────────────
+    // Tombol hamburger di pojok kiri atas. Saat diklik memunculkan pilihan
+    // Save, Settings, dan Exit — menjaga panel bawah tetap ringkas.
+
+    private VBox buildHamburgerMenu() {
+        VBox container = new VBox(6);
+        container.setAlignment(Pos.TOP_LEFT);
+        container.setPickOnBounds(false);   // area kosong tidak menghalangi klik papan
+        // Jangan biarkan StackPane meregangkan container selebar layar — biar pas isi.
+        container.setMaxWidth(Region.USE_PREF_SIZE);
+        container.setMaxHeight(Region.USE_PREF_SIZE);
+        StackPane.setAlignment(container, Pos.TOP_LEFT);
+        StackPane.setMargin(container, new Insets(12, 0, 0, 12));
+
+        Label hamburger = new Label("☰");
+        hamburger.getStyleClass().add("gm-hamburger-btn");
+
+        menuPanel = new VBox(2);
+        menuPanel.getStyleClass().add("gm-hamburger-menu");
+        menuPanel.setMaxWidth(Region.USE_PREF_SIZE);   // lebar mengikuti item terlebar saja
+        menuPanel.setVisible(false);
+        menuPanel.setManaged(false);
+        menuPanel.getChildren().addAll(
+            hamburgerMenuItem("💾", "Save", this::saveGameShortcut),
+            hamburgerMenuItem("⚙", "Settings", this::showSettingsPluginsDialog),
+            hamburgerMenuItem("⎋", "Exit", this::showExitGameDialog)
+        );
+
+        hamburger.setOnMouseClicked(e -> setHamburgerMenuOpen(!menuPanel.isVisible()));
+
+        container.getChildren().addAll(hamburger, menuPanel);
+        return container;
+    }
+
+    private Label hamburgerMenuItem(String icon, String text, Runnable action) {
+        Label item = new Label(icon + "  " + text);
+        item.getStyleClass().add("gm-hamburger-item");
+        item.setMaxWidth(Double.MAX_VALUE);   // isi lebar panel (panel sendiri sudah ringkas)
+        item.setOnMouseClicked(e -> {
+            setHamburgerMenuOpen(false);
+            if (action != null) action.run();
+        });
+        return item;
+    }
+
+    private void setHamburgerMenuOpen(boolean open) {
+        if (menuPanel == null) return;
+        menuPanel.setVisible(open);
+        menuPanel.setManaged(open);
     }
 
     // ── State refresh — called after any action that changes game state ──
@@ -823,7 +878,12 @@ public class GameController {
         applyBuildBtnStyle(btnPost, false);
         applyBuildBtnStyle(btnLab,  false);
 
-        HBox buildBtns = new HBox(6, btnPipe, btnPost, btnLab);
+        // Tombol beli Kartu Temuan — diletakkan sebaris dengan tombol bangunan.
+        Label btnBuyCard = new Label("🃏 Card");
+        btnBuyCard.getStyleClass().add("gm-btn-build");
+        btnBuyCard.setOnMouseClicked(e -> buyExperimentCardShortcut());
+
+        HBox buildBtns = new HBox(6, btnPipe, btnPost, btnLab, btnBuyCard);
         buildBtns.setAlignment(Pos.CENTER);
 
         VBox buildGroup = new VBox(4, buildLabel, buildBtns);
@@ -836,16 +896,15 @@ public class GameController {
         HBox iconBtns = new HBox(8);
         iconBtns.setAlignment(Pos.CENTER);
 
+        // Save, Settings, dan Exit dipindahkan ke menu hamburger di pojok kiri atas
+        // agar panel bawah tidak terlalu penuh.
         iconBtns.getChildren().addAll(
             iconButton("⇄",  "Trade", () -> {
                 if ("TRADE_BUILD".equals(bridge.getTurnPhase())) openTradeDialog();
             }),
             iconButton("🃏", "Cards", () -> SceneManager.getInstance().showExperimentCardsDialog(this::refreshAfterDialogAction)),
             iconButton("📋", "Cost", this::showCostReference),
-            iconButton("💾", "Save", this::saveGameShortcut),
-            iconButton("⚙",  "Settings", this::showSettingsPluginsDialog),
-            iconButton("🏆", "Declare", () -> SceneManager.getInstance().showVictoryDeclaration()),
-            iconButton("⎋", "Exit", this::showExitGameDialog)
+            iconButton("🏆", "Declare", () -> SceneManager.getInstance().showVictoryDeclaration())
         );
 
         box.getChildren().addAll(buildGroup, divider, iconBtns);
@@ -892,6 +951,18 @@ public class GameController {
 
     private void showSettingsPluginsDialog() {
         new SettingsPluginsDialogController(bridge).show(SceneManager.getInstance().getStage());
+    }
+
+    // Beli Kartu Temuan langsung dari panel bawah (biaya 1 Pisang, 1 Bijih, 1 Gandum).
+    private void buyExperimentCardShortcut() {
+        if (!"TRADE_BUILD".equals(bridge.getTurnPhase())) return;
+        try {
+            bridge.buyExperimentCard();
+            refreshUI();
+            showBoardToast("Kartu Temuan dibeli", false);
+        } catch (RuntimeException ex) {
+            showBoardToast(ex.getMessage(), true);
+        }
     }
 
     // ── Cost reference ────────────────────────────────────────────────────
