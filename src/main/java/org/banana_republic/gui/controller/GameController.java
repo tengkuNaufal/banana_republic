@@ -681,6 +681,7 @@ public class GameController {
         for (String entry : entries) {
             Label l = new Label("• " + entry);
             l.getStyleClass().add("gm-log-entry");
+            l.getStyleClass().add(logEntryStyle(entry));
             l.setMaxWidth(242);
             logEntryBox.getChildren().add(l);
         }
@@ -688,6 +689,42 @@ public class GameController {
 
     private void refreshLogbook(GameStateDTO state) {
         populateLogbook(state.logbook());
+    }
+
+    private String logEntryStyle(String entry) {
+        String text = entry == null ? "" : entry.toLowerCase();
+        if (text.contains("gagal") || text.contains("failed") || text.contains("habis")) {
+            return "gm-log-entry-danger";
+        }
+        if (text.contains("menang") || text.contains("kemenangan") || text.contains("win game")) {
+            return "gm-log-entry-victory";
+        }
+        if (text.contains("dadu") || text.contains("rolled")) {
+            return "gm-log-entry-roll";
+        }
+        if (text.contains("produksi") || text.contains("resource awal") || text.contains("received")
+                || text.contains("menerima")) {
+            return "gm-log-entry-resource";
+        }
+        if (text.contains("membangun") || text.contains("menempatkan") || text.contains("upgrade")
+                || text.contains("laboratorium") || text.contains("built")) {
+            return "gm-log-entry-build";
+        }
+        if (text.contains("perdagangan") || text.contains("trade")) {
+            return "gm-log-entry-trade";
+        }
+        if (text.contains("kartu") || text.contains("card") || text.contains("plugin")) {
+            return "gm-log-entry-card";
+        }
+        if (text.contains("nimon") || text.contains("mencuri") || text.contains("steal")
+                || text.contains("stole") || text.contains("membuang") || text.contains("discard")) {
+            return "gm-log-entry-event";
+        }
+        if (text.contains("disimpan") || text.contains("dimuat") || text.contains("save")
+                || text.contains("load") || text.contains("map")) {
+            return "gm-log-entry-system";
+        }
+        return "gm-log-entry-default";
     }
 
     // ── Bottom bar ────────────────────────────────────────────────────────
@@ -990,8 +1027,8 @@ public class GameController {
             root.getChildren().remove(root.getChildren().size() - 1);
             if (result != null) {
                 animateTradeCards(result);
-                refreshUI();
             }
+            refreshUI();
         });
         root.getChildren().add(dialog.getOverlay());
     }

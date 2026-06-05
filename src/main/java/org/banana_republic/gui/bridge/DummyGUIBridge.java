@@ -378,11 +378,13 @@ public class DummyGUIBridge implements GUIBridge {
     @Override
     public void moveRobber(int coordX, int coordY) {
         System.out.println("[DummyGUIBridge] moveRobber to (" + coordX + "," + coordY + ")");
+        addLog(DUMMY_NAMES[activePlayerIndex] + " moved Nimon Ungu to (" + coordX + ", " + coordY + ").");
     }
 
     @Override
     public void buyExperimentCard() {
         System.out.println("[DummyGUIBridge] buyExperimentCard");
+        addLog(DUMMY_NAMES[activePlayerIndex] + " bought a Dr. Neroifa discovery card.");
     }
 
     @Override
@@ -479,6 +481,14 @@ public class DummyGUIBridge implements GUIBridge {
     public boolean submitTrade(TradeOfferDTO offer) {
         System.out.println("[DummyGUIBridge] submitTrade: offered=" + offer.offered()
             + " requested=" + offer.requested() + " target=" + offer.targetPlayer());
+        if (offer.targetPlayer() == null || offer.targetPlayer().isBlank()) {
+            addLog(DUMMY_NAMES[activePlayerIndex] + " traded with the bank: "
+                + resourceSummary(offer.offered()) + " -> " + resourceSummary(offer.requested()) + ".");
+        } else {
+            addLog(DUMMY_NAMES[activePlayerIndex] + " traded with " + offer.targetPlayer()
+                + ": gave " + resourceSummary(offer.offered())
+                + ", received " + resourceSummary(offer.requested()) + ".");
+        }
         return true;
     }
 
@@ -492,6 +502,16 @@ public class DummyGUIBridge implements GUIBridge {
     public boolean respondToOffer(TradeResponseDTO response) {
         System.out.println("[DummyGUIBridge] respondToOffer: action=" + response.action()
             + " counter=" + response.counterOffer() + " request=" + response.counterRequest());
+        String action = response.action();
+        if ("REJECT".equalsIgnoreCase(action)) {
+            addLog("Trade offer rejected.");
+        } else if ("ACCEPT".equalsIgnoreCase(action)) {
+            addLog("Trade offer accepted.");
+        } else if ("COUNTER".equalsIgnoreCase(action)) {
+            addLog("Trade counter offer sent.");
+        } else {
+            addLog("Trade response: " + action + ".");
+        }
         return true;
     }
 
@@ -515,6 +535,7 @@ public class DummyGUIBridge implements GUIBridge {
             "Loaded"
         );
         loadedPlugins.add(status);
+        addLog("Card plugin loaded: " + status.fileName() + " (" + status.loadedCardCount() + " cards).");
         return status;
     }
 
@@ -530,6 +551,7 @@ public class DummyGUIBridge implements GUIBridge {
         } catch (IOException e) {
             throw new IllegalStateException("Failed to save current game", e);
         }
+        addLog("Game saved to " + path.getFileName() + ".");
         return path.toString();
     }
 
@@ -545,6 +567,7 @@ public class DummyGUIBridge implements GUIBridge {
         } catch (IOException e) {
             throw new IllegalStateException("Failed to load saved game", e);
         }
+        addLog("Game loaded from " + path.getFileName() + ".");
         return path.toString();
     }
 
@@ -562,6 +585,7 @@ public class DummyGUIBridge implements GUIBridge {
     public void declareVictory() {
         System.out.println("[DummyGUIBridge] declareVictory");
         phase = "GAME_OVER";
+        addLog(DUMMY_NAMES[activePlayerIndex] + " declared victory.");
     }
 
     @Override
@@ -766,6 +790,18 @@ public class DummyGUIBridge implements GUIBridge {
             if (resources.getOrDefault(type, 0) > 0) return type;
         }
         return null;
+    }
+
+    private String resourceSummary(Map<String, Integer> resources) {
+        if (resources == null || resources.isEmpty()) return "-";
+        List<String> parts = new ArrayList<>();
+        for (String type : List.of("WOOD", "BRICK", "WHEAT", "IRON", "BANANA")) {
+            int amount = resources.getOrDefault(type, 0);
+            if (amount > 0) {
+                parts.add(amount + " " + type);
+            }
+        }
+        return parts.isEmpty() ? "-" : String.join(", ", parts);
     }
 
     private void grantDummyProduction(int roll) {
