@@ -1466,9 +1466,40 @@ public class RealGUIBridge implements GUIBridge {
     }
 
     private void addLog(String entry) {
-        logbook.add(0, entry);
+        logbook.add(0, labelLogEntry(entry));
         while (logbook.size() > 12) {
             logbook.remove(logbook.size() - 1);
         }
+    }
+
+    private String labelLogEntry(String entry) {
+        String safe = entry == null ? "" : entry.trim();
+        if (safe.matches("^\\[[A-Z_]+\\].*")) {
+            return safe;
+        }
+        return "[" + logLabelOf(safe) + "] " + safe;
+    }
+
+    private String logLabelOf(String entry) {
+        String text = entry.toLowerCase();
+        if (text.contains("gagal") || text.contains("habis")) return "ERROR";
+        if (text.contains("menang") || text.contains("kemenangan")) return "VICTORY";
+        if (text.contains("perdagangan") || text.contains("counter offer")) return "TRADE";
+        if (text.contains("setup")) return "SETUP";
+        if (text.contains("dadu") || text.contains("melempar")) return "DICE";
+        if (text.contains("produksi") || text.contains("resource awal") || text.contains("menerima")) return "RESOURCE";
+        if (text.contains("plugin")) return "PLUGIN";
+        if (text.contains("membangun") || text.contains("menempatkan") || text.contains("laboratorium")
+                || text.contains("pipa") || text.contains("pos pantau")) return "BUILD";
+        if (text.contains("kartu") || text.contains("temuan")) return "CARD";
+        if (text.contains("nimon")) return "ROBBER";
+        if (text.contains("mencuri")) return "STEAL";
+        if (text.contains("membuang") || text.contains("discard")) return "DISCARD";
+        if (text.contains("disimpan") || text.contains("menyimpan")) return "SAVE";
+        if (text.contains("dimuat") || text.contains("memuat")) return "LOAD";
+        if (text.contains("map")) return "MAP";
+        if (text.contains("bot")) return "BOT";
+        if (text.contains("giliran")) return "TURN";
+        return "GAME";
     }
 }

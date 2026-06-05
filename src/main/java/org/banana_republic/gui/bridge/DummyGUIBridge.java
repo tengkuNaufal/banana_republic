@@ -815,9 +815,37 @@ public class DummyGUIBridge implements GUIBridge {
     }
 
     private void addLog(String entry) {
-        logbook.add(0, entry);
+        logbook.add(0, labelLogEntry(entry));
         while (logbook.size() > 12) {
             logbook.remove(logbook.size() - 1);
         }
+    }
+
+    private String labelLogEntry(String entry) {
+        String safe = entry == null ? "" : entry.trim();
+        if (safe.matches("^\\[[A-Z_]+\\].*")) {
+            return safe;
+        }
+        return "[" + logLabelOf(safe) + "] " + safe;
+    }
+
+    private String logLabelOf(String entry) {
+        String text = entry.toLowerCase();
+        if (text.contains("failed") || text.contains("gagal")) return "ERROR";
+        if (text.contains("victory") || text.contains("win")) return "VICTORY";
+        if (text.contains("trade")) return "TRADE";
+        if (text.contains("rolled")) return "DICE";
+        if (text.contains("received") || text.contains("granted") || text.contains("collected")) return "RESOURCE";
+        if (text.contains("plugin")) return "PLUGIN";
+        if (text.contains("built") || text.contains("upgraded") || text.contains("pipe")
+                || text.contains("post") || text.contains("lab")) return "BUILD";
+        if (text.contains("card")) return "CARD";
+        if (text.contains("nimon")) return "ROBBER";
+        if (text.contains("stole") || text.contains("steal")) return "STEAL";
+        if (text.contains("discard")) return "DISCARD";
+        if (text.contains("saved") || text.contains("save")) return "SAVE";
+        if (text.contains("loaded") || text.contains("load")) return "LOAD";
+        if (text.contains("turn passed")) return "TURN";
+        return "GAME";
     }
 }
