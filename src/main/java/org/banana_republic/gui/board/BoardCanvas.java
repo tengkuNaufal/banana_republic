@@ -155,12 +155,11 @@ public class BoardCanvas extends Canvas {
     // ── Tiles ────────────────────────────────────────────────────────────
 
     private void drawTiles(GraphicsContext gc) {
-        for (int i = 0; i < state.tiles().size(); i++) {
-            drawTile(gc, state.tiles().get(i), i);
-        }
+        var tiles = state.tiles();
+        for (int i = 0; i < tiles.size(); i++) drawTile(gc, tiles.get(i), i);
     }
 
-    private void drawTile(GraphicsContext gc, TileRenderDTO tile, int tileIndex) {
+    private void drawTile(GraphicsContext gc, TileRenderDTO tile, int index) {
         double px = tile.px(), py = tile.py();
         double[] xs = layout.hexCornersX(px, py);
         double[] ys = layout.hexCornersY(px, py);
@@ -196,7 +195,7 @@ public class BoardCanvas extends Canvas {
         gc.setLineWidth(1.2);
         gc.strokePolygon(xs, ys, 6);
 
-        drawRobberMoveHighlight(gc, tileIndex, xs, ys);
+        drawRobberMoveHighlight(gc, index, xs, ys);
         if (tile.token() > 0 && !tile.hasRobber()) drawToken(gc, px, py, tile.token());
         if (tile.hasRobber()) drawRobber(gc, px, py);
     }

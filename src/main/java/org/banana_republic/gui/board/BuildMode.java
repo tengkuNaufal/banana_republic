@@ -7,5 +7,5 @@ public enum BuildMode {
     PIPE,       // memilih path untuk membangun Pipa Transportasi
     WATCHPOST,  // memilih intersection untuk membangun Pos Pantau
     LAB,        // memilih intersection untuk upgrade Laboratorium
-    ROBBER      // memilih tile tujuan Nimon Ungu
+    ROBBER      // memilih petak (tile) tujuan Nimon Ungu setelah dadu 7
 }
