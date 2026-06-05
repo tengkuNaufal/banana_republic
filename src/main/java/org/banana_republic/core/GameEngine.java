@@ -161,6 +161,23 @@ public class GameEngine {
         }
     }
 
+    public synchronized void placeBotInitialSettlement() {
+        requirePhase(TurnPhase.SETUP);
+        Board board = state.getBoard();
+        for (Intersection intersection : board.getIntersections()) {
+            if (intersection.getBuilding() != null || violatesDistanceRule(intersection)) {
+                continue;
+            }
+            for (Path pipe : intersection.getAdjPath()) {
+                if (pipe.getPipe() == null) {
+                    placeInitialSettlement(intersection, pipe);
+                    return;
+                }
+            }
+        }
+        throw new IllegalStateException("no valid initial placement available for bot");
+    }
+
     private void grantInitialResources(Intersection intersection, Player player) {
         Bank bank = state.getBank();
         for (Tile tile : intersection.getAdjTiles()) {

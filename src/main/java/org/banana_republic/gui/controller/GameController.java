@@ -25,7 +25,6 @@ import org.banana_republic.gui.scene.SceneManager;
 
 import javafx.animation.FadeTransition;
 import javafx.animation.KeyFrame;
-import javafx.animation.PauseTransition;
 import javafx.animation.ScaleTransition;
 import javafx.animation.Timeline;
 import javafx.geometry.Bounds;
@@ -111,7 +110,6 @@ public class GameController {
 
     // ── State cache ──────────────────────────────────────────────────────
     private GameStateDTO cachedState;
-    private boolean botTurnScheduled;
 
     public GameController(GUIBridge bridge) {
         this.bridge = bridge;
@@ -128,6 +126,7 @@ public class GameController {
         build();
         refreshUI();   // sinkronkan state awal + aktifkan mode SETUP bila perlu
         startTimerTimeline();
+        processBotsIfNeeded();   // jika pemain aktif adalah bot, jalankan gilirannya otomatis
     }
 
     public StackPane getRoot() { return root; }
@@ -153,13 +152,18 @@ public class GameController {
         refreshPhaseArea(bridge.getTurnPhase());
         maybeAutoSetupMode();
         boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
-        scheduleBotTurnIfNeeded();
     }
 
     // Selama fase SETUP, masuk otomatis ke mode build yang tepat (Pos Pantau lalu Pipa)
     // sehingga pemain cukup mengklik titik lalu jalur — tanpa menekan tombol mode dulu.
     private void maybeAutoSetupMode() {
         if (!"SETUP".equals(bridge.getTurnPhase())) return;
+        if (bridge.isCurrentPlayerBot()) {
+            currentMode  = BuildMode.NONE;
+            validIndices = Collections.emptySet();
+            hoveredIndex = null;
+            return;
+        }
         Set<Integer> posts = bridge.getValidWatchPostIntersections();
         if (!posts.isEmpty()) {
             currentMode  = BuildMode.WATCHPOST;
@@ -183,153 +187,25 @@ public class GameController {
         if ("DISCARD".equals(phase)) {
             SceneManager.getInstance().showDiscardCardDialog(this::refreshAfterDialogAction);
         } else if ("ROBBER_MOVE".equals(phase)) {
-            enterRobberMoveMode();
+            enterRobberMode();
         }
     }
 
-    private void scheduleBotTurnIfNeeded() {
-        if (botTurnScheduled || !bridge.isCurrentPlayerBot()) {
-            return;
-        }
-
-        String phase = bridge.getTurnPhase();
-        if (!"SETUP".equals(phase) && !"ROLL_DICE".equals(phase)) {
-            return;
-        }
-
-        botTurnScheduled = true;
-        PauseTransition pause = new PauseTransition(Duration.millis("SETUP".equals(phase) ? 900 : 1300));
-        StackPane botOverlay = showBotActivityOverlay(phase);
-        pause.setOnFinished(e -> {
-            boolean fullTurn = "ROLL_DICE".equals(phase);
-            botTurnScheduled = fullTurn;
-            hideBotActivityOverlay(botOverlay);
-            bridge.runCurrentBotTurn();
-            if (fullTurn) {
-                showBotDicePopup(bridge.getLastRoll());
-            } else {
-                showBotSetupPopup();
-            }
-            refreshUI();
-
-            if ("GAME_OVER".equals(bridge.getTurnPhase())) {
-                botTurnScheduled = false;
-                SceneManager.getInstance().showGameResult();
-            } else if (fullTurn) {
-                PauseTransition resultPause = new PauseTransition(Duration.millis(1800));
-                resultPause.setOnFinished(done -> {
-                    botTurnScheduled = false;
-                    SceneManager.getInstance().showTurnTransition();
-                });
-                resultPause.play();
-            } else {
-                botTurnScheduled = false;
-                scheduleBotTurnIfNeeded();
-            }
-        });
-        pause.play();
+    private void enterRobberMode() {
+        currentMode  = BuildMode.ROBBER;
+        validIndices = validRobberTileIndices();
+        hoveredIndex = null;
+        showBoardToast("Pindahkan Nimon Ungu: klik petak tujuan.", false);
+        boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
     }
 
-    private StackPane showBotActivityOverlay(String phase) {
-        if (boardArea == null || cachedState == null) {
-            return null;
+    private Set<Integer> validRobberTileIndices() {
+        Set<Integer> valid = new HashSet<>();
+        List<TileRenderDTO> tiles = cachedState.tiles();
+        for (int i = 0; i < tiles.size(); i++) {
+            if (!tiles.get(i).hasRobber()) valid.add(i);
         }
-
-        String botName = cachedState.activePlayer().name();
-        Label icon = new Label("BOT");
-        icon.getStyleClass().add("gm-bot-activity-icon");
-        Label title = new Label("Bot " + botName);
-        title.getStyleClass().add("gm-bot-activity-title");
-        Label subtitle = new Label("SETUP".equals(phase)
-            ? "Choosing initial post and pipe..."
-            : "Rolling dice and planning actions...");
-        subtitle.getStyleClass().add("gm-bot-activity-subtitle");
-
-        VBox card = new VBox(8, icon, title, subtitle);
-        card.setAlignment(Pos.CENTER);
-        card.getStyleClass().add("gm-bot-activity-card");
-
-        StackPane overlay = new StackPane(card);
-        overlay.getStyleClass().add("gm-bot-activity-overlay");
-        overlay.setMouseTransparent(true);
-        overlay.setOpacity(0);
-        boardArea.getChildren().add(overlay);
-
-        FadeTransition fade = new FadeTransition(Duration.millis(220), overlay);
-        fade.setFromValue(0);
-        fade.setToValue(1);
-        fade.play();
-
-        ScaleTransition pulse = new ScaleTransition(Duration.millis(520), card);
-        pulse.setFromX(0.96);
-        pulse.setFromY(0.96);
-        pulse.setToX(1.02);
-        pulse.setToY(1.02);
-        pulse.setAutoReverse(true);
-        pulse.setCycleCount(4);
-        pulse.play();
-
-        return overlay;
-    }
-
-    private void hideBotActivityOverlay(StackPane overlay) {
-        if (overlay == null || boardArea == null) {
-            return;
-        }
-
-        FadeTransition fade = new FadeTransition(Duration.millis(180), overlay);
-        fade.setFromValue(overlay.getOpacity());
-        fade.setToValue(0);
-        fade.setOnFinished(e -> boardArea.getChildren().remove(overlay));
-        fade.play();
-    }
-
-    private void showBotDicePopup(int total) {
-        if (total < 2 || total > 12) {
-            return;
-        }
-        int[] dice = diceFacesForTotal(total);
-        showDicePopup(dice[0], dice[1], "BOT ROLL");
-    }
-
-    private void showBotSetupPopup() {
-        Label title = new Label("BOT SETUP");
-        title.getStyleClass().add("gm-bot-setup-title");
-        Label subtitle = new Label("Initial post and pipe placed.");
-        subtitle.getStyleClass().add("gm-bot-setup-subtitle");
-        VBox popup = new VBox(8, title, subtitle);
-        popup.setAlignment(Pos.CENTER);
-        popup.getStyleClass().add("gm-bot-setup-popup");
-        popup.setMouseTransparent(true);
-        boardArea.getChildren().add(popup);
-
-        FadeTransition fadeIn = new FadeTransition(Duration.millis(180), popup);
-        fadeIn.setFromValue(0);
-        fadeIn.setToValue(1);
-        fadeIn.play();
-
-        PauseTransition pause = new PauseTransition(Duration.millis(900));
-        pause.setOnFinished(e -> {
-            FadeTransition fadeOut = new FadeTransition(Duration.millis(300), popup);
-            fadeOut.setFromValue(1);
-            fadeOut.setToValue(0);
-            fadeOut.setOnFinished(done -> boardArea.getChildren().remove(popup));
-            fadeOut.play();
-        });
-        pause.play();
-    }
-
-    private int[] diceFacesForTotal(int total) {
-        int first = Math.max(1, Math.min(6, total - 1));
-        int second = total - first;
-        if (second < 1) {
-            second = 1;
-            first = total - 1;
-        } else if (second > 6) {
-            second = 6;
-            first = total - 6;
-        }
-        return new int[]{first, second};
+        return valid;
     }
 
     // ── Board area ────────────────────────────────────────────────────────
@@ -359,7 +235,7 @@ public class GameController {
     // ── Mouse handling ────────────────────────────────────────────────────
 
     private void handleMouseMove(MouseEvent e) {
-        if (cachedState == null) return;
+        if (currentMode == BuildMode.NONE || cachedState == null) return;
 
         // Canvas is centered inside boardArea — compute offset to get canvas-local coords
         double offsetX = (boardArea.getWidth()  - BoardCanvas.canvasWidth())  / 2.0;
@@ -367,21 +243,11 @@ public class GameController {
         double mx = e.getX() - offsetX;
         double my = e.getY() - offsetY;
 
-        if (currentMode == BuildMode.ROBBER) {
-            Integer robberTile = findNearestTile(mx, my);
-            if (!Objects.equals(robberTile, hoveredIndex)) {
-                hoveredIndex = robberTile;
-                boardArea.setCursor(hoveredIndex != null ? Cursor.HAND : Cursor.DEFAULT);
-                boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
-            }
-            return;
-        }
-
-        if (currentMode == BuildMode.NONE) return;
-
-        Integer newHovered = currentMode == BuildMode.PIPE
-            ? findNearestPath(mx, my)
-            : findNearestIntersection(mx, my);
+        Integer newHovered = switch (currentMode) {
+            case PIPE   -> findNearestPath(mx, my);
+            case ROBBER -> findTileAt(mx, my);
+            default     -> findNearestIntersection(mx, my);
+        };
 
         if (!Objects.equals(newHovered, hoveredIndex)) {
             hoveredIndex = newHovered;
@@ -391,21 +257,6 @@ public class GameController {
     }
 
     private void handleMouseClick(MouseEvent e) {
-        if (currentMode == BuildMode.ROBBER && cachedState != null) {
-            double offsetX = (boardArea.getWidth()  - BoardCanvas.canvasWidth())  / 2.0;
-            double offsetY = (boardArea.getHeight() - BoardCanvas.canvasHeight()) / 2.0;
-            double mx = e.getX() - offsetX;
-            double my = e.getY() - offsetY;
-            Integer tileIndex = findNearestTile(mx, my);
-            if (tileIndex == null) return;
-
-            TileRenderDTO tile = cachedState.tiles().get(tileIndex);
-            bridge.moveRobber(tile.coordX(), tile.coordY());
-            exitBuildMode();
-            SceneManager.getInstance().showStealCardDialog(this::refreshAfterDialogAction);
-            return;
-        }
-
         if (currentMode == BuildMode.NONE || hoveredIndex == null) return;
         int idx = hoveredIndex;
         if (currentMode == BuildMode.ROBBER) {
@@ -426,6 +277,59 @@ public class GameController {
         }
         exitBuildMode();
         refreshUI();
+        // Setelah penempatan SETUP manusia, peserta SETUP berikutnya bisa jadi bot.
+        processBotsIfNeeded();
+    }
+
+    private void processBotsIfNeeded() {
+        if (!bridge.isCurrentPlayerBot()) return;
+        String phase = bridge.getTurnPhase();
+        if ("SETUP".equals(phase)) {
+            scheduleBotSetup();
+        } else if ("ROLL_DICE".equals(phase)) {
+            scheduleBotTurn();
+        }
+    }
+
+    private void scheduleBotSetup() {
+        showBoardToast("Bot sedang menempatkan bangunan awal…", false);
+        javafx.animation.PauseTransition pause =
+            new javafx.animation.PauseTransition(Duration.millis(700));
+        pause.setOnFinished(e -> {
+            bridge.runBotSetupPlacement();
+            refreshUI();
+            processBotsIfNeeded();   // peserta SETUP berikutnya, atau lanjut ke fase ROLL_DICE
+        });
+        pause.play();
+    }
+
+    private void scheduleBotTurn() {
+        showBoardToast(cachedState.activePlayer().name() + " (Bot) sedang berpikir…", false);
+        javafx.animation.PauseTransition pause =
+            new javafx.animation.PauseTransition(Duration.millis(900));
+        pause.setOnFinished(e -> {
+            bridge.runBotTurn();
+            refreshUI();
+            if ("GAME_OVER".equals(bridge.getTurnPhase())) {
+                if (timerTimeline != null) timerTimeline.stop();
+                SceneManager.getInstance().showGameResult();
+            } else if (bridge.isCurrentPlayerBot()) {
+                scheduleBotTurn();          // pemain berikutnya juga bot — lanjutkan
+            } else {
+                handBackToHumanTurn();      // kembalikan kontrol ke pemain manusia
+            }
+        });
+        pause.play();
+    }
+
+    private void handBackToHumanTurn() {
+        if (timerTimeline != null) timerTimeline.stop();
+        javafx.animation.FadeTransition ft =
+            new javafx.animation.FadeTransition(Duration.millis(280), root);
+        ft.setFromValue(1.0);
+        ft.setToValue(0.0);
+        ft.setOnFinished(ev -> SceneManager.getInstance().showTurnTransition());
+        ft.play();
     }
 
     private Integer findNearestPath(double mx, double my) {
@@ -461,43 +365,6 @@ public class GameController {
             if (dist < bestDist) { bestDist = dist; bestIdx = i.index(); }
         }
         return bestIdx;
-    }
-
-    private Integer findNearestTile(double mx, double my) {
-        double bestDist = SNAP_TILE;
-        Integer bestIdx = null;
-        for (int i = 0; i < cachedState.tiles().size(); i++) {
-            TileRenderDTO tile = cachedState.tiles().get(i);
-            if (tile.hasRobber()) continue;
-            if (!validIndices.isEmpty() && !validIndices.contains(i)) continue;
-            double dist = Math.hypot(mx - tile.px(), my - tile.py());
-            if (dist < bestDist) {
-                bestDist = dist;
-                bestIdx = i;
-            }
-        }
-        return bestIdx;
-    }
-
-    private void enterRobberMoveMode() {
-        currentMode = BuildMode.ROBBER;
-        validIndices = validRobberTileIndices();
-        hoveredIndex = null;
-        updateBuildButtonStyles();
-        if (boardCanvas != null && cachedState != null) {
-            boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
-        }
-    }
-
-    private Set<Integer> validRobberTileIndices() {
-        Set<Integer> valid = new HashSet<>();
-        if (cachedState == null) return valid;
-        for (int i = 0; i < cachedState.tiles().size(); i++) {
-            if (!cachedState.tiles().get(i).hasRobber()) {
-                valid.add(i);
-            }
-        }
-        return valid;
     }
 
     // ── Build mode ────────────────────────────────────────────────────────
@@ -1173,10 +1040,10 @@ public class GameController {
         if (selectedFile == null) {
             return null;
         }
-
+        
         return withJsonExtension(selectedFile);
     }
-
+    
     private String saveCurrentGameTo(File saveFile) {
         return bridge.saveCurrentGame(saveFile.getAbsolutePath());
     }
@@ -1300,9 +1167,10 @@ public class GameController {
 
     // Shows rollDiceArea or tradeBuildArea depending on current phase.
     private void refreshPhaseArea(String phase) {
-        boolean isRollPhase = "ROLL_DICE".equals(phase);
+        boolean bot = bridge.isCurrentPlayerBot();
+        boolean isRollPhase = "ROLL_DICE".equals(phase) && !bot;
         // Build area juga tampil saat SETUP agar pemain bisa menempatkan Pos Pantau & Pipa awal.
-        boolean isBuildPhase = "TRADE_BUILD".equals(phase) || "SETUP".equals(phase);
+        boolean isBuildPhase = ("TRADE_BUILD".equals(phase) || "SETUP".equals(phase)) && !bot;
         rollDiceArea.setVisible(isRollPhase);
         rollDiceArea.setManaged(isRollPhase);
         tradeBuildArea.setVisible(isBuildPhase);
