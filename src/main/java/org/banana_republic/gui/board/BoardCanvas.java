@@ -52,6 +52,8 @@ public class BoardCanvas extends Canvas {
     // Highlight — valid placement glow
     private static final Color COLOR_VALID        = Color.rgb(80, 220, 120, 0.55);
     private static final Color COLOR_VALID_HOVER  = Color.rgb(80, 220, 120, 1.0);
+    private static final Color COLOR_ROBBER_VALID = Color.rgb(255, 222, 48, 0.28);
+    private static final Color COLOR_ROBBER_HOVER = Color.rgb(255, 222, 48, 0.58);
 
     // Cache gambar terrain — dimuat sekali, fallback null jika tidak ada file
     private final Map<String, Image> terrainImages  = new HashMap<>();
@@ -193,18 +195,22 @@ public class BoardCanvas extends Canvas {
         gc.setLineWidth(1.2);
         gc.strokePolygon(xs, ys, 6);
 
-        // Sorotan saat mode penempatan Nimon Ungu (dadu 7 / Kartu Penjaga).
-        if (buildMode == BuildMode.ROBBER && validIndices.contains(index)) {
-            boolean isHovered = hoveredIndex != null && hoveredIndex == index;
-            gc.setFill(Color.rgb(80, 220, 120, isHovered ? 0.55 : 0.22));
-            gc.fillPolygon(xs, ys, 6);
-            gc.setStroke(isHovered ? Color.WHITE : COLOR_VALID_HOVER);
-            gc.setLineWidth(isHovered ? 3.0 : 2.0);
-            gc.strokePolygon(xs, ys, 6);
-        }
-
+        drawRobberMoveHighlight(gc, index, xs, ys);
         if (tile.token() > 0 && !tile.hasRobber()) drawToken(gc, px, py, tile.token());
         if (tile.hasRobber()) drawRobber(gc, px, py);
+    }
+
+    private void drawRobberMoveHighlight(GraphicsContext gc, int tileIndex, double[] xs, double[] ys) {
+        if (buildMode != BuildMode.ROBBER || !validIndices.contains(tileIndex)) {
+            return;
+        }
+
+        boolean hovered = hoveredIndex != null && hoveredIndex == tileIndex;
+        gc.setFill(hovered ? COLOR_ROBBER_HOVER : COLOR_ROBBER_VALID);
+        gc.fillPolygon(xs, ys, 6);
+        gc.setStroke(hovered ? Color.WHITE : Color.rgb(255, 222, 48, 0.85));
+        gc.setLineWidth(hovered ? 3.0 : 2.0);
+        gc.strokePolygon(xs, ys, 6);
     }
 
     private void drawToken(GraphicsContext gc, double px, double py, int token) {

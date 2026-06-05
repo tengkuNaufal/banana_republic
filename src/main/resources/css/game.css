@@ -276,6 +276,53 @@
     -fx-background-color: #0B1A2E;
 }
 
+.gm-bot-activity-overlay {
+    -fx-background-color: rgba(6, 13, 26, 0.28);
+    -fx-alignment: center;
+}
+
+.gm-bot-activity-card,
+.gm-bot-setup-popup {
+    -fx-background-color: rgba(6, 13, 26, 0.92);
+    -fx-background-radius: 12;
+    -fx-border-color: rgba(232, 196, 42, 0.55);
+    -fx-border-width: 1;
+    -fx-border-radius: 12;
+    -fx-padding: 18 30 18 30;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.78), 22, 0.45, 0, 5);
+}
+
+.gm-bot-activity-icon {
+    -fx-font-family: 'Exo2';
+    -fx-font-weight: 900;
+    -fx-font-size: 11px;
+    -fx-text-fill: #0B1A2E;
+    -fx-background-color: #E8C42A;
+    -fx-background-radius: 4;
+    -fx-padding: 5 8 5 8;
+}
+
+.gm-bot-activity-title,
+.gm-bot-setup-title {
+    -fx-font-family: 'Exo2';
+    -fx-font-weight: 800;
+    -fx-font-size: 16px;
+    -fx-text-fill: #E8EDF5;
+}
+
+.gm-bot-activity-subtitle,
+.gm-bot-setup-subtitle,
+.gm-dice-popup-caption {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 11px;
+    -fx-text-fill: #7A93B8;
+}
+
+.gm-dice-popup-caption {
+    -fx-font-weight: 800;
+    -fx-text-fill: #E8C42A;
+}
+
 /* ══════════════════════════════════════════════════════════════════════
    DICE STEPPER — replaces Spinner for manual dice input
    ══════════════════════════════════════════════════════════════════════ */
@@ -520,8 +567,139 @@
     -fx-text-fill: #4A6080;
 }
 
+.gm-dialog-audio-panel {
+    -fx-background-color: #0C1729;
+    -fx-border-color: #1B3858;
+    -fx-border-width: 1;
+}
+
+.gm-dialog-audio-title {
+    -fx-font-family: 'Exo2';
+    -fx-font-weight: 800;
+    -fx-font-size: 12px;
+    -fx-text-fill: #F0C928;
+}
+
+.gm-dialog-audio-label,
+.gm-dialog-audio-value {
+    -fx-font-family: 'Exo2';
+    -fx-font-weight: 700;
+    -fx-font-size: 11px;
+    -fx-text-fill: #CFE7FF;
+}
+
+.gm-dialog-audio-value {
+    -fx-text-fill: #F0C928;
+}
+
+.gm-dialog-audio-check {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 11px;
+    -fx-text-fill: #A9C8EA;
+}
+
+.gm-dialog-audio-slider .track {
+    -fx-background-color: #1A2940;
+    -fx-background-radius: 4;
+    -fx-pref-height: 5;
+}
+
+.gm-dialog-audio-slider .thumb {
+    -fx-background-color: #F0C928;
+    -fx-background-radius: 8;
+    -fx-pref-width: 14;
+    -fx-pref-height: 14;
+}
+
 .gm-dialog-footer-line {
     -fx-background-color: #1A2940;
+}
+
+/* ── Exit game confirmation ─────────────────────────────────────────── */
+.gm-exit-overlay {
+    -fx-background-color: rgba(2, 7, 15, 0.70);
+}
+
+.gm-exit-dialog {
+    -fx-background-color: #081426;
+    -fx-background-radius: 8;
+    -fx-border-color: #1F4D78;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-padding: 24px 28px 24px 28px;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.62), 28, 0.35, 0, 8);
+}
+
+.gm-exit-icon {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 28px;
+    -fx-font-weight: 800;
+    -fx-text-fill: #E8C42A;
+}
+
+.gm-exit-title {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 22px;
+    -fx-font-weight: 900;
+    -fx-text-fill: #F2F6FF;
+}
+
+.gm-exit-message,
+.gm-exit-status {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 12px;
+    -fx-text-alignment: center;
+    -fx-alignment: center;
+    -fx-text-fill: #A9C8EA;
+}
+
+.gm-exit-status {
+    -fx-text-fill: #E84C2A;
+}
+
+.gm-exit-btn-primary,
+.gm-exit-btn-secondary,
+.gm-exit-btn-danger {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 11px;
+    -fx-font-weight: 800;
+    -fx-padding: 11px 14px 11px 14px;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-cursor: hand;
+}
+
+.gm-exit-btn-primary {
+    -fx-background-color: #E8C42A;
+    -fx-text-fill: #06101F;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.45), 14, 0.35, 0, 3);
+}
+
+.gm-exit-btn-primary:hover {
+    -fx-background-color: #F5D440;
+}
+
+.gm-exit-btn-danger {
+    -fx-background-color: rgba(232,76,42,0.12);
+    -fx-border-color: rgba(232,76,42,0.72);
+    -fx-border-width: 1;
+    -fx-text-fill: #FF9A84;
+}
+
+.gm-exit-btn-danger:hover {
+    -fx-background-color: rgba(232,76,42,0.22);
+}
+
+.gm-exit-btn-secondary {
+    -fx-background-color: transparent;
+    -fx-border-color: rgba(122,147,184,0.45);
+    -fx-border-width: 1;
+    -fx-text-fill: #A9C8EA;
+}
+
+.gm-exit-btn-secondary:hover {
+    -fx-border-color: #4A9EDB;
+    -fx-text-fill: #CFE7FF;
 }
 
 /* ══════════════════════════════════════════════════════════════════════
