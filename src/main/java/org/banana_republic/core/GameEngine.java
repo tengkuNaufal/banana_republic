@@ -452,6 +452,11 @@ public class GameEngine {
         return botStrategies.containsKey(player);
     }
 
+    public synchronized String getBotStrategyName(Player player) {
+        PlayerStrategy strategy = botStrategies.get(player);
+        return strategy == null ? null : strategy.getClass().getSimpleName();
+    }
+
     public synchronized void runBotTurnIfNeeded() {
         if (getPhase() != TurnPhase.ROLL_DICE) {
             return;
@@ -531,13 +536,29 @@ public class GameEngine {
         }
         Board board = state.getBoard();
         HexCoordinate currentRobber = board.getRobberTile().getHexCoordinate();
-        HexCoordinate target = board.getTiles().stream()
-            .map(Tile::getHexCoordinate)
-            .filter(coord -> !coord.equals(currentRobber))
-            .findFirst()
-            .orElse(null);
-        if (target != null) {
-            moveRobberAndSteal(target, null);
+        Tile bestTile = null;
+        Player bestVictim = null;
+        int bestVictimResources = -1;
+
+        for (Tile tile : board.getTiles()) {
+            if (tile.getHexCoordinate().equals(currentRobber)) {
+                continue;
+            }
+            for (Player target : getStealTargets(tile.getHexCoordinate())) {
+                int resources = totalResources(target);
+                if (resources > bestVictimResources) {
+                    bestTile = tile;
+                    bestVictim = target;
+                    bestVictimResources = resources;
+                }
+            }
+            if (bestTile == null) {
+                bestTile = tile;
+            }
+        }
+
+        if (bestTile != null) {
+            moveRobberAndSteal(bestTile.getHexCoordinate(), bestVictim);
         }
     }
 
