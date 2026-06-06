@@ -91,6 +91,46 @@
     -fx-wrap-text: true;
 }
 
+.gm-log-entry-default {
+    -fx-text-fill: #8DA3C1;
+}
+
+.gm-log-entry-roll {
+    -fx-text-fill: #7BCBFF;
+}
+
+.gm-log-entry-resource {
+    -fx-text-fill: #8EE56B;
+}
+
+.gm-log-entry-build {
+    -fx-text-fill: #F0C95A;
+}
+
+.gm-log-entry-trade {
+    -fx-text-fill: #68D7B4;
+}
+
+.gm-log-entry-card {
+    -fx-text-fill: #B98DFF;
+}
+
+.gm-log-entry-event {
+    -fx-text-fill: #FF9B6B;
+}
+
+.gm-log-entry-system {
+    -fx-text-fill: #A7B4C8;
+}
+
+.gm-log-entry-victory {
+    -fx-text-fill: #FFE66D;
+}
+
+.gm-log-entry-danger {
+    -fx-text-fill: #FF6B7A;
+}
+
 /* ══════════════════════════════════════════════════════════════════════
    BOTTOM BAR
    ══════════════════════════════════════════════════════════════════════ */

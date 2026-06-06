@@ -159,18 +159,22 @@ public class RealGUIBridge implements GUIBridge {
         }
 
         Board board;
+        String mapLog;
         if (config.mapPluginPath() == null){
             board = new StandardMapGenerator().generateBoard();
+            mapLog = "Map standar digunakan.";
         }
         else{
             try{
                 java.nio.file.Path jarPath = java.nio.file.Path.of(config.mapPluginPath());
                 String className = MapPluginLoader.getMapGeneratorClassName(jarPath);
                 board = MapPluginLoader.load(jarPath, className).generateBoard();
+                mapLog = "Map plugin digunakan: " + jarPath.getFileName() + ".";
             }
             catch (Exception e){
                 e.printStackTrace();
-                board = null;
+                board = new StandardMapGenerator().generateBoard();
+                mapLog = "Gagal memuat map plugin: " + e.getMessage() + ". Map standar digunakan.";
             }
         }
 
@@ -190,6 +194,7 @@ public class RealGUIBridge implements GUIBridge {
 
         // Fase SETUP interaktif — pemain memilih sendiri lokasi Pos Pantau & Pipa awal.
         engine.beginSetup(0);
+        addLog(mapLog);
         addLog("SETUP: " + current().getName() + ", pilih lokasi Pos Pantau lalu Pipa awal.");
     }
 
@@ -499,24 +504,28 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public int rollDice(int d1, int d2) {
+        Map<Player, Map<String, Integer>> beforeResources = resourceSnapshot();
         int total = engine.rollDice(d1, d2);
-        afterRoll(total);
+        afterRoll(total, beforeResources);
         return total;
     }
 
     @Override
     public int rollDice() {
+        Map<Player, Map<String, Integer>> beforeResources = resourceSnapshot();
         int total = engine.rollDice();
-        afterRoll(total);
+        afterRoll(total, beforeResources);
         return total;
     }
 
-    private void afterRoll(int total) {
+    private void afterRoll(int total, Map<Player, Map<String, Integer>> beforeResources) {
         AudioEngine.getInstance().playSfx(SfxEvent.DICE_ROLL);
         addLog(current().getName() + " melempar dadu " + total + ".");
         if (total == GameEngine.ROBBER_ROLL) {
             pendingRobberCoord = null;
             beginDiscardPhase();
+        } else {
+            addResourceDeltaLogs(beforeResources, "menerima produksi");
         }
     }
 
@@ -641,9 +650,11 @@ public class RealGUIBridge implements GUIBridge {
             if (pendingSetupIntersection == null) return;
             try {
                 String placer = current().getName();
+                Map<Player, Map<String, Integer>> beforeResources = resourceSnapshot();
                 engine.placeInitialSettlement(pendingSetupIntersection, path);
                 AudioEngine.getInstance().playSfx(SfxEvent.BUILD);
                 addLog(placer + " menempatkan Pos Pantau & Pipa awal.");
+                addResourceDeltaLogs(beforeResources, "menerima resource awal");
                 pendingSetupIntersection = null;
                 if (engine.getPhase() != TurnPhase.SETUP) {
                     addLog("SETUP selesai. " + current().getName() + " mulai melempar dadu.");
@@ -765,9 +776,12 @@ public class RealGUIBridge implements GUIBridge {
             engine.updateStandings();
             addLog(current().getName() + " membeli Kartu Temuan Dr. Neroifa.");
         } catch (CardDeckEmptyException ex) {
+            addLog("Gagal membeli kartu: deck Kartu Temuan sudah habis.");
             throw new IllegalStateException("Deck Kartu Temuan sudah habis.");
+        } catch (RuntimeException ex) {
+            addLog("Gagal membeli kartu: " + ex.getMessage());
+            throw ex;
         }
-        // Kegagalan lain (resource kurang / fase salah) merambat sebagai RuntimeException.
     }
 
     @Override
@@ -888,12 +902,17 @@ public class RealGUIBridge implements GUIBridge {
                 ResourceType requested = firstNonZero(offer.requested());
                 if (offered == null || requested == null) return false;
                 engine.maritimeTrade(offered, offer.offered().getOrDefault(offered.name(), 0), requested);
+                addLog(current().getName() + " perdagangan bank: "
+                    + offer.offered().getOrDefault(offered.name(), 0) + " " + offered
+                    + " -> 1 " + requested + ".");
             } else {
                 Player target = findPlayer(offer.targetPlayer());
                 if (target == null) return false;
                 engine.domesticTrade(target, toResourceMap(offer.offered()), toResourceMap(offer.requested()));
+                addLog(current().getName() + " perdagangan dengan " + target.getName()
+                    + ": beri " + resourceSummary(offer.offered())
+                    + ", terima " + resourceSummary(offer.requested()) + ".");
             }
-            addLog(current().getName() + " melakukan perdagangan.");
             return true;
         } catch (RuntimeException ex) {
             addLog("Perdagangan gagal: " + ex.getMessage());
@@ -919,6 +938,18 @@ public class RealGUIBridge implements GUIBridge {
     @Override
     public boolean respondToOffer(TradeResponseDTO response) {
         // Mode hotseat: eksekusi terjadi langsung saat submitTrade, jadi respons cukup dikonfirmasi.
+        if (response != null && response.action() != null && !response.action().isBlank()) {
+            String action = response.action();
+            if ("REJECT".equalsIgnoreCase(action)) {
+                addLog("Penawaran perdagangan ditolak.");
+            } else if ("ACCEPT".equalsIgnoreCase(action)) {
+                addLog("Penawaran perdagangan diterima.");
+            } else if ("COUNTER".equalsIgnoreCase(action)) {
+                addLog("Counter offer perdagangan diajukan.");
+            } else {
+                addLog("Respons perdagangan: " + action + ".");
+            }
+        }
         return true;
     }
 
@@ -1024,10 +1055,17 @@ public class RealGUIBridge implements GUIBridge {
             throw new IllegalArgumentException("Path plugin tidak boleh kosong");
         }
         java.nio.file.Path path = java.nio.file.Path.of(jarPath);
-        List<ExperimentCard> cards = PluginLoader.loadJar(path);
+        List<ExperimentCard> cards;
+        try {
+            cards = PluginLoader.loadJar(path);
+        } catch (RuntimeException ex) {
+            addLog("Gagal memuat plugin kartu " + path.getFileName() + ": " + ex.getMessage());
+            throw ex;
+        }
         PluginStatusDTO status = new PluginStatusDTO(
             path.getFileName().toString(), path.toAbsolutePath().toString(), cards.size(), "Loaded");
         loadedPlugins.add(status);
+        addLog("Plugin kartu dimuat: " + status.fileName() + " (" + status.loadedCardCount() + " kartu).");
         return status;
     }
 
@@ -1040,8 +1078,10 @@ public class RealGUIBridge implements GUIBridge {
         try {
             saveManager.save(engine, path);
         } catch (IOException e) {
+            addLog("Gagal menyimpan permainan ke " + path.getFileName() + ": " + e.getMessage());
             throw new IllegalStateException("Gagal menyimpan permainan", e);
         }
+        addLog("Permainan disimpan ke " + path.getFileName() + ".");
         return path.toString();
     }
 
@@ -1054,6 +1094,7 @@ public class RealGUIBridge implements GUIBridge {
         try {
             engine = gameLoader.loadEngine(path);
         } catch (IOException e) {
+            addLog("Gagal memuat permainan dari " + path.getFileName() + ": " + e.getMessage());
             throw new IllegalStateException("Gagal memuat permainan", e);
         }
         engine.getTurnManager().setOnTimeout(() -> {});
@@ -1423,6 +1464,37 @@ public class RealGUIBridge implements GUIBridge {
         return map;
     }
 
+    private Map<Player, Map<String, Integer>> resourceSnapshot() {
+        Map<Player, Map<String, Integer>> snapshot = new LinkedHashMap<>();
+        for (Player player : allPlayers()) {
+            snapshot.put(player, resourceMap(player));
+        }
+        return snapshot;
+    }
+
+    private void addResourceDeltaLogs(Map<Player, Map<String, Integer>> before, String action) {
+        if (before == null || before.isEmpty()) return;
+        for (Player player : allPlayers()) {
+            Map<String, Integer> previous = before.get(player);
+            if (previous == null) continue;
+            String delta = positiveResourceDelta(previous, resourceMap(player));
+            if (!"-".equals(delta)) {
+                addLog(player.getName() + " " + action + ": " + delta + ".");
+            }
+        }
+    }
+
+    private String positiveResourceDelta(Map<String, Integer> before, Map<String, Integer> after) {
+        List<String> parts = new ArrayList<>();
+        for (ResourceType type : RES_ORDER) {
+            int delta = after.getOrDefault(type.name(), 0) - before.getOrDefault(type.name(), 0);
+            if (delta > 0) {
+                parts.add(delta + " " + type);
+            }
+        }
+        return parts.isEmpty() ? "-" : String.join(", ", parts);
+    }
+
     private int countBuildings(Player p, String buildingName) {
         int count = 0;
         for (Intersection inter : engine.getState().getBoard().getIntersections()) {
@@ -1511,6 +1583,18 @@ public class RealGUIBridge implements GUIBridge {
         return null;
     }
 
+    private String resourceSummary(Map<String, Integer> raw) {
+        if (raw == null || raw.isEmpty()) return "-";
+        List<String> parts = new ArrayList<>();
+        for (ResourceType type : RES_ORDER) {
+            int amount = raw.getOrDefault(type.name(), 0);
+            if (amount > 0) {
+                parts.add(amount + " " + type);
+            }
+        }
+        return parts.isEmpty() ? "-" : String.join(", ", parts);
+    }
+
     private Map<String, Integer> maritimeRates(Player p) {
         Map<String, Integer> rates = new LinkedHashMap<>();
         for (ResourceType type : RES_ORDER) {
@@ -1558,9 +1642,40 @@ public class RealGUIBridge implements GUIBridge {
     }
 
     private void addLog(String entry) {
-        logbook.add(0, entry);
+        logbook.add(0, labelLogEntry(entry));
         while (logbook.size() > 12) {
             logbook.remove(logbook.size() - 1);
         }
+    }
+
+    private String labelLogEntry(String entry) {
+        String safe = entry == null ? "" : entry.trim();
+        if (safe.matches("^\\[[A-Z_]+\\].*")) {
+            return safe;
+        }
+        return "[" + logLabelOf(safe) + "] " + safe;
+    }
+
+    private String logLabelOf(String entry) {
+        String text = entry.toLowerCase();
+        if (text.contains("gagal") || text.contains("habis")) return "ERROR";
+        if (text.contains("menang") || text.contains("kemenangan")) return "VICTORY";
+        if (text.contains("perdagangan") || text.contains("counter offer")) return "TRADE";
+        if (text.contains("setup")) return "SETUP";
+        if (text.contains("dadu") || text.contains("melempar")) return "DICE";
+        if (text.contains("produksi") || text.contains("resource awal") || text.contains("menerima")) return "RESOURCE";
+        if (text.contains("plugin")) return "PLUGIN";
+        if (text.contains("membangun") || text.contains("menempatkan") || text.contains("laboratorium")
+                || text.contains("pipa") || text.contains("pos pantau")) return "BUILD";
+        if (text.contains("kartu") || text.contains("temuan")) return "CARD";
+        if (text.contains("nimon")) return "ROBBER";
+        if (text.contains("mencuri")) return "STEAL";
+        if (text.contains("membuang") || text.contains("discard")) return "DISCARD";
+        if (text.contains("disimpan") || text.contains("menyimpan")) return "SAVE";
+        if (text.contains("dimuat") || text.contains("memuat")) return "LOAD";
+        if (text.contains("map")) return "MAP";
+        if (text.contains("bot")) return "BOT";
+        if (text.contains("giliran")) return "TURN";
+        return "GAME";
     }
 }
