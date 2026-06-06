@@ -111,6 +111,10 @@ public class RealGUIBridge implements GUIBridge {
     private long gameStartMillis = -1;
     private HexCoordinate pendingRobberCoord;
     private Intersection pendingSetupIntersection; // SETUP: post sudah dipilih, menunggu pipa
+    // Kartu yang menunggu pemilihan di papan oleh pemain.
+    private KnightCard pendingKnightCard;              // Kartu Penjaga: menunggu pilih petak + korban
+    private RoadBuildingCard pendingRoadCard;          // Kartu Pembangunan Jalan: menunggu pilih 2 jalur
+    private final List<Integer> pendingRoadPaths = new ArrayList<>(); // index jalur yang sudah dipilih
     private final List<Player> discardQueue = new ArrayList<>();           // pemain yang wajib buang (>7)
     private final Map<Player, ResourceBundle> discardChoices = new LinkedHashMap<>();
 
@@ -701,8 +705,10 @@ public class RealGUIBridge implements GUIBridge {
         for (int i = 0; i < hand.size(); i++) {
             ExperimentCard c = hand.get(i);
             boolean passive = c instanceof VictoryPointCard;
+            boolean boughtThisTurn = engine.getTurnManager().wasBoughtThisTurn(c);
+            boolean playable = !passive && !boughtThisTurn;
             result.add(new ExperimentCardDTO(
-                i, c.getCardName(), categoryOf(c), c.getDescription(), !passive, passive));
+                i, c.getCardName(), categoryOf(c), c.getDescription(), playable, passive));
         }
         return result;
     }
@@ -718,35 +724,116 @@ public class RealGUIBridge implements GUIBridge {
             addLog(card.getCardName() + " bersifat pasif dan tetap tersembunyi hingga skoring.");
             return;
         }
+        if (card instanceof KnightCard || card instanceof RoadBuildingCard) {
+            beginExperimentCard(handIndex);
+            return;
+        }
         try {
-            if (card instanceof KnightCard knight) {
-                Tile target = chooseRobberTile();
-                if (target == null) {
-                    addLog("Tidak ada tile valid untuk Nimon Ungu.");
-                    return;
-                }
-                knight.setSelectedTile(target);
-                Player victim = chooseVictim(target);
-                engine.playCard(card, victim != null ? victim : current());
-            } else if (card instanceof MonopolyCard monopoly) {
+            if (card instanceof MonopolyCard monopoly) {
                 monopoly.setSelectedResource(chooseMonopolyResource());
-                engine.playCard(card);
-            } else if (card instanceof RoadBuildingCard road) {
-                Path[] two = chooseTwoFreePaths();
-                if (two == null) {
-                    addLog("Butuh dua jalur kosong untuk Kartu Pembangunan Jalan.");
-                    return;
-                }
-                road.setSelectedPath(two[0], two[1]);
-                engine.playCard(card);
-            } else {
-                engine.playCard(card);
             }
+            engine.playCard(card);
             engine.updateStandings();
             addLog(current().getName() + " memainkan " + card.getCardName() + ".");
         } catch (RuntimeException ex) {
             addLog("Gagal memainkan kartu: " + ex.getMessage());
         }
+    }
+    
+    @Override
+    public String beginExperimentCard(int handIndex) {
+        List<ExperimentCard> hand = handOf(current());
+        if (handIndex < 0 || handIndex >= hand.size()) {
+            throw new IndexOutOfBoundsException("Indeks kartu di luar tangan pemain aktif");
+        }
+        ExperimentCard card = hand.get(handIndex);
+        if (card instanceof KnightCard knight) {
+            pendingKnightCard = knight;
+            pendingRobberCoord = null;
+            return "KNIGHT";
+        }
+        if (card instanceof RoadBuildingCard road) {
+            pendingRoadCard = road;
+            pendingRoadPaths.clear();
+            return "ROAD_BUILDING";
+        }
+        playExperimentCard(handIndex);
+        return null;
+    }
+
+    @Override
+    public void cancelExperimentCard() {
+        if (pendingKnightCard != null) {
+            pendingKnightCard = null;
+            pendingRobberCoord = null;
+        }
+        pendingRoadCard = null;
+        pendingRoadPaths.clear();
+    }
+
+    @Override
+    public void setKnightTargetTile(int coordX, int coordY) {
+        if (pendingKnightCard == null) return;
+        Board board = engine.getState().getBoard();
+        Tile target = board.getTile(new HexCoordinate(coordX, coordY));
+        if (target == null || target == board.getRobberTile()) return;
+        pendingRobberCoord = target.getHexCoordinate();
+    }
+
+    @Override
+    public Set<Integer> getRoadBuildingValidPaths() {
+        Set<Integer> valid = new HashSet<>();
+        if (pendingRoadCard == null) return valid;
+        Player current = current();
+        for (int i = 0; i < geomPath.size(); i++) {
+            Path path = geomPath.get(i);
+            if (path == null || path.getPipe() != null) continue;
+            if (pendingRoadPaths.contains(i)) continue;
+            if (isConnectedToPlayerNetwork(path, current) || connectsToPendingRoadPath(path)) {
+                valid.add(i);
+            }
+        }
+        return valid;
+    }
+
+    @Override
+    public int addRoadBuildingPath(int pathIndex) {
+        if (pendingRoadCard == null) return 0;
+        if (pathIndex < 0 || pathIndex >= geomPath.size()) return pendingRoadPaths.size();
+        if (!getRoadBuildingValidPaths().contains(pathIndex)) return pendingRoadPaths.size();
+        pendingRoadPaths.add(pathIndex);
+        int chosen = pendingRoadPaths.size();
+        if (chosen >= 2) {
+            RoadBuildingCard card = pendingRoadCard;
+            Path first  = geomPath.get(pendingRoadPaths.get(0));
+            Path second = geomPath.get(pendingRoadPaths.get(1));
+            pendingRoadCard = null;
+            pendingRoadPaths.clear();
+            card.setSelectedPath(first, second);
+            try {
+                engine.playCard(card);
+                engine.updateStandings();
+                AudioEngine.getInstance().playSfx(SfxEvent.BUILD);
+                addLog(current().getName() + " memainkan " + card.getCardName() + ".");
+            } catch (RuntimeException ex) {
+                addLog("Gagal memainkan kartu: " + ex.getMessage());
+            }
+        }
+        return chosen;
+    }
+
+    private boolean connectsToPendingRoadPath(Path path) {
+        for (int idx : pendingRoadPaths) {
+            Path chosen = geomPath.get(idx);
+            if (chosen != null && sharesEndpoint(path, chosen)) return true;
+        }
+        return false;
+    }
+
+    private boolean sharesEndpoint(Path a, Path b) {
+        Intersection a1 = a.getIntersectionA(), a2 = a.getIntersectionB();
+        Intersection b1 = b.getIntersectionA(), b2 = b.getIntersectionB();
+        return a1 == b1 || a1 == b2 || a2 == b1 || a2 == b2;
     }
 
     @Override
@@ -814,7 +901,11 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public List<StealTargetDTO> getStealTargets() {
-        if (engine.getPhase() != TurnPhase.ROBBER_MOVE || pendingRobberCoord == null) {
+        // Berlaku untuk pemindahan Nimon Ungu setelah dadu 7 (fase ROBBER_MOVE) maupun saat
+        // memainkan Kartu Penjaga (pendingKnightCard) di fase Trade & Build.
+        boolean knightFlow = pendingKnightCard != null;
+        if (pendingRobberCoord == null
+                || (engine.getPhase() != TurnPhase.ROBBER_MOVE && !knightFlow)) {
             return Collections.emptyList();
         }
         List<StealTargetDTO> result = new ArrayList<>();
@@ -827,6 +918,10 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public void stealResourceFrom(int targetPlayerIndex) {
+        if (pendingKnightCard != null) {
+            resolveKnightSteal(targetPlayerIndex);
+            return;
+        }
         if (pendingRobberCoord == null) return;
         List<Player> all = allPlayers();
         // Korban dipilih pemain, tapi KARTU yang dicuri tetap acak (di backend resourceManager.steal).
@@ -843,6 +938,30 @@ public class RealGUIBridge implements GUIBridge {
             addLog("Gagal mencuri: " + ex.getMessage());
         } finally {
             pendingRobberCoord = null;
+        }
+    }
+
+    private void resolveKnightSteal(int targetPlayerIndex) {
+        KnightCard knight = pendingKnightCard;
+        HexCoordinate coord = pendingRobberCoord;
+        pendingKnightCard = null;
+        pendingRobberCoord = null;
+        if (knight == null || coord == null) return;
+        Tile tile = engine.getState().getBoard().getTile(coord);
+        knight.setSelectedTile(tile);
+        List<Player> all = allPlayers();
+        Player victim = (targetPlayerIndex >= 0 && targetPlayerIndex < all.size())
+            ? all.get(targetPlayerIndex) : null;
+        try {
+            engine.playCard(knight, victim != null ? victim : current());
+            engine.updateStandings();
+            if (victim != null) {
+                addLog(current().getName() + " memainkan Kartu Penjaga dan mencuri 1 kartu dari " + victim.getName() + ".");
+            } else {
+                addLog(current().getName() + " memainkan Kartu Penjaga dan memindahkan Nimon Ungu.");
+            }
+        } catch (RuntimeException ex) {
+            addLog("Gagal memainkan Kartu Penjaga: " + ex.getMessage());
         }
     }
 
@@ -1003,40 +1122,6 @@ public class RealGUIBridge implements GUIBridge {
 
     // ── Auto-pemilihan efek Kartu Penjaga (Knight) ────────────────────────
 
-    private Tile chooseRobberTile() {
-        Board board = engine.getState().getBoard();
-        Tile robber = board.getRobberTile();
-        Tile best = null;
-        int bestScore = -1;
-        for (Tile tile : board.getTiles()) {
-            if (tile == robber) continue;
-            int score = 0;
-            for (Intersection inter : tile.getAdjIntersections()) {
-                if (inter == null) continue;
-                Building b = inter.getBuilding();
-                if (b != null && b.getOwner() != current() && totalResources(b.getOwner()) > 0) {
-                    score++;
-                }
-            }
-            if (score > bestScore) {
-                bestScore = score;
-                best = tile;
-            }
-        }
-        return best;
-    }
-
-    private Player chooseVictim(Tile tile) {
-        for (Intersection inter : tile.getAdjIntersections()) {
-            if (inter == null) continue;
-            Building b = inter.getBuilding();
-            if (b != null && b.getOwner() != current() && totalResources(b.getOwner()) > 0) {
-                return b.getOwner();
-            }
-        }
-        return null;
-    }
-
     private ResourceType chooseMonopolyResource() {
         ResourceType best = ResourceType.WOOD;
         int bestTotal = -1;
@@ -1051,19 +1136,6 @@ public class RealGUIBridge implements GUIBridge {
             }
         }
         return best;
-    }
-
-    private Path[] chooseTwoFreePaths() {
-        Path first = null;
-        for (Path p : engine.getState().getBoard().getPaths()) {
-            if (p.getPipe() != null) continue;
-            if (first == null) {
-                first = p;
-            } else {
-                return new Path[]{first, p};
-            }
-        }
-        return null;
     }
 
     // ── Placement helpers ─────────────────────────────────────────────────

@@ -85,6 +85,24 @@ public interface GUIBridge {
     // Memainkan kartu temuan yang dipilih berdasarkan handIndex dari ExperimentCardDTO.
     void playExperimentCard(int handIndex);
 
+    // Memulai pemainan kartu yang butuh pemilihan di papan oleh pemain (bukan acak).
+    String beginExperimentCard(int handIndex);
+
+    // Membatalkan kartu yang sedang menunggu pemilihan di papan (mis. pemain keluar dari mode).
+    void cancelExperimentCard();
+
+    // Kartu Penjaga: menetapkan petak tujuan Nimon Ungu pilihan pemain. Setelah ini, GUI
+    // menampilkan dialog pemilihan korban (getStealTargets/stealResourceFrom).
+    void setKnightTargetTile(int coordX, int coordY);
+
+    // Kartu Pembangunan Jalan: index jalur valid untuk dipilih saat ini (menyambung jaringan
+    // pipa pemain atau jalur yang sudah dipilih sebelumnya pada aksi ini).
+    Set<Integer> getRoadBuildingValidPaths();
+
+    // Kartu Pembangunan Jalan: mendaftarkan satu jalur pilihan. Saat 2 jalur terpilih, kartu
+    // langsung dimainkan. Mengembalikan jumlah jalur terpilih (1, atau 2 saat kartu selesai).
+    int addRoadBuildingPath(int pathIndex);
+
     // Membeli 1 Kartu Temuan Dr. Neroifa dari deck (biaya 1 Bijih + 1 Pisang + 1 Gandum).
     void buyExperimentCard();
 

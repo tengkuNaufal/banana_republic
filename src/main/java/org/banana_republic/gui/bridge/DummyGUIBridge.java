@@ -343,6 +343,33 @@ public class DummyGUIBridge implements GUIBridge {
     }
 
     @Override
+    public String beginExperimentCard(int handIndex) {
+        // Dummy: tidak ada pemilihan interaktif di papan — langsung mainkan.
+        playExperimentCard(handIndex);
+        return null;
+    }
+
+    @Override
+    public void cancelExperimentCard() {
+        // Dummy: tidak ada state kartu yang menunggu pemilihan.
+    }
+
+    @Override
+    public void setKnightTargetTile(int coordX, int coordY) {
+        // Dummy: tidak ada papan nyata untuk memindahkan Nimon Ungu.
+    }
+
+    @Override
+    public Set<Integer> getRoadBuildingValidPaths() {
+        return Collections.emptySet();
+    }
+
+    @Override
+    public int addRoadBuildingPath(int pathIndex) {
+        return 0;
+    }
+
+    @Override
     public DiscardStateDTO getDiscardState() {
         Map<String, Integer> resources = new LinkedHashMap<>(activeResources());
         int total = totalResources(resources);
