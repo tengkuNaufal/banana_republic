@@ -12,13 +12,13 @@ public final class Tile {
     private boolean hasRobber;
 
     public enum Corner {
-        UP, RIGHTUP, RIGHTDOWN,
-        DOWN, LEFTDOWN, LEFTUP
+        LEFT, TOPLEFT, TOPRIGHT,
+        RIGHT, BOTTOMRIGHT, BOTTOMLEFT
     }
 
     public enum Side {
-        RIGHTUP, RIGHT, RIGHTDOWN,
-        LEFTDOWN, LEFT, LEFTUP
+        TOPLEFT, TOP, TOPRIGHT,
+        BOTTOMRIGHT, BOTTOM, BOTTOMLEFT
     }
 
     public Tile(HexCoordinate hexCoord, TerrainType type, int token){
@@ -27,7 +27,7 @@ public final class Tile {
         this.token = token;
         this.adjIntersections = new Intersection[6];
         this.adjPath = new Path[6];
-        this.hasRobber = (type == TerrainType.DESERT ? true : false);
+        this.hasRobber = (type == TerrainType.DESERT);
         switch (type) {
             case TerrainType.FOREST:
                 this.resource = ResourceType.WOOD;
