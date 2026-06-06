@@ -64,15 +64,15 @@ public class VolcanoMapGenerator implements MapGeneratorPlugin {
         tileDefinitions.add(new Tile(new HexCoordinate(-1, 2), generateRandomTerrain(terrainExistTable), generateRandomToken(tokenUsageTable)));
         tileDefinitions.add(new Tile(new HexCoordinate(0, 2), generateRandomTerrain(terrainExistTable), generateRandomToken(tokenUsageTable)));
 
-        harborDefinitions.add(new HarborConfig(new HexCoordinate(0, -3), HarborType.GENERIC_3_1, new HexCoordinate(0, -2), new ArrayList<>(List.of(Tile.Corner.DOWN, Tile.Corner.LEFTDOWN))));
-        harborDefinitions.add(new HarborConfig(new HexCoordinate(2, -3), HarborType.WHEAT_2_1, new HexCoordinate(1, -2), new ArrayList<>(List.of(Tile.Corner.RIGHTDOWN, Tile.Corner.DOWN))));
-        harborDefinitions.add(new HarborConfig(new HexCoordinate(3, -2), HarborType.BRICK_2_1, new HexCoordinate(2, -1), new ArrayList<>(List.of(Tile.Corner.RIGHTDOWN, Tile.Corner.DOWN))));
-        harborDefinitions.add(new HarborConfig(new HexCoordinate(3, 0), HarborType.GENERIC_3_1, new HexCoordinate(2, 0), new ArrayList<>(List.of(Tile.Corner.RIGHTUP, Tile.Corner.RIGHTDOWN))));
-        harborDefinitions.add(new HarborConfig(new HexCoordinate(1, 2), HarborType.WOOD_2_1, new HexCoordinate(1, 1), new ArrayList<>(List.of(Tile.Corner.UP, Tile.Corner.RIGHTUP))));
-        harborDefinitions.add(new HarborConfig(new HexCoordinate(-1, 3), HarborType.GENERIC_3_1, new HexCoordinate(-1, 2), new ArrayList<>(List.of(Tile.Corner.UP, Tile.Corner.RIGHTUP))));
-        harborDefinitions.add(new HarborConfig(new HexCoordinate(-3, 3), HarborType.GENERIC_3_1, new HexCoordinate(-2, 2), new ArrayList<>(List.of(Tile.Corner.LEFTUP, Tile.Corner.UP))));
-        harborDefinitions.add(new HarborConfig(new HexCoordinate(-3, 1), HarborType.ORE_2_1, new HexCoordinate(-2, 1), new ArrayList<>(List.of(Tile.Corner.LEFTDOWN, Tile.Corner.LEFTUP))));
-        harborDefinitions.add(new HarborConfig(new HexCoordinate(-2, -1), HarborType.BANANA_2_1, new HexCoordinate(-1, -1), new ArrayList<>(List.of(Tile.Corner.LEFTDOWN, Tile.Corner.LEFTUP))));
+        harborDefinitions.add(new HarborConfig(new HexCoordinate(0, -3), HarborType.GENERIC_3_1, new HexCoordinate(0, -2), new ArrayList<>(List.of(Tile.Corner.RIGHT, Tile.Corner.BOTTOMRIGHT))));
+        harborDefinitions.add(new HarborConfig(new HexCoordinate(2, -3), HarborType.WHEAT_2_1, new HexCoordinate(1, -2), new ArrayList<>(List.of(Tile.Corner.TOPRIGHT, Tile.Corner.RIGHT))));
+        harborDefinitions.add(new HarborConfig(new HexCoordinate(3, -2), HarborType.BRICK_2_1, new HexCoordinate(2, -1), new ArrayList<>(List.of(Tile.Corner.TOPRIGHT, Tile.Corner.RIGHT))));
+        harborDefinitions.add(new HarborConfig(new HexCoordinate(3, 0), HarborType.GENERIC_3_1, new HexCoordinate(2, 0), new ArrayList<>(List.of(Tile.Corner.TOPLEFT, Tile.Corner.TOPRIGHT))));
+        harborDefinitions.add(new HarborConfig(new HexCoordinate(1, 2), HarborType.WOOD_2_1, new HexCoordinate(1, 1), new ArrayList<>(List.of(Tile.Corner.LEFT, Tile.Corner.TOPLEFT))));
+        harborDefinitions.add(new HarborConfig(new HexCoordinate(-1, 3), HarborType.GENERIC_3_1, new HexCoordinate(-1, 2), new ArrayList<>(List.of(Tile.Corner.LEFT, Tile.Corner.TOPLEFT))));
+        harborDefinitions.add(new HarborConfig(new HexCoordinate(-3, 3), HarborType.GENERIC_3_1, new HexCoordinate(-2, 2), new ArrayList<>(List.of(Tile.Corner.BOTTOMLEFT, Tile.Corner.LEFT))));
+        harborDefinitions.add(new HarborConfig(new HexCoordinate(-3, 1), HarborType.ORE_2_1, new HexCoordinate(-2, 1), new ArrayList<>(List.of(Tile.Corner.BOTTOMRIGHT, Tile.Corner.BOTTOMLEFT))));
+        harborDefinitions.add(new HarborConfig(new HexCoordinate(-2, -1), HarborType.BANANA_2_1, new HexCoordinate(-1, -1), new ArrayList<>(List.of(Tile.Corner.BOTTOMRIGHT, Tile.Corner.BOTTOMLEFT))));
 
         return new Board(tileDefinitions, harborDefinitions);
     }
