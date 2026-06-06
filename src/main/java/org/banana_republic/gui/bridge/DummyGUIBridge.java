@@ -29,7 +29,6 @@ import org.banana_republic.gui.dto.ExperimentCardDTO;
 import org.banana_republic.gui.dto.GameResultDTO;
 import org.banana_republic.gui.dto.GameStateDTO;
 import org.banana_republic.gui.dto.HarborRenderDTO;
-import org.banana_republic.gui.dto.StealTargetDTO;
 import org.banana_republic.gui.dto.IntersectionRenderDTO;
 import org.banana_republic.gui.dto.LobbyConfigDTO;
 import org.banana_republic.gui.dto.LobbyStateDTO;
@@ -39,6 +38,7 @@ import org.banana_republic.gui.dto.PlayerSlotDTO;
 import org.banana_republic.gui.dto.PlayerSummaryDTO;
 import org.banana_republic.gui.dto.PluginStatusDTO;
 import org.banana_republic.gui.dto.SecretCardDTO;
+import org.banana_republic.gui.dto.StealTargetDTO;
 import org.banana_republic.gui.dto.TileRenderDTO;
 import org.banana_republic.gui.dto.TradeOfferDTO;
 import org.banana_republic.gui.dto.TradePlayerDTO;
@@ -203,13 +203,13 @@ public class DummyGUIBridge implements GUIBridge {
     }
 
     @Override
-    public void runCurrentBotTurn() {
-        // Dummy bridge has no real bot execution.
+    public void runBotSetupPlacement(){
+
     }
 
     @Override
-    public int getLastRoll() {
-        return lastRollTotal;
+    public void runBotTurn(){
+        
     }
 
     @Override
