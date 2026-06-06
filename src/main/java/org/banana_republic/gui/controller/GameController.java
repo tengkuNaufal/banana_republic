@@ -926,11 +926,19 @@ public class GameController {
             }),
             iconButton("🃏", "Cards", () -> SceneManager.getInstance().showExperimentCardsDialog(this::refreshAfterDialogAction)),
             iconButton("📋", "Cost", this::showCostReference),
-            iconButton("🏆", "Declare", () -> SceneManager.getInstance().showVictoryDeclaration())
+            iconButton("🏆", "Declare", this::onDeclareVictory)
         );
 
         box.getChildren().addAll(buildGroup, divider, iconBtns);
         return box;
+    }
+
+    private void onDeclareVictory() {
+        if (bridge.getVictoryDeclaration() == null) {
+            showBoardToast("Poin Prestasi belum mencukupi untuk mendeklarasikan kemenangan.", true);
+            return;
+        }
+        SceneManager.getInstance().showVictoryDeclaration();
     }
 
     private void openTradeDialog() {
