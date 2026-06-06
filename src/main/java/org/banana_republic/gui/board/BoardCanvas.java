@@ -392,12 +392,12 @@ public class BoardCanvas extends Canvas {
     }
 
     private void drawHarbor(GraphicsContext gc, HarborRenderDTO harbor) {
-        double px   = harbor.px();
-        double py   = harbor.py();
         double size = 32;
         double half = size / 2.0;
+        double px   = clamp(harbor.px(), half + 8, CANVAS_W - half - 8);
+        double py   = clamp(harbor.py(), half + 14, CANVAS_H - half - 18);
 
-        drawHarborConnections(gc, harbor);
+        drawHarborConnections(gc, harbor, px, py);
 
         // Derive image key and display rate from HarborType enum name.
         // e.g. "WOOD_2_1" → key="WOOD", rate="2:1"
@@ -431,7 +431,7 @@ public class BoardCanvas extends Canvas {
     }
 
     // Maps HarborType enum name → harbor image cache key.
-    private void drawHarborConnections(GraphicsContext gc, HarborRenderDTO harbor) {
+    private void drawHarborConnections(GraphicsContext gc, HarborRenderDTO harbor, double harborX, double harborY) {
         if (harbor.accessPoints() == null || harbor.accessPoints().isEmpty()) return;
 
         gc.save();
@@ -440,7 +440,7 @@ public class BoardCanvas extends Canvas {
         gc.setLineDashes(7, 5);
         for (double[] access : harbor.accessPoints()) {
             if (access == null || access.length < 2) continue;
-            gc.strokeLine(harbor.px(), harbor.py(), access[0], access[1]);
+            gc.strokeLine(harborX, harborY, access[0], access[1]);
         }
         gc.setLineDashes(0);
 
@@ -484,4 +484,8 @@ public class BoardCanvas extends Canvas {
     public static double canvasWidth()  { return CANVAS_W; }
     public static double canvasHeight() { return CANVAS_H; }
     public HexLayout getLayout()        { return layout; }
+
+    private double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(max, value));
+    }
 }
