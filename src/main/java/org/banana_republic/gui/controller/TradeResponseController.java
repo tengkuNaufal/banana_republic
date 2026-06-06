@@ -218,21 +218,23 @@ public class TradeResponseController {
             int amt = amounts.getOrDefault(key, 0);
             if (amt <= 0) continue;
 
-            VBox chip = new VBox(2);
+            javafx.scene.Node img = resImage(key);
+
+            Label amtLbl = new Label("×" + amt);
+            amtLbl.setStyle("-fx-font-family: 'Exo2'; -fx-font-size: 13px; -fx-font-weight: 700; " +
+                "-fx-text-fill: #E8EDF5;");
+            Label nameLbl = new Label(RES_LABELS[i]);
+            nameLbl.setStyle("-fx-font-family: 'Exo2'; -fx-font-size: 8px; -fx-font-weight: 600; " +
+                "-fx-text-fill: #7A93B8;");
+
+            VBox chip = new VBox(3, img, amtLbl, nameLbl);
             chip.setAlignment(Pos.CENTER);
             chip.setStyle(String.format(
                 "-fx-background-color: #0D1E38; -fx-background-radius: 6; " +
                 "-fx-border-color: %s; -fx-border-width: 1.5; -fx-border-radius: 6; " +
-                "-fx-padding: 6 10 6 10;",
+                "-fx-padding: 8 10 8 10;",
                 toHexCss(accentColor)));
 
-            Label amtLbl = new Label("×" + amt);
-            amtLbl.setStyle("-fx-font-family: 'Exo2'; -fx-font-size: 14px; -fx-font-weight: 700; " +
-                "-fx-text-fill: #E8EDF5;");
-            Label nameLbl = new Label(RES_LABELS[i]);
-            nameLbl.setStyle("-fx-font-family: 'Exo2'; -fx-font-size: 9px; -fx-text-fill: #7A93B8;");
-
-            chip.getChildren().addAll(amtLbl, nameLbl);
             row.getChildren().add(chip);
         }
         return row;
