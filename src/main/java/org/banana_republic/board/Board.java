@@ -161,14 +161,6 @@ public final class Board {
         }
     }
 
-    private void validateTile(){
-        //TODO:
-    }
-
-    private void validateHarbor(){
-        //TODO:
-    }
-
     private void validateHarborConfig(HarborConfig harbor) {
         if (harbor == null) {
             throw new IllegalArgumentException("Harbor config tidak boleh null");
