@@ -7,7 +7,7 @@ import org.banana_republic.core.action.Action;
 import org.banana_republic.player.Player;
 import org.banana_republic.resource.ResourceType;
 
-final class BotTradeAdvisor {
+public final class BotTradeAdvisor {
     private static final Map<ResourceType, Integer> BALANCED_TARGET = requirements(1, 1, 1, 1, 1);
 
     private BotTradeAdvisor() {

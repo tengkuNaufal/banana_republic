@@ -142,6 +142,7 @@ public class GameController {
         build();
         refreshUI();   // sinkronkan state awal + aktifkan mode SETUP bila perlu
         startTimerTimeline();
+        showPhaseDialogIfNeeded();  // restore discard/robber dialog if loaded mid-phase
         processBotsIfNeeded();   // jika pemain aktif adalah bot, jalankan gilirannya otomatis
     }
 
@@ -421,7 +422,31 @@ public class GameController {
             scheduleBotSetup();
         } else if ("ROLL_DICE".equals(phase)) {
             scheduleBotTurn();
+        } else if ("TRADE_BUILD".equals(phase)) {
+            scheduleBotContinue();
         }
+    }
+
+    private void scheduleBotContinue() {
+        showBoardToast(cachedState.activePlayer().name() + " (Bot) sedang melanjutkan…", false);
+        javafx.animation.PauseTransition pause =
+            new javafx.animation.PauseTransition(Duration.millis(900));
+        pause.setOnFinished(e -> {
+            bridge.continueBotTurn();
+            refreshUI();
+            if (showPendingBotTradeOfferIfNeeded()) {
+                return;
+            }
+            if ("GAME_OVER".equals(bridge.getTurnPhase())) {
+                if (timerTimeline != null) timerTimeline.stop();
+                SceneManager.getInstance().showGameResult();
+            } else if (bridge.isCurrentPlayerBot()) {
+                scheduleBotTurn();
+            } else {
+                handBackToHumanTurn();
+            }
+        });
+        pause.play();
     }
 
     private void scheduleBotSetup() {

@@ -57,6 +57,7 @@ public class GameEngine {
     private final Map<Player, PlayerStrategy> botStrategies = new LinkedHashMap<>();
 
     private int lastRoll;
+    private RobberStealEvent lastRobberStealEvent;
 
     private List<Integer> setupOrder;
     private int setupPointer;
@@ -258,6 +259,7 @@ public class GameEngine {
             stolen = resourceManager.steal(victim, getCurrentPlayer());
         }
 
+        lastRobberStealEvent = new RobberStealEvent(getCurrentPlayer(), targetCoord, victim, stolen);
         enterTradeBuild();
         return stolen;
     }
@@ -436,6 +438,10 @@ public class GameEngine {
 
     public synchronized int getLastRoll() {
         return lastRoll;
+    }
+
+    public synchronized RobberStealEvent getLastRobberStealEvent() {
+        return lastRobberStealEvent;
     }
 
     public synchronized void restoreLastRoll(int lastRoll) {
@@ -625,6 +631,8 @@ public class GameEngine {
     public ScoreManager getScoreManager() {
         return scoreManager;
     }
+
+    public record RobberStealEvent(Player actor, HexCoordinate targetCoord, Player victim, ResourceType stolenResource) {}
 
     public MaritimeTradeManager getMaritimeTradeManager() {
         return maritimeTradeManager;
