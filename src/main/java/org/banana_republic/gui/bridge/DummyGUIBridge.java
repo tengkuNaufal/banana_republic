@@ -632,7 +632,9 @@ public class DummyGUIBridge implements GUIBridge {
         List<TileRenderDTO> tiles = new ArrayList<>();
         for (int[] t : raw) {
             double[] pxy = LAYOUT.tileCenter(t[0], t[1]);
-            tiles.add(new TileRenderDTO(t[0], t[1], terrains[t[2]], t[3], t[4]==1, pxy[0], pxy[1]));
+            String terrain = terrains[t[2]];
+            int token = "DESERT".equals(terrain) ? 0 : t[3];
+            tiles.add(new TileRenderDTO(t[0], t[1], terrain, token, t[4]==1, pxy[0], pxy[1]));
         }
         return tiles;
     }

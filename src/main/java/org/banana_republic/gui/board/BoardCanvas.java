@@ -196,7 +196,9 @@ public class BoardCanvas extends Canvas {
         gc.strokePolygon(xs, ys, 6);
 
         drawRobberMoveHighlight(gc, index, xs, ys);
-        if (tile.token() > 0 && !tile.hasRobber()) drawToken(gc, px, py, tile.token());
+        if (tile.token() > 0 && !tile.hasRobber() && !"DESERT".equals(tile.terrain())) {
+            drawToken(gc, px, py, tile.token());
+        }
         if (tile.hasRobber()) drawRobber(gc, px, py);
     }
 
