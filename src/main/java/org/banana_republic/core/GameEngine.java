@@ -356,19 +356,31 @@ public class GameEngine {
         requirePhase(TurnPhase.TRADE_BUILD);
         Objects.requireNonNull(card, "card must not be null");
 
-        if (turnManager.hasCardPlayedThisTurn()) {
-            throw new IllegalStateException("only one card may be played per turn");
-        }
-        if (turnManager.wasBoughtThisTurn(card)) {
-            throw new IllegalStateException("a card bought this turn cannot be played");
-        }
-
         Player current = getCurrentPlayer();
         if (!(current instanceof PlayerState ps)) {
             throw new IllegalStateException("current player cannot hold cards");
         }
         if (!ps.getCards().contains(card)) {
             throw new IllegalArgumentException("current player does not own this card");
+        }
+
+        if (card instanceof VictoryPointCard) {
+            int total = scoreManager.calculateScore(current, state.getBoard());
+            if (total < ScoreManager.WINNING_SCORE) {
+                throw new IllegalStateException(
+                    "Victory Point Card masih rahasia dan hanya boleh diungkap saat mencapai 10 poin");
+            }
+            state.declareWinner(current);
+            turnManager.setPhase(TurnPhase.GAME_OVER);
+            turnManager.getTimer().shutdown();
+            return;
+        }
+
+        if (turnManager.hasCardPlayedThisTurn()) {
+            throw new IllegalStateException("only one card may be played per turn");
+        }
+        if (turnManager.wasBoughtThisTurn(card)) {
+            throw new IllegalStateException("a card bought this turn cannot be played");
         }
 
         card.applyEffect(state, effectTarget);

@@ -17,14 +17,14 @@ import org.banana_republic.gui.bridge.GUIBridge;
 import org.banana_republic.gui.dto.ActivePlayerDTO;
 import org.banana_republic.gui.dto.BotTradeOfferDTO;
 import org.banana_republic.gui.dto.GameStateDTO;
-import org.banana_republic.gui.dto.TradeOfferDTO;
-import org.banana_republic.gui.dto.TradePlayerDTO;
-import org.banana_republic.gui.dto.TradeStateDTO;
 import org.banana_republic.gui.dto.IntersectionRenderDTO;
 import org.banana_republic.gui.dto.PathRenderDTO;
 import org.banana_republic.gui.dto.PlayerSummaryDTO;
 import org.banana_republic.gui.dto.TileRenderDTO;
+import org.banana_republic.gui.dto.TradeOfferDTO;
+import org.banana_republic.gui.dto.TradePlayerDTO;
 import org.banana_republic.gui.dto.TradeResultDTO;
+import org.banana_republic.gui.dto.TradeStateDTO;
 import org.banana_republic.gui.scene.SceneManager;
 
 import javafx.animation.FadeTransition;
@@ -78,6 +78,9 @@ public class GameController {
     private BuildMode    currentMode  = BuildMode.NONE;
     private Set<Integer> validIndices = Collections.emptySet();
     private Integer      hoveredIndex = null;
+    // Penanda saat mode papan sedang melayani pemainan kartu interaktif.
+    private boolean      knightCardActive   = false; // ROBBER mode untuk Kartu Penjaga
+    private boolean      roadBuildingActive = false; // PIPE mode untuk Kartu Pembangunan Jalan
 
     // ── Live-updatable field references ──────────────────────────────────
     // Right panel
@@ -264,6 +267,51 @@ public class GameController {
         boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
     }
 
+    private void handleExperimentCardPlay(int handIndex) {
+        String mode;
+        try {
+            mode = bridge.beginExperimentCard(handIndex);
+        } catch (RuntimeException ex) {
+            refreshUI();
+            showBoardToast("Gagal memainkan kartu: " + ex.getMessage(), true);
+            return;
+        }
+        if ("KNIGHT".equals(mode)) {
+            enterKnightTileMode();
+        } else if ("ROAD_BUILDING".equals(mode)) {
+            enterRoadBuildingMode();
+        } else {
+            // Kartu non-interaktif sudah diterapkan di backend.
+            refreshUI();
+        }
+    }
+
+    private void enterKnightTileMode() {
+        refreshUI();
+        knightCardActive = true;
+        currentMode  = BuildMode.ROBBER;
+        validIndices = validRobberTileIndices();
+        hoveredIndex = null;
+        showBoardToast("Kartu Penjaga: klik petak tujuan Nimon Ungu.", false);
+        boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
+    }
+
+    private void enterRoadBuildingMode() {
+        refreshUI();
+        Set<Integer> valid = bridge.getRoadBuildingValidPaths();
+        if (valid.isEmpty()) {
+            bridge.cancelExperimentCard();
+            showBoardToast("Tidak ada jalur valid untuk Kartu Pembangunan Jalan.", true);
+            return;
+        }
+        roadBuildingActive = true;
+        currentMode  = BuildMode.PIPE;
+        validIndices = valid;
+        hoveredIndex = null;
+        showBoardToast("Kartu Pembangunan Jalan: pilih jalur pertama (terhubung jaringanmu).", false);
+        boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
+    }
+
     private Set<Integer> validRobberTileIndices() {
         Set<Integer> valid = new HashSet<>();
         List<TileRenderDTO> tiles = cachedState.tiles();
@@ -326,12 +374,32 @@ public class GameController {
         int idx = hoveredIndex;
         if (currentMode == BuildMode.ROBBER) {
             TileRenderDTO tile = cachedState.tiles().get(idx);
-            bridge.moveRobber(tile.coordX(), tile.coordY());
+            boolean knight = knightCardActive;
+            knightCardActive = false; // dimatikan sebelum exitBuildMode agar kartu tak dibatalkan
+            if (knight) {
+                bridge.setKnightTargetTile(tile.coordX(), tile.coordY());
+            } else {
+                bridge.moveRobber(tile.coordX(), tile.coordY());
+            }
             exitBuildMode();
             refreshUI();
             // Lanjut pilih korban pencurian (resource tetap acak di backend).
             // Nimon Ungu baru benar-benar berpindah di papan saat pencurian dikonfirmasi.
             SceneManager.getInstance().showStealCardDialog(this::refreshAfterDialogAction);
+            return;
+        }
+        if (currentMode == BuildMode.PIPE && roadBuildingActive) {
+            int chosen = bridge.addRoadBuildingPath(idx);
+            if (chosen >= 2) {
+                roadBuildingActive = false; // selesai; jangan batalkan saat exitBuildMode
+                exitBuildMode();
+                refreshUI();
+            } else {
+                validIndices = bridge.getRoadBuildingValidPaths();
+                hoveredIndex = null;
+                showBoardToast("Kartu Pembangunan Jalan: pilih jalur kedua (lanjutan jaringanmu).", false);
+                boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
+            }
             return;
         }
         switch (currentMode) {
@@ -513,6 +581,11 @@ public class GameController {
     }
 
     private void exitBuildMode() {
+        if (knightCardActive || roadBuildingActive) {
+            bridge.cancelExperimentCard();
+            knightCardActive   = false;
+            roadBuildingActive = false;
+        }
         clearRobberPlacementGuide();
         currentMode  = BuildMode.NONE;
         validIndices = Collections.emptySet();
@@ -1118,7 +1191,7 @@ public class GameController {
             iconButton("⇄",  "Trade", () -> {
                 if ("TRADE_BUILD".equals(bridge.getTurnPhase())) openTradeDialog();
             }),
-            iconButton("🃏", "Cards", () -> SceneManager.getInstance().showExperimentCardsDialog(this::refreshAfterDialogAction)),
+            iconButton("🃏", "Cards", () -> SceneManager.getInstance().showExperimentCardsDialog(this::handleExperimentCardPlay)),
             iconButton("📋", "Cost", this::showCostReference),
             iconButton("🏆", "Declare", this::onDeclareVictory)
         );
