@@ -295,6 +295,21 @@ public class GameEngine {
             Map<ResourceType, Integer> requestedResources
     ) {
         requirePhase(TurnPhase.TRADE_BUILD);
+        if (isBotPlayer(getCurrentPlayer()) && !isBotPlayer(targetPlayer)) {
+            throw new BotTradeOfferException(targetPlayer, offeredResources, requestedResources);
+        }
+        domesticTradeManager.domesticTrade(getCurrentPlayer(), targetPlayer, offeredResources, requestedResources);
+    }
+
+    public synchronized void confirmBotDomesticTrade(
+            Player targetPlayer,
+            Map<ResourceType, Integer> offeredResources,
+            Map<ResourceType, Integer> requestedResources
+    ) {
+        requirePhase(TurnPhase.TRADE_BUILD);
+        if (!isBotPlayer(getCurrentPlayer())) {
+            throw new IllegalStateException("current player is not a bot");
+        }
         domesticTradeManager.domesticTrade(getCurrentPlayer(), targetPlayer, offeredResources, requestedResources);
     }
 
@@ -464,6 +479,11 @@ public class GameEngine {
         return botStrategies.containsKey(player);
     }
 
+    public synchronized String getBotStrategyName(Player player) {
+        PlayerStrategy strategy = botStrategies.get(player);
+        return strategy == null ? null : strategy.getClass().getSimpleName();
+    }
+
     public synchronized void runBotTurnIfNeeded() {
         if (getPhase() != TurnPhase.ROLL_DICE) {
             return;
@@ -473,6 +493,17 @@ public class GameEngine {
             return;
         }
         executeBotTurn(strategy);
+    }
+
+    public synchronized void continueBotTurnIfNeeded() {
+        if (getPhase() != TurnPhase.TRADE_BUILD) {
+            return;
+        }
+        PlayerStrategy strategy = botStrategies.get(getCurrentPlayer());
+        if (strategy == null) {
+            return;
+        }
+        executeBotActions(strategy);
     }
 
     private void executeBotTurn(PlayerStrategy strategy) {
@@ -486,6 +517,10 @@ public class GameEngine {
             return;
         }
 
+        executeBotActions(strategy);
+    }
+
+    private void executeBotActions(PlayerStrategy strategy) {
         int maxActions = 30;
         int failCount = 0;
         for (int i = 0; i < maxActions && getPhase() == TurnPhase.TRADE_BUILD; i++) {
@@ -496,6 +531,8 @@ public class GameEngine {
             try {
                 action.execute(this);
                 failCount = 0;
+            } catch (BotTradeOfferException e) {
+                throw e;
             } catch (Exception e) {
                 System.err.println("Bot action failed: " + e.getMessage());
                 if (++failCount >= 3) {
@@ -543,13 +580,29 @@ public class GameEngine {
         }
         Board board = state.getBoard();
         HexCoordinate currentRobber = board.getRobberTile().getHexCoordinate();
-        HexCoordinate target = board.getTiles().stream()
-            .map(Tile::getHexCoordinate)
-            .filter(coord -> !coord.equals(currentRobber))
-            .findFirst()
-            .orElse(null);
-        if (target != null) {
-            moveRobberAndSteal(target, null);
+        Tile bestTile = null;
+        Player bestVictim = null;
+        int bestVictimResources = -1;
+
+        for (Tile tile : board.getTiles()) {
+            if (tile.getHexCoordinate().equals(currentRobber)) {
+                continue;
+            }
+            for (Player target : getStealTargets(tile.getHexCoordinate())) {
+                int resources = totalResources(target);
+                if (resources > bestVictimResources) {
+                    bestTile = tile;
+                    bestVictim = target;
+                    bestVictimResources = resources;
+                }
+            }
+            if (bestTile == null) {
+                bestTile = tile;
+            }
+        }
+
+        if (bestTile != null) {
+            moveRobberAndSteal(bestTile.getHexCoordinate(), bestVictim);
         }
     }
 

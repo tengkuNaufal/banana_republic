@@ -15,12 +15,16 @@ import org.banana_republic.gui.board.BoardCanvas;
 import org.banana_republic.gui.board.BuildMode;
 import org.banana_republic.gui.bridge.GUIBridge;
 import org.banana_republic.gui.dto.ActivePlayerDTO;
+import org.banana_republic.gui.dto.BotTradeOfferDTO;
 import org.banana_republic.gui.dto.GameStateDTO;
 import org.banana_republic.gui.dto.IntersectionRenderDTO;
 import org.banana_republic.gui.dto.PathRenderDTO;
 import org.banana_republic.gui.dto.PlayerSummaryDTO;
 import org.banana_republic.gui.dto.TileRenderDTO;
+import org.banana_republic.gui.dto.TradeOfferDTO;
+import org.banana_republic.gui.dto.TradePlayerDTO;
 import org.banana_republic.gui.dto.TradeResultDTO;
+import org.banana_republic.gui.dto.TradeStateDTO;
 import org.banana_republic.gui.scene.SceneManager;
 
 import javafx.animation.FadeTransition;
@@ -39,6 +43,7 @@ import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -65,6 +70,9 @@ public class GameController {
     // ── Board ────────────────────────────────────────────────────────────
     private BoardCanvas boardCanvas;
     private StackPane   boardArea;
+    private Pane        robberGuideLayer;
+    private Label       robberGuideBanner;
+    private final List<ScaleTransition> robberGuidePulses = new java.util.ArrayList<>();
 
     // ── Interaction state ────────────────────────────────────────────────
     private BuildMode    currentMode  = BuildMode.NONE;
@@ -255,7 +263,7 @@ public class GameController {
         currentMode  = BuildMode.ROBBER;
         validIndices = validRobberTileIndices();
         hoveredIndex = null;
-        showBoardToast("Pindahkan Nimon Ungu: klik petak tujuan.", false);
+        showRobberPlacementGuide();
         boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
     }
 
@@ -435,6 +443,9 @@ public class GameController {
         pause.setOnFinished(e -> {
             bridge.runBotTurn();
             refreshUI();
+            if (showPendingBotTradeOfferIfNeeded()) {
+                return;
+            }
             if ("GAME_OVER".equals(bridge.getTurnPhase())) {
                 if (timerTimeline != null) timerTimeline.stop();
                 SceneManager.getInstance().showGameResult();
@@ -445,6 +456,67 @@ public class GameController {
             }
         });
         pause.play();
+    }
+
+    private boolean showPendingBotTradeOfferIfNeeded() {
+        BotTradeOfferDTO offer = bridge.getPendingBotTradeOffer();
+        if (offer == null) return false;
+
+        TradeStateDTO tradeState = bridge.getTradeState();
+        TradePlayerDTO humanDTO = tradeState.allPlayers().stream()
+            .filter(p -> p.name().equals(offer.targetName()))
+            .findFirst().orElse(null);
+        if (humanDTO == null) return false;
+
+        // offered = apa yang bot berikan ke human; requested = apa yang bot minta dari human
+        TradeOfferDTO incomingOffer = new TradeOfferDTO(
+            offer.offered(), offer.requested(), offer.targetName());
+
+        StackPane[] trcOverlayRef = new StackPane[1];
+
+        TradeResponseController ctrl = new TradeResponseController(
+            bridge,
+            incomingOffer,
+            offer.botName(),                 // tampilkan nama bot di header
+            humanDTO,
+            tradeState.activeResources(),    // resource bot → cap "I WANT INSTEAD" pada counter form
+            action -> {                      // onDone: ACCEPT atau REJECT
+                root.getChildren().remove(trcOverlayRef[0]);
+                if ("ACCEPT".equals(action)) {
+                    bridge.respondToBotTradeOffer(true);
+                    bridge.continueBotTurn();  // bot lanjut setelah accept
+                } else {
+                    bridge.respondToBotTradeOffer(false);
+                    bridge.endTurn();          // akhiri giliran bot supaya tidak spam
+                }
+                finishBotStepAfterDialog();
+            },
+            counterBack -> {                 // onCounter: human mengajukan counter ke bot
+                root.getChildren().remove(trcOverlayRef[0]);
+                bridge.respondToBotTradeCounter(counterBack); // bot evaluasi & eksekusi jika accept
+                bridge.continueBotTurn();    // bot lanjut — bisa counter balik atau akhiri giliran
+                finishBotStepAfterDialog();
+            }
+        );
+
+        trcOverlayRef[0] = ctrl.getOverlay();
+        root.getChildren().add(trcOverlayRef[0]);
+        return true;
+    }
+
+    private void finishBotStepAfterDialog() {
+        refreshUI();
+        if (showPendingBotTradeOfferIfNeeded()) {
+            return;
+        }
+        if ("GAME_OVER".equals(bridge.getTurnPhase())) {
+            if (timerTimeline != null) timerTimeline.stop();
+            SceneManager.getInstance().showGameResult();
+        } else if (bridge.isCurrentPlayerBot()) {
+            scheduleBotTurn();
+        } else {
+            handBackToHumanTurn();
+        }
     }
 
     private void handBackToHumanTurn() {
@@ -514,12 +586,89 @@ public class GameController {
             knightCardActive   = false;
             roadBuildingActive = false;
         }
+        clearRobberPlacementGuide();
         currentMode  = BuildMode.NONE;
         validIndices = Collections.emptySet();
         hoveredIndex = null;
         boardArea.setCursor(Cursor.DEFAULT);
         updateBuildButtonStyles();
         boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
+    }
+
+    private void showRobberPlacementGuide() {
+        clearRobberPlacementGuide();
+        if (boardArea == null || cachedState == null || validIndices.isEmpty()) {
+            return;
+        }
+
+        robberGuideLayer = new Pane();
+        robberGuideLayer.setMouseTransparent(true);
+        robberGuideLayer.setPrefSize(BoardCanvas.canvasWidth(), BoardCanvas.canvasHeight());
+        robberGuideLayer.setMinSize(BoardCanvas.canvasWidth(), BoardCanvas.canvasHeight());
+        robberGuideLayer.setMaxSize(BoardCanvas.canvasWidth(), BoardCanvas.canvasHeight());
+
+        List<TileRenderDTO> tiles = cachedState.tiles();
+        for (Integer idx : validIndices) {
+            if (idx == null || idx < 0 || idx >= tiles.size()) continue;
+            TileRenderDTO tile = tiles.get(idx);
+            Circle ring = new Circle(tile.px(), tile.py(), 21);
+            ring.setFill(Color.TRANSPARENT);
+            ring.setStroke(Color.rgb(255, 222, 48, 0.92));
+            ring.setStrokeWidth(3.0);
+            ring.setMouseTransparent(true);
+
+            Circle glow = new Circle(tile.px(), tile.py(), 30);
+            glow.setFill(Color.rgb(255, 222, 48, 0.12));
+            glow.setStroke(Color.rgb(255, 222, 48, 0.38));
+            glow.setStrokeWidth(1.0);
+            glow.setMouseTransparent(true);
+
+            robberGuideLayer.getChildren().addAll(glow, ring);
+
+            ScaleTransition pulseRing = pulsingScale(ring, 1.0, 1.22, 760);
+            ScaleTransition pulseGlow = pulsingScale(glow, 0.96, 1.14, 760);
+            robberGuidePulses.add(pulseRing);
+            robberGuidePulses.add(pulseGlow);
+            pulseRing.play();
+            pulseGlow.play();
+        }
+
+        robberGuideBanner = new Label("Pilih tile tujuan Nimon Ungu");
+        robberGuideBanner.setMouseTransparent(true);
+        robberGuideBanner.setStyle(
+            "-fx-font-family: 'Exo2'; -fx-font-size: 13px; -fx-font-weight: 800; " +
+            "-fx-text-fill: #0B1A2E; -fx-background-color: rgba(255,222,48,0.94); " +
+            "-fx-background-radius: 8; -fx-padding: 10 16 10 16; " +
+            "-fx-effect: dropshadow(gaussian,rgba(0,0,0,0.55),18,0.35,0,4);"
+        );
+        StackPane.setAlignment(robberGuideBanner, Pos.TOP_CENTER);
+        StackPane.setMargin(robberGuideBanner, new Insets(20, 0, 0, 0));
+
+        boardArea.getChildren().addAll(robberGuideLayer, robberGuideBanner);
+    }
+
+    private ScaleTransition pulsingScale(javafx.scene.Node node, double from, double to, double millis) {
+        ScaleTransition pulse = new ScaleTransition(Duration.millis(millis), node);
+        pulse.setFromX(from);
+        pulse.setFromY(from);
+        pulse.setToX(to);
+        pulse.setToY(to);
+        pulse.setAutoReverse(true);
+        pulse.setCycleCount(Timeline.INDEFINITE);
+        return pulse;
+    }
+
+    private void clearRobberPlacementGuide() {
+        for (ScaleTransition pulse : robberGuidePulses) {
+            pulse.stop();
+        }
+        robberGuidePulses.clear();
+        if (boardArea != null) {
+            if (robberGuideLayer != null) boardArea.getChildren().remove(robberGuideLayer);
+            if (robberGuideBanner != null) boardArea.getChildren().remove(robberGuideBanner);
+        }
+        robberGuideLayer = null;
+        robberGuideBanner = null;
     }
 
     // ── Right panel ───────────────────────────────────────────────────────
@@ -579,6 +728,18 @@ public class GameController {
 
         box.getChildren().addAll(title, row);
         return box;
+    }
+
+    private void finishRollWithPopup(int d1, int d2) {
+        refreshUI();
+        String phase = bridge.getTurnPhase();
+        boolean needsFollowUp = "DISCARD".equals(phase) || "ROBBER_MOVE".equals(phase);
+        String caption = (d1 + d2 == 7) ? "Dadu 7" : null;
+        if (needsFollowUp) {
+            showDicePopup(d1, d2, caption, this::showPhaseDialogIfNeeded);
+        } else {
+            showDicePopup(d1, d2, caption);
+        }
     }
 
     private void refreshBankStatus() {
@@ -678,6 +839,7 @@ public class GameController {
         for (String entry : entries) {
             Label l = new Label("• " + entry);
             l.getStyleClass().add("gm-log-entry");
+            l.getStyleClass().add(logEntryStyle(entry));
             l.setMaxWidth(242);
             logEntryBox.getChildren().add(l);
         }
@@ -685,6 +847,44 @@ public class GameController {
 
     private void refreshLogbook(GameStateDTO state) {
         populateLogbook(state.logbook());
+    }
+
+    private String logEntryStyle(String entry) {
+        String text = entry == null ? "" : entry.toLowerCase();
+        if (text.contains("[error]") || text.contains("gagal") || text.contains("failed") || text.contains("habis")) {
+            return "gm-log-entry-danger";
+        }
+        if (text.contains("[victory]") || text.contains("menang") || text.contains("kemenangan") || text.contains("win game")) {
+            return "gm-log-entry-victory";
+        }
+        if (text.contains("[dice]") || text.contains("dadu") || text.contains("rolled")) {
+            return "gm-log-entry-roll";
+        }
+        if (text.contains("[resource]") || text.contains("produksi") || text.contains("resource awal") || text.contains("received")
+                || text.contains("menerima")) {
+            return "gm-log-entry-resource";
+        }
+        if (text.contains("[build]") || text.contains("[setup]") || text.contains("membangun") || text.contains("menempatkan") || text.contains("upgrade")
+                || text.contains("laboratorium") || text.contains("built")) {
+            return "gm-log-entry-build";
+        }
+        if (text.contains("[trade]") || text.contains("perdagangan") || text.contains("trade")) {
+            return "gm-log-entry-trade";
+        }
+        if (text.contains("[card]") || text.contains("[plugin]") || text.contains("kartu") || text.contains("card") || text.contains("plugin")) {
+            return "gm-log-entry-card";
+        }
+        if (text.contains("[robber]") || text.contains("[steal]") || text.contains("[discard]")
+                || text.contains("nimon") || text.contains("mencuri") || text.contains("steal")
+                || text.contains("stole") || text.contains("membuang") || text.contains("discard")) {
+            return "gm-log-entry-event";
+        }
+        if (text.contains("[save]") || text.contains("[load]") || text.contains("[map]") || text.contains("[system]")
+                || text.contains("disimpan") || text.contains("dimuat") || text.contains("save")
+                || text.contains("load") || text.contains("map")) {
+            return "gm-log-entry-system";
+        }
+        return "gm-log-entry-default";
     }
 
     // ── Bottom bar ────────────────────────────────────────────────────────
@@ -886,12 +1086,9 @@ public class GameController {
         Label btnRoll = new Label("▶  ROLL");
         btnRoll.getStyleClass().add("gm-btn-roll");
         btnRoll.setOnMouseClicked(e -> {
-            showDicePopup(dieVal1, dieVal2);
             int result = bridge.rollDice(dieVal1, dieVal2);
             System.out.println("[GameController] Rolled: " + dieVal1 + "+" + dieVal2 + " = " + result);
-            refreshUI();
-            refreshPhaseArea(bridge.getTurnPhase());
-            showPhaseDialogIfNeeded();
+            finishRollWithPopup(dieVal1, dieVal2);
         });
 
         Label btnRollRandom = new Label("⟳  RANDOM");
@@ -902,12 +1099,9 @@ public class GameController {
             dieVal1 = d1; dieVal2 = d2;
             dieDisplay1.setText(String.valueOf(d1));
             dieDisplay2.setText(String.valueOf(d2));
-            showDicePopup(d1, d2);
             int result = bridge.rollDice(d1, d2);
             System.out.println("[GameController] Random roll: " + d1 + "+" + d2 + " = " + result);
-            refreshUI();
-            refreshPhaseArea(bridge.getTurnPhase());
-            showPhaseDialogIfNeeded();
+            finishRollWithPopup(d1, d2);
         });
 
         VBox rightGroup = new VBox(6);
@@ -1019,8 +1213,8 @@ public class GameController {
             root.getChildren().remove(root.getChildren().size() - 1);
             if (result != null) {
                 animateTradeCards(result);
-                refreshUI();
             }
+            refreshUI();
         });
         root.getChildren().add(dialog.getOverlay());
     }
@@ -1456,6 +1650,10 @@ public class GameController {
     }
 
     private void showDicePopup(int d1, int d2, String caption) {
+        showDicePopup(d1, d2, caption, null);
+    }
+
+    private void showDicePopup(int d1, int d2, String caption, Runnable afterHidden) {
         javafx.scene.canvas.Canvas face1 = drawDieFace(d1);
         javafx.scene.canvas.Canvas face2 = drawDieFace(d2);
 
@@ -1515,7 +1713,10 @@ public class GameController {
                 new javafx.animation.FadeTransition(javafx.util.Duration.millis(500), popup);
             ft.setFromValue(1.0);
             ft.setToValue(0.0);
-            ft.setOnFinished(ev2 -> boardArea.getChildren().remove(popup));
+            ft.setOnFinished(ev2 -> {
+                boardArea.getChildren().remove(popup);
+                if (afterHidden != null) afterHidden.run();
+            });
             ft.play();
         });
         pause.play();

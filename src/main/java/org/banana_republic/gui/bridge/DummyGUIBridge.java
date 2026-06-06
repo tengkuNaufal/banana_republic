@@ -24,6 +24,7 @@ import org.banana_republic.core.external.PluginLoader;
 import org.banana_republic.core.external.SaveManager;
 import org.banana_republic.gui.board.HexLayout;
 import org.banana_republic.gui.dto.ActivePlayerDTO;
+import org.banana_republic.gui.dto.BotTradeOfferDTO;
 import org.banana_republic.gui.dto.DiscardStateDTO;
 import org.banana_republic.gui.dto.ExperimentCardDTO;
 import org.banana_republic.gui.dto.GameResultDTO;
@@ -202,14 +203,13 @@ public class DummyGUIBridge implements GUIBridge {
         return false;
     }
 
-    @Override
-    public void runBotSetupPlacement(){
-
+    public void runBotSetupPlacement() {
+        // Dummy bridge has no real bot setup.
     }
 
     @Override
-    public void runBotTurn(){
-        
+    public void runBotTurn() {
+        // Dummy bridge has no real bot execution.
     }
 
     @Override
@@ -405,11 +405,13 @@ public class DummyGUIBridge implements GUIBridge {
     @Override
     public void moveRobber(int coordX, int coordY) {
         System.out.println("[DummyGUIBridge] moveRobber to (" + coordX + "," + coordY + ")");
+        addLog(DUMMY_NAMES[activePlayerIndex] + " moved Nimon Ungu to (" + coordX + ", " + coordY + ").");
     }
 
     @Override
     public void buyExperimentCard() {
         System.out.println("[DummyGUIBridge] buyExperimentCard");
+        addLog(DUMMY_NAMES[activePlayerIndex] + " bought a Dr. Neroifa discovery card.");
     }
 
     @Override
@@ -487,8 +489,8 @@ public class DummyGUIBridge implements GUIBridge {
         groRes.put("BANANA", 1);
 
         List<TradePlayerDTO> players = List.of(
-            new TradePlayerDTO("Stewart", "#2A7FE8", stewartRes, true),
-            new TradePlayerDTO("Gro",     "#E8C42A", groRes,     true)
+            new TradePlayerDTO("Stewart", "#2A7FE8", stewartRes, true, false),
+            new TradePlayerDTO("Gro",     "#E8C42A", groRes,     true, true)
         );
 
         // Maritime rates: active player has a 2:1 Banana harbor and a 3:1 general harbor
@@ -506,6 +508,14 @@ public class DummyGUIBridge implements GUIBridge {
     public boolean submitTrade(TradeOfferDTO offer) {
         System.out.println("[DummyGUIBridge] submitTrade: offered=" + offer.offered()
             + " requested=" + offer.requested() + " target=" + offer.targetPlayer());
+        if (offer.targetPlayer() == null || offer.targetPlayer().isBlank()) {
+            addLog(DUMMY_NAMES[activePlayerIndex] + " traded with the bank: "
+                + resourceSummary(offer.offered()) + " -> " + resourceSummary(offer.requested()) + ".");
+        } else {
+            addLog(DUMMY_NAMES[activePlayerIndex] + " traded with " + offer.targetPlayer()
+                + ": gave " + resourceSummary(offer.offered())
+                + ", received " + resourceSummary(offer.requested()) + ".");
+        }
         return true;
     }
 
@@ -519,7 +529,37 @@ public class DummyGUIBridge implements GUIBridge {
     public boolean respondToOffer(TradeResponseDTO response) {
         System.out.println("[DummyGUIBridge] respondToOffer: action=" + response.action()
             + " counter=" + response.counterOffer() + " request=" + response.counterRequest());
+        String action = response.action();
+        if ("REJECT".equalsIgnoreCase(action)) {
+            addLog("Trade offer rejected.");
+        } else if ("ACCEPT".equalsIgnoreCase(action)) {
+            addLog("Trade offer accepted.");
+        } else if ("COUNTER".equalsIgnoreCase(action)) {
+            addLog("Trade counter offer sent.");
+        } else {
+            addLog("Trade response: " + action + ".");
+        }
         return true;
+    }
+
+    @Override
+    public BotTradeOfferDTO getPendingBotTradeOffer() {
+        return null;
+    }
+
+    @Override
+    public boolean respondToBotTradeOffer(boolean accepted) {
+        return false;
+    }
+
+    @Override
+    public boolean respondToBotTradeCounter(org.banana_republic.gui.dto.TradeOfferDTO counterFromHuman) {
+        return false;
+    }
+
+    @Override
+    public void continueBotTurn() {
+        // Dummy bridge has no real bot execution.
     }
 
     @Override
@@ -542,6 +582,7 @@ public class DummyGUIBridge implements GUIBridge {
             "Loaded"
         );
         loadedPlugins.add(status);
+        addLog("Card plugin loaded: " + status.fileName() + " (" + status.loadedCardCount() + " cards).");
         return status;
     }
 
@@ -557,6 +598,7 @@ public class DummyGUIBridge implements GUIBridge {
         } catch (IOException e) {
             throw new IllegalStateException("Failed to save current game", e);
         }
+        addLog("Game saved to " + path.getFileName() + ".");
         return path.toString();
     }
 
@@ -572,6 +614,7 @@ public class DummyGUIBridge implements GUIBridge {
         } catch (IOException e) {
             throw new IllegalStateException("Failed to load saved game", e);
         }
+        addLog("Game loaded from " + path.getFileName() + ".");
         return path.toString();
     }
 
@@ -589,6 +632,7 @@ public class DummyGUIBridge implements GUIBridge {
     public void declareVictory() {
         System.out.println("[DummyGUIBridge] declareVictory");
         phase = "GAME_OVER";
+        addLog(DUMMY_NAMES[activePlayerIndex] + " declared victory.");
     }
 
     @Override
@@ -635,7 +679,9 @@ public class DummyGUIBridge implements GUIBridge {
         List<TileRenderDTO> tiles = new ArrayList<>();
         for (int[] t : raw) {
             double[] pxy = LAYOUT.tileCenter(t[0], t[1]);
-            tiles.add(new TileRenderDTO(t[0], t[1], terrains[t[2]], t[3], t[4]==1, pxy[0], pxy[1]));
+            String terrain = terrains[t[2]];
+            int token = "DESERT".equals(terrain) ? 0 : t[3];
+            tiles.add(new TileRenderDTO(t[0], t[1], terrain, token, t[4]==1, pxy[0], pxy[1]));
         }
         return tiles;
     }
@@ -795,6 +841,18 @@ public class DummyGUIBridge implements GUIBridge {
         return null;
     }
 
+    private String resourceSummary(Map<String, Integer> resources) {
+        if (resources == null || resources.isEmpty()) return "-";
+        List<String> parts = new ArrayList<>();
+        for (String type : List.of("WOOD", "BRICK", "WHEAT", "IRON", "BANANA")) {
+            int amount = resources.getOrDefault(type, 0);
+            if (amount > 0) {
+                parts.add(amount + " " + type);
+            }
+        }
+        return parts.isEmpty() ? "-" : String.join(", ", parts);
+    }
+
     private void grantDummyProduction(int roll) {
         if (roll % 2 == 0) {
             addResource(activeResources(), "BANANA", 1);
@@ -806,9 +864,37 @@ public class DummyGUIBridge implements GUIBridge {
     }
 
     private void addLog(String entry) {
-        logbook.add(0, entry);
+        logbook.add(0, labelLogEntry(entry));
         while (logbook.size() > 12) {
             logbook.remove(logbook.size() - 1);
         }
+    }
+
+    private String labelLogEntry(String entry) {
+        String safe = entry == null ? "" : entry.trim();
+        if (safe.matches("^\\[[A-Z_]+\\].*")) {
+            return safe;
+        }
+        return "[" + logLabelOf(safe) + "] " + safe;
+    }
+
+    private String logLabelOf(String entry) {
+        String text = entry.toLowerCase();
+        if (text.contains("failed") || text.contains("gagal")) return "ERROR";
+        if (text.contains("victory") || text.contains("win")) return "VICTORY";
+        if (text.contains("trade")) return "TRADE";
+        if (text.contains("rolled")) return "DICE";
+        if (text.contains("received") || text.contains("granted") || text.contains("collected")) return "RESOURCE";
+        if (text.contains("plugin")) return "PLUGIN";
+        if (text.contains("built") || text.contains("upgraded") || text.contains("pipe")
+                || text.contains("post") || text.contains("lab")) return "BUILD";
+        if (text.contains("card")) return "CARD";
+        if (text.contains("nimon")) return "ROBBER";
+        if (text.contains("stole") || text.contains("steal")) return "STEAL";
+        if (text.contains("discard")) return "DISCARD";
+        if (text.contains("saved") || text.contains("save")) return "SAVE";
+        if (text.contains("loaded") || text.contains("load")) return "LOAD";
+        if (text.contains("turn passed")) return "TURN";
+        return "GAME";
     }
 }

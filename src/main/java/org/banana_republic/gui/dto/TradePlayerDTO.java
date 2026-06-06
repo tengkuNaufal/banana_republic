@@ -9,5 +9,6 @@ public record TradePlayerDTO(
     String name,
     String color,
     Map<String, Integer> resources,
-    boolean eligible
+    boolean eligible,
+    boolean bot
 ) {}
