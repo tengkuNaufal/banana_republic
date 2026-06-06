@@ -31,6 +31,7 @@ public class SettingsPluginsDialogController {
     private final VBox pluginListBox = new VBox(8);
     private final Label statusLabel = new Label("");
     private String pendingSavePath;
+    private File lastPluginDirectory;
     private Slider bgmSlider;
     private Slider sfxSlider;
     private CheckBox muteCheckBox;
@@ -254,10 +255,19 @@ public class SettingsPluginsDialogController {
         chooser.getExtensionFilters().add(
             new FileChooser.ExtensionFilter("JAR Files", "*.jar")
         );
+        File initialDirectory = lastPluginDirectory != null
+            ? lastPluginDirectory
+            : defaultPluginDirectory();
+        if (initialDirectory != null && initialDirectory.isDirectory()) {
+            chooser.setInitialDirectory(initialDirectory);
+        }
 
         File file = chooser.showOpenDialog(dialog);
         if (file == null) {
             return;
+        }
+        if (file.getParentFile() != null) {
+            lastPluginDirectory = file.getParentFile();
         }
 
         try {
@@ -267,6 +277,21 @@ public class SettingsPluginsDialogController {
         } catch (RuntimeException ex) {
             statusLabel.setText("Failed to load plugin: " + ex.getMessage());
         }
+    }
+
+    private File defaultPluginDirectory() {
+        List<File> candidates = List.of(
+            new File("plugins"),
+            new File("target"),
+            new File("bots/GreedyBot/target"),
+            new File(".").getAbsoluteFile()
+        );
+        for (File candidate : candidates) {
+            if (candidate.isDirectory()) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     private void refreshPluginList() {
