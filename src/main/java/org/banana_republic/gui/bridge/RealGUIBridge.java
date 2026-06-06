@@ -1,6 +1,8 @@
 package org.banana_republic.gui.bridge;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -10,6 +12,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.Stack;
+
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 import org.banana_republic.audio.AudioEngine;
 import org.banana_republic.audio.SfxEvent;
@@ -120,6 +127,7 @@ public class RealGUIBridge implements GUIBridge {
     private final List<PluginStatusDTO> loadedPlugins = new ArrayList<>();
     private final SaveManager saveManager = new SaveManager();
     private final GameLoader gameLoader = new GameLoader();
+    private String botPluginPath = null;
 
     public void setGameEngine(GameEngine gameEngine) {
         this.engine = gameEngine;
@@ -210,6 +218,7 @@ public class RealGUIBridge implements GUIBridge {
             addLog("Gagal memuat plugin bot: " + ex.getMessage());
             return;
         }
+        this.botPluginPath = config.botPluginPath();
         if (strategies.isEmpty()) {
             addLog("Plugin bot tidak berisi strategi yang valid.");
             return;
@@ -239,6 +248,82 @@ public class RealGUIBridge implements GUIBridge {
             return template.getClass().getDeclaredConstructor().newInstance();
         } catch (ReflectiveOperationException ex) {
             return template; // fallback: pakai ulang instance (aman untuk strategi stateless)
+        }
+    }
+
+    private void restoreDiscardQueueIfNeeded() {
+        if (engine.getPhase() != TurnPhase.DISCARD) return;
+        List<Player> all = allPlayers();
+        int activeIdx = Math.max(0, all.indexOf(engine.getCurrentPlayer()));
+        for (int k = 0; k < all.size(); k++) {
+            Player p = all.get((activeIdx + k) % all.size());
+            if (totalResources(p) > HAND_LIMIT) {
+                discardQueue.add(p);
+            }
+        }
+        if (discardQueue.isEmpty()) {
+            try {
+                engine.applyDiscards(new LinkedHashMap<>());
+            } catch (RuntimeException ignored) {}
+        }
+    }
+
+    private void patchSaveWithBotInfo(java.nio.file.Path path) {
+        try {
+            JsonObject root = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
+            root.addProperty("turnNumber", turnNumber);
+            if (botPluginPath != null) {
+                root.addProperty("botPluginPath", botPluginPath);
+                JsonObject strats = new JsonObject();
+                for (Player player : engine.getState().getAllPlayers()) {
+                    String name = engine.getBotStrategyName(player);
+                    if (name != null) strats.addProperty(player.getName(), name);
+                }
+                if (strats.size() > 0) root.add("botStrategies", strats);
+            }
+            Files.writeString(path, new GsonBuilder().setPrettyPrinting().create().toJson(root), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            addLog("Peringatan: info tambahan tidak tersimpan (" + e.getMessage() + ").");
+        }
+    }
+
+    private void reRegisterBotsFromSave(java.nio.file.Path path) {
+        try {
+            JsonObject root = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
+            if (root.has("turnNumber")) turnNumber = root.get("turnNumber").getAsInt();
+            if (!root.has("botPluginPath") || !root.has("botStrategies")) return;
+            String jarPath = root.get("botPluginPath").getAsString();
+            if (jarPath == null || jarPath.isBlank()) return;
+            java.nio.file.Path jarFile = java.nio.file.Path.of(jarPath);
+            if (!Files.exists(jarFile)) {
+                addLog("Plugin bot tidak ditemukan: " + jarFile.getFileName() + ". Bot tidak aktif.");
+                return;
+            }
+            List<PlayerStrategy> strategies;
+            try {
+                strategies = BotPluginLoader.loadFromJar(jarFile);
+            } catch (RuntimeException ex) {
+                addLog("Gagal memuat plugin bot saat load: " + ex.getMessage());
+                return;
+            }
+            Map<String, PlayerStrategy> byName = new LinkedHashMap<>();
+            for (PlayerStrategy s : strategies) {
+                byName.put(s.getClass().getSimpleName(), s);
+            }
+            JsonObject botStrategies = root.getAsJsonObject("botStrategies");
+            for (Player player : engine.getState().getAllPlayers()) {
+                JsonElement el = botStrategies.get(player.getName());
+                if (el == null) continue;
+                String stratName = el.getAsString();
+                PlayerStrategy template = byName.get(stratName);
+                if (template != null) {
+                    engine.registerBotStrategy(player, newStrategyInstance(template));
+                    addLog(player.getName() + " dipulihkan sebagai bot (" + stratName + ").");
+                }
+            }
+            this.botPluginPath = jarPath;
+        } catch (Exception e) {
+            addLog("Bot strategies tidak dapat dipulihkan: " + e.getMessage());
         }
     }
 
@@ -1077,6 +1162,7 @@ public class RealGUIBridge implements GUIBridge {
         java.nio.file.Path path = java.nio.file.Path.of(filePath).toAbsolutePath();
         try {
             saveManager.save(engine, path);
+            patchSaveWithBotInfo(path);
         } catch (IOException e) {
             addLog("Gagal menyimpan permainan ke " + path.getFileName() + ": " + e.getMessage());
             throw new IllegalStateException("Gagal menyimpan permainan", e);
@@ -1099,7 +1185,17 @@ public class RealGUIBridge implements GUIBridge {
         }
         engine.getTurnManager().setOnTimeout(() -> {});
         buildGeometry();
+        logbook.clear();
         pendingSetupIntersection = null;
+        pendingBotTradeOffer = null;
+        pendingRobberCoord = null;
+        discardQueue.clear();
+        discardChoices.clear();
+        gameStartMillis = System.currentTimeMillis();
+        previousPlayerName = engine.getCurrentPlayer().getName();
+        turnNumber = 1;
+        restoreDiscardQueueIfNeeded();
+        reRegisterBotsFromSave(path);
         addLog("Permainan dimuat dari " + path.getFileName() + ".");
         return path.toString();
     }
