@@ -94,6 +94,8 @@ public class GameController {
     private Label  btnPipe;
     private Label  btnPost;
     private Label  btnLab;
+    private Label  btnEndTurn;        // shown selama permainan berjalan
+    private Label  btnBackToResults;  // menggantikan End Turn saat GAME_OVER (lihat papan akhir)
 
     // ── Timer Timeline — berjalan di JavaFX thread, polling bridge ───────
     private Timeline timerTimeline;
@@ -723,25 +725,45 @@ public class GameController {
         tradeBuildArea = buildTradeBuildArea();
 
         // End Turn button
-        Label btnEndTurn = new Label("END TURN");
+        btnEndTurn = new Label("END TURN");
         btnEndTurn.getStyleClass().add("gm-btn-end-turn");
-        btnEndTurn.setOnMouseClicked(e -> {
-            exitBuildMode();
-            bridge.endTurn();
-            // Fade out then switch to turn transition screen
-            javafx.animation.FadeTransition ft =
-                new javafx.animation.FadeTransition(javafx.util.Duration.millis(280), root);
-            ft.setFromValue(1.0);
-            ft.setToValue(0.0);
-            ft.setOnFinished(ev -> SceneManager.getInstance().showTurnTransition());
-            ft.play();
+        btnEndTurn.setOnMouseClicked(e -> attemptEndTurn());
+        
+        btnBackToResults = new Label("◀ BACK TO RESULTS");
+        btnBackToResults.getStyleClass().add("gm-btn-end-turn");
+        btnBackToResults.setVisible(false);
+        btnBackToResults.setManaged(false);
+        btnBackToResults.setOnMouseClicked(e -> {
+            if (timerTimeline != null) timerTimeline.stop();
+            SceneManager.getInstance().showGameResult();
         });
 
-        area.getChildren().addAll(rollDiceArea, tradeBuildArea, sep, timerBox, btnEndTurn);
+        area.getChildren().addAll(rollDiceArea, tradeBuildArea, sep, timerBox, btnEndTurn, btnBackToResults);
 
-        // Apply initial phase visibility
         refreshPhaseArea(bridge.getTurnPhase());
         return area;
+    }
+
+    private void attemptEndTurn() {
+        String phase = bridge.getTurnPhase();
+        if (!"TRADE_BUILD".equals(phase) && !"END_TURN".equals(phase)) {
+            String msg = switch (phase) {
+                case "SETUP"     -> "Selesaikan penempatan awal (Pos Pantau & Pipa) dulu sebelum mengakhiri giliran.";
+                case "ROLL_DICE" -> "Lempar dadu dulu sebelum mengakhiri giliran.";
+                default          -> "Belum bisa mengakhiri giliran sekarang.";
+            };
+            showBoardToast(msg, true);
+            return;
+        }
+        exitBuildMode();
+        bridge.endTurn();
+        // Fade out then switch to turn transition screen
+        javafx.animation.FadeTransition ft =
+            new javafx.animation.FadeTransition(javafx.util.Duration.millis(280), root);
+        ft.setFromValue(1.0);
+        ft.setToValue(0.0);
+        ft.setOnFinished(ev -> SceneManager.getInstance().showTurnTransition());
+        ft.play();
     }
 
     // ── Roll dice area ────────────────────────────────────────────────────
@@ -1246,6 +1268,16 @@ public class GameController {
         rollDiceArea.setManaged(isRollPhase);
         tradeBuildArea.setVisible(isBuildPhase);
         tradeBuildArea.setManaged(isBuildPhase);
+
+        boolean gameOver = "GAME_OVER".equals(phase);
+        if (btnEndTurn != null) {
+            btnEndTurn.setVisible(!gameOver);
+            btnEndTurn.setManaged(!gameOver);
+        }
+        if (btnBackToResults != null) {
+            btnBackToResults.setVisible(gameOver);
+            btnBackToResults.setManaged(gameOver);
+        }
     }
 
     // ── Build button styles ───────────────────────────────────────────────
