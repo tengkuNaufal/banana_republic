@@ -17,6 +17,9 @@ import org.banana_republic.gui.bridge.GUIBridge;
 import org.banana_republic.gui.dto.ActivePlayerDTO;
 import org.banana_republic.gui.dto.BotTradeOfferDTO;
 import org.banana_republic.gui.dto.GameStateDTO;
+import org.banana_republic.gui.dto.TradeOfferDTO;
+import org.banana_republic.gui.dto.TradePlayerDTO;
+import org.banana_republic.gui.dto.TradeStateDTO;
 import org.banana_republic.gui.dto.IntersectionRenderDTO;
 import org.banana_republic.gui.dto.PathRenderDTO;
 import org.banana_republic.gui.dto.PlayerSummaryDTO;
@@ -385,67 +388,47 @@ public class GameController {
 
     private boolean showPendingBotTradeOfferIfNeeded() {
         BotTradeOfferDTO offer = bridge.getPendingBotTradeOffer();
-        if (offer == null) {
-            return false;
-        }
+        if (offer == null) return false;
 
-        StackPane overlay = new StackPane();
-        overlay.getStyleClass().add("gm-exit-overlay");
-        overlay.setPrefSize(root.getWidth(), root.getHeight());
+        TradeStateDTO tradeState = bridge.getTradeState();
+        TradePlayerDTO humanDTO = tradeState.allPlayers().stream()
+            .filter(p -> p.name().equals(offer.targetName()))
+            .findFirst().orElse(null);
+        if (humanDTO == null) return false;
 
-        VBox dialog = new VBox(18);
-        dialog.getStyleClass().add("dlg-modal");
-        dialog.setAlignment(Pos.CENTER);
-        dialog.setMaxWidth(640);
+        // offered = apa yang bot berikan ke human; requested = apa yang bot minta dari human
+        TradeOfferDTO incomingOffer = new TradeOfferDTO(
+            offer.offered(), offer.requested(), offer.targetName());
 
-        Label icon = new Label("⇄");
-        icon.setStyle("-fx-font-family: 'Exo2'; -fx-font-size: 32px; -fx-font-weight: 900; -fx-text-fill: #E8C42A;");
+        StackPane[] trcOverlayRef = new StackPane[1];
 
-        Label title = new Label("Bot Trade Offer");
-        title.getStyleClass().add("gm-exit-title");
+        TradeResponseController ctrl = new TradeResponseController(
+            bridge,
+            incomingOffer,
+            offer.botName(),                 // tampilkan nama bot di header
+            humanDTO,
+            tradeState.activeResources(),    // resource bot → cap "I WANT INSTEAD" pada counter form
+            action -> {                      // onDone: ACCEPT atau REJECT
+                root.getChildren().remove(trcOverlayRef[0]);
+                if ("ACCEPT".equals(action)) {
+                    bridge.respondToBotTradeOffer(true);
+                    bridge.continueBotTurn();  // bot lanjut setelah accept
+                } else {
+                    bridge.respondToBotTradeOffer(false);
+                    bridge.endTurn();          // akhiri giliran bot supaya tidak spam
+                }
+                finishBotStepAfterDialog();
+            },
+            counterBack -> {                 // onCounter: human mengajukan counter ke bot
+                root.getChildren().remove(trcOverlayRef[0]);
+                bridge.respondToBotTradeCounter(counterBack); // bot evaluasi & eksekusi jika accept
+                bridge.continueBotTurn();    // bot lanjut — bisa counter balik atau akhiri giliran
+                finishBotStepAfterDialog();
+            }
+        );
 
-        Label message = new Label(offer.botName() + " offers a trade to " + offer.targetName() + ".");
-        message.getStyleClass().add("gm-exit-message");
-        message.setWrapText(true);
-
-        HBox tradeRow = new HBox(24);
-        tradeRow.setAlignment(Pos.CENTER);
-        VBox receive = tradeBundleLabel("You Receive", offer.offered(), offer.botColor());
-        VBox give = tradeBundleLabel("You Give", offer.requested(), offer.targetColor());
-        Label arrow = new Label("⇄");
-        arrow.setStyle("-fx-font-family: 'Exo2'; -fx-font-size: 22px; -fx-font-weight: 900; -fx-text-fill: rgba(168,188,220,0.6);");
-        tradeRow.getChildren().addAll(receive, arrow, give);
-
-        HBox actions = new HBox(20);
-        actions.setAlignment(Pos.CENTER);
-        actions.setPadding(new javafx.geometry.Insets(4, 0, 0, 0));
-
-        Label accept = exitDialogButton("ACCEPT TRADE", "gm-exit-btn-primary");
-        Label reject = exitDialogButton("REJECT", "gm-exit-btn-danger");
-        accept.setMinHeight(40);
-        accept.setPrefHeight(40);
-        accept.setMinWidth(160);
-        reject.setMinHeight(40);
-        reject.setPrefHeight(40);
-        reject.setMinWidth(120);
-
-        accept.setOnMouseClicked(e -> {
-            root.getChildren().remove(overlay);
-            bridge.respondToBotTradeOffer(true);
-            bridge.continueBotTurn();
-            finishBotStepAfterDialog();
-        });
-        reject.setOnMouseClicked(e -> {
-            root.getChildren().remove(overlay);
-            bridge.respondToBotTradeOffer(false);
-            bridge.endTurn();
-            finishBotStepAfterDialog();
-        });
-
-        actions.getChildren().addAll(accept, reject);
-        dialog.getChildren().addAll(icon, title, message, tradeRow, actions);
-        overlay.getChildren().add(dialog);
-        root.getChildren().add(overlay);
+        trcOverlayRef[0] = ctrl.getOverlay();
+        root.getChildren().add(trcOverlayRef[0]);
         return true;
     }
 
@@ -462,40 +445,6 @@ public class GameController {
         } else {
             handBackToHumanTurn();
         }
-    }
-
-    private VBox tradeBundleLabel(String title, Map<String, Integer> bundle, String color) {
-        Label titleLabel = new Label(title.toUpperCase());
-        titleLabel.setStyle("-fx-font-family: 'Exo2'; -fx-font-size: 10px; -fx-font-weight: 700; -fx-text-fill: rgba(168,188,220,0.65);");
-
-        StringBuilder resourceText = new StringBuilder();
-        if (bundle == null || bundle.isEmpty()) {
-            resourceText.append("—");
-        } else {
-            boolean first = true;
-            for (Map.Entry<String, Integer> entry : bundle.entrySet()) {
-                if (!first) resourceText.append(", ");
-                resourceText.append(entry.getValue()).append(" ").append(entry.getKey());
-                first = false;
-            }
-        }
-        Label resourceLabel = new Label(resourceText.toString());
-        resourceLabel.setStyle("-fx-font-family: 'Exo2'; -fx-font-size: 15px; -fx-font-weight: 900; -fx-text-fill: #F2F6FF;");
-        resourceLabel.setWrapText(true);
-        resourceLabel.setAlignment(Pos.CENTER);
-
-        VBox box = new VBox(6, titleLabel, resourceLabel);
-        box.setAlignment(Pos.CENTER);
-        box.setStyle(
-            "-fx-border-color: " + color + ";" +
-            "-fx-border-width: 2;" +
-            "-fx-border-radius: 6;" +
-            "-fx-background-radius: 6;" +
-            "-fx-background-color: rgba(255,255,255,0.03);" +
-            "-fx-padding: 14 22;"
-        );
-        box.setMinWidth(180);
-        return box;
     }
 
     private void handBackToHumanTurn() {

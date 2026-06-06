@@ -506,6 +506,11 @@ public class DummyGUIBridge implements GUIBridge {
     }
 
     @Override
+    public boolean respondToBotTradeCounter(org.banana_republic.gui.dto.TradeOfferDTO counterFromHuman) {
+        return false;
+    }
+
+    @Override
     public void continueBotTurn() {
         // Dummy bridge has no real bot execution.
     }

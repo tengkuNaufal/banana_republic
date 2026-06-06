@@ -966,6 +966,36 @@ public class RealGUIBridge implements GUIBridge {
     }
 
     @Override
+    public boolean respondToBotTradeCounter(TradeOfferDTO counterFromHuman) {
+        if (pendingBotTradeOffer == null) return false;
+        Player humanPlayer = findPlayer(counterFromHuman.targetPlayer());
+        if (humanPlayer == null) { pendingBotTradeOffer = null; return false; }
+
+        pendingBotTradeOffer = null;
+
+        // counterFromHuman: offered = apa yang human beri ke bot, requested = apa yang human minta dari bot
+        Map<ResourceType, Integer> botReceives = toResourceMap(counterFromHuman.offered());
+        Map<ResourceType, Integer> botGives    = toResourceMap(counterFromHuman.requested());
+
+        if (!canAfford(current(), botGives)) {
+            addLog(current().getName() + " tidak punya cukup resource untuk counter dari " + humanPlayer.getName() + ".");
+            return false;
+        }
+        if (!botAcceptsTrade(current(), botReceives, botGives)) {
+            addLog(current().getName() + " menolak counter offer dari " + humanPlayer.getName() + ".");
+            return false;
+        }
+        try {
+            engine.confirmBotDomesticTrade(humanPlayer, botGives, botReceives);
+            addLog(current().getName() + " menerima counter offer dari " + humanPlayer.getName() + ".");
+            return true;
+        } catch (RuntimeException ex) {
+            addLog("Counter trade gagal: " + ex.getMessage());
+            return false;
+        }
+    }
+
+    @Override
     public void continueBotTurn() {
         if (engine == null || !engine.isBotPlayer(current()) || engine.getPhase() != TurnPhase.TRADE_BUILD) {
             return;

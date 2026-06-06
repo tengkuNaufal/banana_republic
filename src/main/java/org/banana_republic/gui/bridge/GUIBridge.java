@@ -131,6 +131,8 @@ public interface GUIBridge {
 
     boolean respondToBotTradeOffer(boolean accepted);
 
+    boolean respondToBotTradeCounter(TradeOfferDTO counterFromHuman);
+
     void continueBotTurn();
 
     List<PluginStatusDTO> getLoadedPlugins();
