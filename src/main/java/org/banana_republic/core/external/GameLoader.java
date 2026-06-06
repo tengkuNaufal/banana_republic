@@ -291,6 +291,7 @@ public class GameLoader {
                 metadata.isTurnTimerRunning(),
                 metadata.isTurnTimerPaused()
         );
+        engine.updateStandings();
         return engine;
     }
 

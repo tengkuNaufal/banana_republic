@@ -364,6 +364,7 @@ public class RealGUIBridge implements GUIBridge {
         previousPlayerName = bot.getName();
         // Engine menjalankan giliran bot penuh: lempar dadu → (dadu 7: buang & pindah Nimon Ungu)
         // → loop aksi strategi → endTurn (yang memajukan ke pemain berikutnya).
+        GameEngine.RobberStealEvent previousStealEvent = engine.getLastRobberStealEvent();
         try {
             engine.runBotTurnIfNeeded();
         } catch (BotTradeOfferException offer) {
@@ -373,12 +374,27 @@ public class RealGUIBridge implements GUIBridge {
         }
         turnNumber++;
 
+        addBotStealLog(bot, previousStealEvent);
         addLog(bot.getName() + " (Bot) menyelesaikan giliran (dadu " + engine.getLastRoll() + ").");
         if (engine.isGameOver()) {
             Player winner = engine.getWinner();
             if (winner != null) {
                 addLog(winner.getName() + " memenangkan permainan!");
             }
+        }
+    }
+
+    private void addBotStealLog(Player bot, GameEngine.RobberStealEvent previousStealEvent) {
+        GameEngine.RobberStealEvent event = engine.getLastRobberStealEvent();
+        if (event == null || event == previousStealEvent || event.actor() != bot) {
+            return;
+        }
+
+        if (event.victim() != null && event.stolenResource() != null) {
+            addLog(bot.getName() + " (Bot) mencuri 1 " + event.stolenResource()
+                    + " dari " + event.victim().getName() + ".");
+        } else {
+            addLog(bot.getName() + " (Bot) memindahkan Nimon Ungu tanpa pencurian.");
         }
     }
 
@@ -1612,8 +1628,11 @@ public class RealGUIBridge implements GUIBridge {
 
     private int countSpecialCards(Player p) {
         int count = 0;
-        for (ExperimentCard c : handOf(p)) {
-            if (!(c instanceof VictoryPointCard)) count++;
+        if (engine.getScoreManager().getLongestRoadHolder() == p) {
+            count++;
+        }
+        if (engine.getScoreManager().getLargestArmyHolder() == p) {
+            count++;
         }
         return count;
     }
