@@ -24,6 +24,7 @@ import org.banana_republic.core.external.PluginLoader;
 import org.banana_republic.core.external.SaveManager;
 import org.banana_republic.gui.board.HexLayout;
 import org.banana_republic.gui.dto.ActivePlayerDTO;
+import org.banana_republic.gui.dto.BotTradeOfferDTO;
 import org.banana_republic.gui.dto.DiscardStateDTO;
 import org.banana_republic.gui.dto.ExperimentCardDTO;
 import org.banana_republic.gui.dto.GameResultDTO;
@@ -202,14 +203,13 @@ public class DummyGUIBridge implements GUIBridge {
         return false;
     }
 
-    @Override
-    public void runBotSetupPlacement(){
-
+    public void runBotSetupPlacement() {
+        // Dummy bridge has no real bot setup.
     }
 
     @Override
-    public void runBotTurn(){
-        
+    public void runBotTurn() {
+        // Dummy bridge has no real bot execution.
     }
 
     @Override
@@ -462,8 +462,8 @@ public class DummyGUIBridge implements GUIBridge {
         groRes.put("BANANA", 1);
 
         List<TradePlayerDTO> players = List.of(
-            new TradePlayerDTO("Stewart", "#2A7FE8", stewartRes, true),
-            new TradePlayerDTO("Gro",     "#E8C42A", groRes,     true)
+            new TradePlayerDTO("Stewart", "#2A7FE8", stewartRes, true, false),
+            new TradePlayerDTO("Gro",     "#E8C42A", groRes,     true, true)
         );
 
         // Maritime rates: active player has a 2:1 Banana harbor and a 3:1 general harbor
@@ -513,6 +513,26 @@ public class DummyGUIBridge implements GUIBridge {
             addLog("Trade response: " + action + ".");
         }
         return true;
+    }
+
+    @Override
+    public BotTradeOfferDTO getPendingBotTradeOffer() {
+        return null;
+    }
+
+    @Override
+    public boolean respondToBotTradeOffer(boolean accepted) {
+        return false;
+    }
+
+    @Override
+    public boolean respondToBotTradeCounter(org.banana_republic.gui.dto.TradeOfferDTO counterFromHuman) {
+        return false;
+    }
+
+    @Override
+    public void continueBotTurn() {
+        // Dummy bridge has no real bot execution.
     }
 
     @Override

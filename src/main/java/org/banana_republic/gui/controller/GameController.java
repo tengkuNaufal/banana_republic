@@ -15,7 +15,11 @@ import org.banana_republic.gui.board.BoardCanvas;
 import org.banana_republic.gui.board.BuildMode;
 import org.banana_republic.gui.bridge.GUIBridge;
 import org.banana_republic.gui.dto.ActivePlayerDTO;
+import org.banana_republic.gui.dto.BotTradeOfferDTO;
 import org.banana_republic.gui.dto.GameStateDTO;
+import org.banana_republic.gui.dto.TradeOfferDTO;
+import org.banana_republic.gui.dto.TradePlayerDTO;
+import org.banana_republic.gui.dto.TradeStateDTO;
 import org.banana_republic.gui.dto.IntersectionRenderDTO;
 import org.banana_republic.gui.dto.PathRenderDTO;
 import org.banana_republic.gui.dto.PlayerSummaryDTO;
@@ -367,6 +371,9 @@ public class GameController {
         pause.setOnFinished(e -> {
             bridge.runBotTurn();
             refreshUI();
+            if (showPendingBotTradeOfferIfNeeded()) {
+                return;
+            }
             if ("GAME_OVER".equals(bridge.getTurnPhase())) {
                 if (timerTimeline != null) timerTimeline.stop();
                 SceneManager.getInstance().showGameResult();
@@ -377,6 +384,67 @@ public class GameController {
             }
         });
         pause.play();
+    }
+
+    private boolean showPendingBotTradeOfferIfNeeded() {
+        BotTradeOfferDTO offer = bridge.getPendingBotTradeOffer();
+        if (offer == null) return false;
+
+        TradeStateDTO tradeState = bridge.getTradeState();
+        TradePlayerDTO humanDTO = tradeState.allPlayers().stream()
+            .filter(p -> p.name().equals(offer.targetName()))
+            .findFirst().orElse(null);
+        if (humanDTO == null) return false;
+
+        // offered = apa yang bot berikan ke human; requested = apa yang bot minta dari human
+        TradeOfferDTO incomingOffer = new TradeOfferDTO(
+            offer.offered(), offer.requested(), offer.targetName());
+
+        StackPane[] trcOverlayRef = new StackPane[1];
+
+        TradeResponseController ctrl = new TradeResponseController(
+            bridge,
+            incomingOffer,
+            offer.botName(),                 // tampilkan nama bot di header
+            humanDTO,
+            tradeState.activeResources(),    // resource bot → cap "I WANT INSTEAD" pada counter form
+            action -> {                      // onDone: ACCEPT atau REJECT
+                root.getChildren().remove(trcOverlayRef[0]);
+                if ("ACCEPT".equals(action)) {
+                    bridge.respondToBotTradeOffer(true);
+                    bridge.continueBotTurn();  // bot lanjut setelah accept
+                } else {
+                    bridge.respondToBotTradeOffer(false);
+                    bridge.endTurn();          // akhiri giliran bot supaya tidak spam
+                }
+                finishBotStepAfterDialog();
+            },
+            counterBack -> {                 // onCounter: human mengajukan counter ke bot
+                root.getChildren().remove(trcOverlayRef[0]);
+                bridge.respondToBotTradeCounter(counterBack); // bot evaluasi & eksekusi jika accept
+                bridge.continueBotTurn();    // bot lanjut — bisa counter balik atau akhiri giliran
+                finishBotStepAfterDialog();
+            }
+        );
+
+        trcOverlayRef[0] = ctrl.getOverlay();
+        root.getChildren().add(trcOverlayRef[0]);
+        return true;
+    }
+
+    private void finishBotStepAfterDialog() {
+        refreshUI();
+        if (showPendingBotTradeOfferIfNeeded()) {
+            return;
+        }
+        if ("GAME_OVER".equals(bridge.getTurnPhase())) {
+            if (timerTimeline != null) timerTimeline.stop();
+            SceneManager.getInstance().showGameResult();
+        } else if (bridge.isCurrentPlayerBot()) {
+            scheduleBotTurn();
+        } else {
+            handBackToHumanTurn();
+        }
     }
 
     private void handBackToHumanTurn() {

@@ -30,6 +30,7 @@ import org.banana_republic.card.KnightCard;
 import org.banana_republic.card.MonopolyCard;
 import org.banana_republic.card.RoadBuildingCard;
 import org.banana_republic.card.VictoryPointCard;
+import org.banana_republic.core.BotTradeOfferException;
 import org.banana_republic.core.GameEngine;
 import org.banana_republic.core.GameStorage;
 import org.banana_republic.core.PlayerStrategy;
@@ -42,6 +43,7 @@ import org.banana_republic.core.external.SaveManager;
 import org.banana_republic.core.resource.ScoreManager;
 import org.banana_republic.gui.board.HexLayout;
 import org.banana_republic.gui.dto.ActivePlayerDTO;
+import org.banana_republic.gui.dto.BotTradeOfferDTO;
 import org.banana_republic.gui.dto.DiscardStateDTO;
 import org.banana_republic.gui.dto.ExperimentCardDTO;
 import org.banana_republic.gui.dto.GameResultDTO;
@@ -110,6 +112,7 @@ public class RealGUIBridge implements GUIBridge {
     private String previousPlayerName = "";
     private long gameStartMillis = -1;
     private HexCoordinate pendingRobberCoord;
+    private BotTradeOfferException pendingBotTradeOffer;
     private Intersection pendingSetupIntersection; // SETUP: post sudah dipilih, menunggu pipa
     private final List<Player> discardQueue = new ArrayList<>();           // pemain yang wajib buang (>7)
     private final Map<Player, ResourceBundle> discardChoices = new LinkedHashMap<>();
@@ -276,7 +279,13 @@ public class RealGUIBridge implements GUIBridge {
         previousPlayerName = bot.getName();
         // Engine menjalankan giliran bot penuh: lempar dadu → (dadu 7: buang & pindah Nimon Ungu)
         // → loop aksi strategi → endTurn (yang memajukan ke pemain berikutnya).
-        engine.runBotTurnIfNeeded();
+        try {
+            engine.runBotTurnIfNeeded();
+        } catch (BotTradeOfferException offer) {
+            pendingBotTradeOffer = offer;
+            addLog(bot.getName() + " (Bot) menawarkan perdagangan ke " + offer.getTargetPlayer().getName() + ".");
+            return;
+        }
         turnNumber++;
 
         addLog(bot.getName() + " (Bot) menyelesaikan giliran (dadu " + engine.getLastRoll() + ").");
@@ -875,7 +884,12 @@ public class RealGUIBridge implements GUIBridge {
         List<TradePlayerDTO> others = new ArrayList<>();
         for (Player p : allPlayers()) {
             if (p == current()) continue;
-            others.add(new TradePlayerDTO(p.getName(), getPlayerColor(p), resourceMap(p), totalResources(p) > 0));
+            others.add(new TradePlayerDTO(
+                p.getName(),
+                getPlayerColor(p),
+                resourceMap(p),
+                totalResources(p) > 0,
+                engine != null && engine.isBotPlayer(p)));
         }
         return new TradeStateDTO(resourceMap(current()), others, maritimeRates(current()));
     }
@@ -910,7 +924,15 @@ public class RealGUIBridge implements GUIBridge {
     public boolean checkEligibility(String targetPlayerName, TradeOfferDTO offer) {
         Player target = findPlayer(targetPlayerName);
         if (target == null) return false;
-        return engine.getEligibleTradeTargets(toResourceMap(offer.requested())).contains(target);
+        Map<ResourceType, Integer> offered = toResourceMap(offer.offered());
+        Map<ResourceType, Integer> requested = toResourceMap(offer.requested());
+        if (!isValidDomesticOffer(offered, requested)) return false;
+        if (!canAfford(current(), offered) || !canAfford(target, requested)) return false;
+        if (!engine.getEligibleTradeTargets(requested).contains(target)) return false;
+        if (engine.isBotPlayer(target)) {
+            return botAcceptsTrade(target, offered, requested);
+        }
+        return true;
     }
 
     @Override
@@ -929,6 +951,95 @@ public class RealGUIBridge implements GUIBridge {
             }
         }
         return true;
+    }
+
+    @Override
+    public BotTradeOfferDTO getPendingBotTradeOffer() {
+        if (pendingBotTradeOffer == null) {
+            return null;
+        }
+        Player bot = current();
+        Player target = pendingBotTradeOffer.getTargetPlayer();
+        return new BotTradeOfferDTO(
+            bot.getName(),
+            getPlayerColor(bot),
+            target.getName(),
+            getPlayerColor(target),
+            stringResourceMap(pendingBotTradeOffer.getOfferedResources()),
+            stringResourceMap(pendingBotTradeOffer.getRequestedResources())
+        );
+    }
+
+    @Override
+    public boolean respondToBotTradeOffer(boolean accepted) {
+        if (pendingBotTradeOffer == null) {
+            return false;
+        }
+        BotTradeOfferException offer = pendingBotTradeOffer;
+        pendingBotTradeOffer = null;
+        if (!accepted) {
+            addLog(offer.getTargetPlayer().getName() + " menolak tawaran trade dari " + current().getName() + ".");
+            return true;
+        }
+
+        try {
+            engine.confirmBotDomesticTrade(
+                offer.getTargetPlayer(),
+                offer.getOfferedResources(),
+                offer.getRequestedResources()
+            );
+            addLog(current().getName() + " melakukan perdagangan dengan " + offer.getTargetPlayer().getName() + ".");
+            return true;
+        } catch (RuntimeException ex) {
+            addLog("Perdagangan bot gagal: " + ex.getMessage());
+            return false;
+        }
+    }
+
+    @Override
+    public boolean respondToBotTradeCounter(TradeOfferDTO counterFromHuman) {
+        if (pendingBotTradeOffer == null) return false;
+        Player humanPlayer = findPlayer(counterFromHuman.targetPlayer());
+        if (humanPlayer == null) { pendingBotTradeOffer = null; return false; }
+
+        pendingBotTradeOffer = null;
+
+        // counterFromHuman: offered = apa yang human beri ke bot, requested = apa yang human minta dari bot
+        Map<ResourceType, Integer> botReceives = toResourceMap(counterFromHuman.offered());
+        Map<ResourceType, Integer> botGives    = toResourceMap(counterFromHuman.requested());
+
+        if (!canAfford(current(), botGives)) {
+            addLog(current().getName() + " tidak punya cukup resource untuk counter dari " + humanPlayer.getName() + ".");
+            return false;
+        }
+        if (!botAcceptsTrade(current(), botReceives, botGives)) {
+            addLog(current().getName() + " menolak counter offer dari " + humanPlayer.getName() + ".");
+            return false;
+        }
+        try {
+            engine.confirmBotDomesticTrade(humanPlayer, botGives, botReceives);
+            addLog(current().getName() + " menerima counter offer dari " + humanPlayer.getName() + ".");
+            return true;
+        } catch (RuntimeException ex) {
+            addLog("Counter trade gagal: " + ex.getMessage());
+            return false;
+        }
+    }
+
+    @Override
+    public void continueBotTurn() {
+        if (engine == null || !engine.isBotPlayer(current()) || engine.getPhase() != TurnPhase.TRADE_BUILD) {
+            return;
+        }
+        Player bot = current();
+        try {
+            engine.continueBotTurnIfNeeded();
+            turnNumber++;
+            addLog(bot.getName() + " (Bot) menyelesaikan giliran.");
+        } catch (BotTradeOfferException offer) {
+            pendingBotTradeOffer = offer;
+            addLog(bot.getName() + " (Bot) menawarkan perdagangan ke " + offer.getTargetPlayer().getName() + ".");
+        }
     }
 
     // ── Plugins & persistence ─────────────────────────────────────────────
@@ -1192,10 +1303,163 @@ public class RealGUIBridge implements GUIBridge {
         return total;
     }
 
+    private boolean botAcceptsTrade(
+            Player bot,
+            Map<ResourceType, Integer> offeredToBot,
+            Map<ResourceType, Integer> requestedFromBot
+    ) {
+        Map<ResourceType, Integer> target = botTradeTarget(bot);
+        int receivedValue = bundleValue(bot, offeredToBot, target, true);
+        int lostValue = bundleValue(bot, requestedFromBot, target, false);
+        String strategyName = engine.getBotStrategyName(bot);
+        int acceptanceMargin = strategyName != null && strategyName.contains("Aggressive") ? 2 : 1;
+        return receivedValue >= lostValue + acceptanceMargin;
+    }
+
+    private Map<ResourceType, Integer> botTradeTarget(Player bot) {
+        String strategyName = engine.getBotStrategyName(bot);
+        if (strategyName != null && strategyName.contains("Aggressive")) {
+            return requirements(0, 0, 1, 1, 1);
+        }
+
+        if (hasUpgradeableWatchPost(bot)) {
+            return requirements(0, 0, 2, 3, 0);
+        }
+        if (hasBuildableWatchPostSpot(bot)) {
+            return requirements(1, 1, 1, 0, 1);
+        }
+        if (hasBuildablePipeSpot(bot)) {
+            return requirements(1, 1, 0, 0, 0);
+        }
+        return requirements(0, 0, 1, 1, 1);
+    }
+
+    private int bundleValue(
+            Player player,
+            Map<ResourceType, Integer> bundle,
+            Map<ResourceType, Integer> target,
+            boolean receiving
+    ) {
+        int value = 0;
+        for (Map.Entry<ResourceType, Integer> entry : bundle.entrySet()) {
+            ResourceType resource = entry.getKey();
+            int amount = entry.getValue();
+            int currentCount = player.getResourceCount(resource);
+            int requiredCount = target.getOrDefault(resource, 0);
+            for (int i = 0; i < amount; i++) {
+                int referenceCount = receiving ? currentCount + i : currentCount - i - 1;
+                value += resourceUnitValue(referenceCount, requiredCount);
+            }
+        }
+        return value;
+    }
+
+    private int resourceUnitValue(int countAfterUnit, int requiredCount) {
+        if (countAfterUnit < requiredCount) {
+            return 10 + (requiredCount - countAfterUnit);
+        }
+        if (countAfterUnit == requiredCount) {
+            return 6;
+        }
+        if (countAfterUnit <= requiredCount + 2) {
+            return 3;
+        }
+        return 1;
+    }
+
+    private boolean hasUpgradeableWatchPost(Player player) {
+        for (Intersection inter : engine.getState().getBoard().getIntersections()) {
+            Building building = inter.getBuilding();
+            if (building != null
+                    && building.getOwner() == player
+                    && "Watch Post".equals(building.getBuildingName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasBuildableWatchPostSpot(Player player) {
+        for (Intersection inter : engine.getState().getBoard().getIntersections()) {
+            if (inter.getBuilding() == null
+                    && !hasAdjacentBuilding(inter)
+                    && hasConnectedPipe(inter, player)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasBuildablePipeSpot(Player player) {
+        for (Path path : engine.getState().getBoard().getPaths()) {
+            if (path.getPipe() == null && isConnectedToPlayerNetwork(path, player)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isValidDomesticOffer(
+            Map<ResourceType, Integer> offered,
+            Map<ResourceType, Integer> requested
+    ) {
+        if (offered == null || requested == null || offered.isEmpty() || requested.isEmpty()) {
+            return false;
+        }
+        for (ResourceType resource : offered.keySet()) {
+            if (requested.containsKey(resource)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean canAfford(Player player, Map<ResourceType, Integer> resources) {
+        if (player == null || resources == null) {
+            return false;
+        }
+        for (Map.Entry<ResourceType, Integer> entry : resources.entrySet()) {
+            if (player.getResourceCount(entry.getKey()) < entry.getValue()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private Map<ResourceType, Integer> requirements(int wood, int brick, int wheat, int iron, int banana) {
+        Map<ResourceType, Integer> map = new LinkedHashMap<>();
+        putPositive(map, ResourceType.WOOD, wood);
+        putPositive(map, ResourceType.BRICK, brick);
+        putPositive(map, ResourceType.WHEAT, wheat);
+        putPositive(map, ResourceType.IRON, iron);
+        putPositive(map, ResourceType.BANANA, banana);
+        return map;
+    }
+
+    private void putPositive(Map<ResourceType, Integer> map, ResourceType resource, int amount) {
+        if (amount > 0) {
+            map.put(resource, amount);
+        }
+    }
+
     private Map<String, Integer> resourceMap(Player p) {
         Map<String, Integer> map = new LinkedHashMap<>();
         for (ResourceType type : RES_ORDER) {
             map.put(type.name(), p.getResourceCount(type));
+        }
+        return map;
+    }
+
+    private Map<String, Integer> stringResourceMap(Map<ResourceType, Integer> resources) {
+        Map<String, Integer> map = new LinkedHashMap<>();
+        if (resources == null) {
+            return map;
+        }
+        for (ResourceType type : RES_ORDER) {
+            int amount = resources.getOrDefault(type, 0);
+            if (amount > 0) {
+                map.put(type.name(), amount);
+            }
         }
         return map;
     }
