@@ -10,11 +10,11 @@ import org.banana_republic.gui.dto.GameResultDTO;
 import org.banana_republic.gui.dto.GameStateDTO;
 import org.banana_republic.gui.dto.LobbyConfigDTO;
 import org.banana_republic.gui.dto.LobbyStateDTO;
+import org.banana_republic.gui.dto.PluginStatusDTO;
+import org.banana_republic.gui.dto.StealTargetDTO;
 import org.banana_republic.gui.dto.TradeOfferDTO;
 import org.banana_republic.gui.dto.TradeResponseDTO;
 import org.banana_republic.gui.dto.TradeStateDTO;
-import org.banana_republic.gui.dto.PluginStatusDTO;
-import org.banana_republic.gui.dto.StealTargetDTO;
 import org.banana_republic.gui.dto.TurnTransitionDTO;
 import org.banana_republic.gui.dto.VictoryDeclarationDTO;
 
@@ -35,15 +35,6 @@ public interface GUIBridge {
     // Nilai: "SETUP", "ROLL_DICE", "DISCARD", "ROBBER_MOVE", "TRADE_BUILD", "END_TURN", "GAME_OVER"
     String getTurnPhase();
 
-    // True jika pemain aktif dikendalikan oleh bot plugin.
-    boolean isCurrentPlayerBot();
-
-    // Menjalankan giliran bot aktif setelah GUI sempat menampilkan giliran bot tersebut.
-    void runCurrentBotTurn();
-
-    // Total roll terakhir, dipakai GUI untuk menampilkan animasi dadu bot.
-    int getLastRoll();
-
     // Sisa waktu timer giliran dalam detik (0 jika timer belum berjalan).
     int getRemainingTimerSeconds();
 
@@ -56,6 +47,18 @@ public interface GUIBridge {
 
     // Dipanggil saat pemain menekan End Turn.
     void endTurn();
+
+    // true jika pemain aktif saat ini dikendalikan bot (punya PlayerStrategy terdaftar).
+    // GUI memakai ini untuk menyembunyikan kontrol manual & menjalankan giliran bot otomatis.
+    boolean isCurrentPlayerBot();
+
+    // SETUP: tempatkan Pos Pantau & Pipa awal pemain bot aktif secara otomatis,
+    // lalu majukan ke peserta SETUP berikutnya.
+    void runBotSetupPlacement();
+
+    // Jalankan satu giliran penuh bot aktif (lempar dadu → tangani dadu 7 → aksi build/trade
+    // → akhiri giliran). Hanya berlaku saat fase ROLL_DICE; setelahnya giliran sudah berpindah.
+    void runBotTurn();
 
     // Mengambil index path yang valid untuk membangun Pipa Transportasi.
     Set<Integer> getValidPipePaths();
