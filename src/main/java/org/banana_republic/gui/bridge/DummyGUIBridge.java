@@ -343,6 +343,33 @@ public class DummyGUIBridge implements GUIBridge {
     }
 
     @Override
+    public String beginExperimentCard(int handIndex) {
+        // Dummy: tidak ada pemilihan interaktif di papan — langsung mainkan.
+        playExperimentCard(handIndex);
+        return null;
+    }
+
+    @Override
+    public void cancelExperimentCard() {
+        // Dummy: tidak ada state kartu yang menunggu pemilihan.
+    }
+
+    @Override
+    public void setKnightTargetTile(int coordX, int coordY) {
+        // Dummy: tidak ada papan nyata untuk memindahkan Nimon Ungu.
+    }
+
+    @Override
+    public Set<Integer> getRoadBuildingValidPaths() {
+        return Collections.emptySet();
+    }
+
+    @Override
+    public int addRoadBuildingPath(int pathIndex) {
+        return 0;
+    }
+
+    @Override
     public DiscardStateDTO getDiscardState() {
         Map<String, Integer> resources = new LinkedHashMap<>(activeResources());
         int total = totalResources(resources);
@@ -652,7 +679,9 @@ public class DummyGUIBridge implements GUIBridge {
         List<TileRenderDTO> tiles = new ArrayList<>();
         for (int[] t : raw) {
             double[] pxy = LAYOUT.tileCenter(t[0], t[1]);
-            tiles.add(new TileRenderDTO(t[0], t[1], terrains[t[2]], t[3], t[4]==1, pxy[0], pxy[1]));
+            String terrain = terrains[t[2]];
+            int token = "DESERT".equals(terrain) ? 0 : t[3];
+            tiles.add(new TileRenderDTO(t[0], t[1], terrain, token, t[4]==1, pxy[0], pxy[1]));
         }
         return tiles;
     }
