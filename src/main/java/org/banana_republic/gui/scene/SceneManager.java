@@ -125,11 +125,13 @@ public class SceneManager {
     private static final String OVERLAY_LAYER_ID = "br-overlay-layer";
 
     // Dialog Kartu Temuan Dr. Neroifa — overlay di atas scene game saat ini.
-    public void showExperimentCardsDialog(Runnable afterAction) {
+    // onPlayCard menerima handIndex kartu yang dipilih agar GameController memandu pemainannya
+    // (mis. memilih petak Nimon Ungu / jalur pipa di papan untuk kartu interaktif).
+    public void showExperimentCardsDialog(java.util.function.IntConsumer onPlayCard) {
         ExperimentCardsDialogController controller = new ExperimentCardsDialogController(
             bridge,
             this::hideDialogOverlay,
-            afterAction
+            onPlayCard
         );
         showDialogOverlay(controller.getRoot());
     }

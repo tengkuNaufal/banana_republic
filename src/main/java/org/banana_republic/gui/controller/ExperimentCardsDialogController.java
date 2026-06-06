@@ -1,5 +1,11 @@
 package org.banana_republic.gui.controller;
 
+import java.util.List;
+import java.util.function.IntConsumer;
+
+import org.banana_republic.gui.bridge.GUIBridge;
+import org.banana_republic.gui.dto.ExperimentCardDTO;
+
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
@@ -12,16 +18,11 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
-import org.banana_republic.gui.bridge.GUIBridge;
-import org.banana_republic.gui.dto.ExperimentCardDTO;
-
-import java.util.List;
-
 public class ExperimentCardsDialogController {
 
     private final GUIBridge bridge;
     private final Runnable closeDialog;
-    private final Runnable afterAction;
+    private final IntConsumer onPlayCard;
     private final StackPane root;
 
     private HBox cardsRow;
@@ -30,10 +31,10 @@ public class ExperimentCardsDialogController {
     private int selectedIndex = -1;
     private List<ExperimentCardDTO> cards;
 
-    public ExperimentCardsDialogController(GUIBridge bridge, Runnable closeDialog, Runnable afterAction) {
+    public ExperimentCardsDialogController(GUIBridge bridge, Runnable closeDialog, IntConsumer onPlayCard) {
         this.bridge = bridge;
         this.closeDialog = closeDialog;
-        this.afterAction = afterAction;
+        this.onPlayCard = onPlayCard;
         this.root = new StackPane();
         root.getStyleClass().add("dlg-backdrop");
         root.setAlignment(Pos.CENTER);
@@ -165,8 +166,20 @@ public class ExperimentCardsDialogController {
         Region grow = new Region();
         VBox.setVgrow(grow, Priority.ALWAYS);
 
-        Label status = new Label(card.passive() ? "PASIF" : "DAPAT DIMAINKAN");
-        status.getStyleClass().add(card.passive() ? "exp-card-status-passive" : "exp-card-status-playable");
+        String statusText;
+        String statusStyle;
+        if (card.passive()) {
+            statusText = "PASIF";
+            statusStyle = "exp-card-status-passive";
+        } else if (!card.playable()) {
+            statusText = "BARU DIBELI";
+            statusStyle = "exp-card-status-passive";
+        } else {
+            statusText = "DAPAT DIMAINKAN";
+            statusStyle = "exp-card-status-playable";
+        }
+        Label status = new Label(statusText);
+        status.getStyleClass().add(statusStyle);
 
         body.getChildren().addAll(name, desc, grow, status);
         node.getChildren().addAll(top, body);
@@ -183,17 +196,19 @@ public class ExperimentCardsDialogController {
     private void playSelectedCard() {
         if (selectedIndex < 0 || selectedIndex >= cards.size()) return;
         ExperimentCardDTO selected = cards.get(selectedIndex);
-        if (selected.passive() || !selected.playable()) {
+        if (selected.passive()) {
             errorLabel.setText("Kartu ini pasif, jadi belum bisa dimainkan manual.");
             return;
         }
-        try {
-            bridge.playExperimentCard(selected.handIndex());
-            closeDialog.run();
-            afterAction.run();
-        } catch (RuntimeException ex) {
-            errorLabel.setText(ex.getMessage());
+        if (!selected.playable()) {
+            errorLabel.setText("Kartu yang baru dibeli tidak bisa dimainkan pada giliran yang sama.");
+            return;
         }
+        // Tutup dialog lalu serahkan ke GameController. Untuk Kartu Penjaga & Pembangunan Jalan,
+        // controller memandu pemain memilih petak/jalur di papan (tidak lagi acak).
+        int handIndex = selected.handIndex();
+        closeDialog.run();
+        onPlayCard.accept(handIndex);
     }
 
     // Memuat gambar kartu dari asset sesuai kategori. Mengembalikan null bila tidak ada.
