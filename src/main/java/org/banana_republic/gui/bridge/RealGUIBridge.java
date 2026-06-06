@@ -138,14 +138,18 @@ public class RealGUIBridge implements GUIBridge {
     @Override
     public void startGame(LobbyConfigDTO config) {
         List<Player> playerList = new ArrayList<>();
-        Map<Integer, Player> playersBySlot = new HashMap<>();
+        List<PlayerSlotDTO> botSlots = new ArrayList<>();   // slot bot (paralel dengan botPlayers)
+        List<Player> botPlayers = new ArrayList<>();         // pemain backend untuk tiap slot bot
         for (PlayerSlotDTO slot : config.players()) {
             if (slot.name() == null || slot.name().isBlank()) {
                 continue;
             }
-            Player player = new PlayerState(slot.name().trim());
+            PlayerState player = new PlayerState(slot.name().trim());
             playerList.add(player);
-            playersBySlot.put(slot.index(), player);
+            if (slot.isBot()) {
+                botSlots.add(slot);
+                botPlayers.add(player);
+            }
         }
         while (playerList.size() < 2) {
             playerList.add(new PlayerState("Player " + (playerList.size() + 1)));
@@ -183,7 +187,7 @@ public class RealGUIBridge implements GUIBridge {
         gameStartMillis = System.currentTimeMillis();
         previousPlayerName = playerList.get(0).getName();
         pendingSetupIntersection = null;
-        registerBotStrategies(config, playersBySlot);
+        registerBots(config, botSlots, botPlayers);
 
         // Fase SETUP interaktif — pemain memilih sendiri lokasi Pos Pantau & Pipa awal.
         engine.beginSetup(0);
@@ -191,89 +195,97 @@ public class RealGUIBridge implements GUIBridge {
         addLog("SETUP: " + current().getName() + ", pilih lokasi Pos Pantau lalu Pipa awal.");
     }
 
-    private void registerBotStrategies(LobbyConfigDTO config, Map<Integer, Player> playersBySlot) {
-        if (config.botPluginPath() == null || config.botPluginPath().isBlank()) {
+    private void registerBots(LobbyConfigDTO config, List<PlayerSlotDTO> botSlots, List<Player> botPlayers) {
+        if (config.botPluginPath() == null || botSlots.isEmpty()) {
             return;
         }
 
-        java.nio.file.Path pluginPath = java.nio.file.Path.of(config.botPluginPath());
         List<PlayerStrategy> strategies;
         try {
-            strategies = BotPluginLoader.loadFromJar(pluginPath);
+            strategies = BotPluginLoader.loadFromJar(java.nio.file.Path.of(config.botPluginPath()));
         } catch (RuntimeException ex) {
-            addLog("Gagal memuat bot plugin: " + ex.getMessage());
+            addLog("Gagal memuat plugin bot: " + ex.getMessage());
             return;
         }
         if (strategies.isEmpty()) {
-            addLog("Bot plugin tidak berisi strategi yang valid.");
+            addLog("Plugin bot tidak berisi strategi yang valid.");
             return;
         }
 
-        Map<String, PlayerStrategy> strategiesByName = new LinkedHashMap<>();
+        Map<String, PlayerStrategy> byName = new LinkedHashMap<>();
         for (PlayerStrategy strategy : strategies) {
-            strategiesByName.put(strategy.getClass().getSimpleName(), strategy);
-            strategiesByName.put(strategy.getClass().getName(), strategy);
+            byName.put(strategy.getClass().getSimpleName(), strategy);
         }
 
-        Map<Integer, String> chosenStrategies = config.botStrategyNames() == null
-            ? Collections.emptyMap()
-            : config.botStrategyNames();
-        for (PlayerSlotDTO slot : config.players()) {
-            if (!slot.isBot()) {
-                continue;
-            }
-
-            Player player = playersBySlot.get(slot.index());
-            if (player == null) {
-                continue;
-            }
-
-            String chosenName = chosenStrategies.get(slot.index());
-            PlayerStrategy strategy = strategiesByName.get(chosenName);
-            if (strategy == null) {
-                strategy = strategies.get(0);
-            }
-
-            engine.registerBotStrategy(player, strategy);
-            addLog(player.getName() + " memakai bot " + strategy.getClass().getSimpleName() + ".");
+        Map<Integer, String> selection = config.botStrategyNames();
+        for (int i = 0; i < botSlots.size(); i++) {
+            PlayerSlotDTO slot = botSlots.get(i);
+            Player player = botPlayers.get(i);
+            String chosen = (selection != null) ? selection.get(slot.index()) : null;
+            PlayerStrategy template = (chosen != null && byName.containsKey(chosen))
+                ? byName.get(chosen)
+                : strategies.get(0);
+            // Tiap bot dapat instance sendiri agar strategi yang menyimpan state tidak saling tumpang tindih.
+            engine.registerBotStrategy(player, newStrategyInstance(template));
+            addLog(slot.name().trim() + " dikendalikan bot (" + template.getClass().getSimpleName() + ").");
         }
     }
 
-    private boolean autoPlaceInitialSettlementForBot(Player bot) {
-        List<Integer> postIndices = new ArrayList<>(getValidWatchPostIntersections());
-        Collections.sort(postIndices);
-        for (int postIndex : postIndices) {
-            Intersection intersection = geomInter.get(postIndex);
-            pendingSetupIntersection = intersection;
+    private PlayerStrategy newStrategyInstance(PlayerStrategy template) {
+        try {
+            return template.getClass().getDeclaredConstructor().newInstance();
+        } catch (ReflectiveOperationException ex) {
+            return template; // fallback: pakai ulang instance (aman untuk strategi stateless)
+        }
+    }
 
-            List<Integer> pipeIndices = new ArrayList<>(getValidPipePaths());
-            Collections.sort(pipeIndices);
-            if (pipeIndices.isEmpty()) {
-                pendingSetupIntersection = null;
-                continue;
-            }
+    @Override
+    public boolean isCurrentPlayerBot() {
+        return engine != null && engine.isBotPlayer(engine.getCurrentPlayer());
+    }
 
-            try {
-                Path pipe = geomPath.get(pipeIndices.get(0));
-                Map<Player, Map<String, Integer>> beforeResources = resourceSnapshot();
-                engine.placeInitialSettlement(intersection, pipe);
-                pendingSetupIntersection = null;
-                AudioEngine.getInstance().playSfx(SfxEvent.BUILD);
-                addLog("Bot " + bot.getName() + " menempatkan Pos Pantau & Pipa awal.");
-                addResourceDeltaLogs(beforeResources, "menerima resource awal");
-                if (engine.getPhase() == TurnPhase.SETUP) {
-                    addLog("SETUP: giliran " + current().getName() + ".");
-                } else {
-                    addLog("SETUP selesai. " + current().getName() + " mulai melempar dadu.");
-                }
-                return true;
-            } catch (RuntimeException ex) {
-                pendingSetupIntersection = null;
-            }
+    @Override
+    public void runBotSetupPlacement() {
+        if (engine == null || engine.getPhase() != TurnPhase.SETUP) {
+            return;
+        }
+        Player bot = current();
+        try {
+            engine.placeBotInitialSettlement();
+            engine.updateStandings();
+            addLog(bot.getName() + " (Bot) menempatkan Pos Pantau & Pipa awal.");
+        } catch (RuntimeException ex) {
+            addLog("Penempatan awal bot gagal: " + ex.getMessage());
+        }
+        pendingSetupIntersection = null;
+        if (engine.getPhase() != TurnPhase.SETUP) {
+            addLog("SETUP selesai. " + current().getName() + " mulai melempar dadu.");
+        }
+    }
+
+    @Override
+    public void runBotTurn() {
+        if (engine == null) {
+            return;
+        }
+        Player bot = current();
+        if (!engine.isBotPlayer(bot) || engine.getPhase() != TurnPhase.ROLL_DICE) {
+            return;
         }
 
-        addLog("Bot " + bot.getName() + " tidak menemukan lokasi setup yang valid.");
-        return false;
+        previousPlayerName = bot.getName();
+        // Engine menjalankan giliran bot penuh: lempar dadu → (dadu 7: buang & pindah Nimon Ungu)
+        // → loop aksi strategi → endTurn (yang memajukan ke pemain berikutnya).
+        engine.runBotTurnIfNeeded();
+        turnNumber++;
+
+        addLog(bot.getName() + " (Bot) menyelesaikan giliran (dadu " + engine.getLastRoll() + ").");
+        if (engine.isGameOver()) {
+            Player winner = engine.getWinner();
+            if (winner != null) {
+                addLog(winner.getName() + " memenangkan permainan!");
+            }
+        }
     }
 
     // ── Geometri papan ────────────────────────────────────────────────────
@@ -470,53 +482,6 @@ public class RealGUIBridge implements GUIBridge {
     public String getTurnPhase() {
         if (engine == null) return TurnPhase.ROLL_DICE.name();
         return engine.getPhase().name();
-    }
-
-    @Override
-    public boolean isCurrentPlayerBot() {
-        return engine != null && engine.isBotPlayer(current());
-    }
-
-    @Override
-    public void runCurrentBotTurn() {
-        if (!isCurrentPlayerBot()) {
-            return;
-        }
-
-        Player bot = current();
-        if (engine.getPhase() == TurnPhase.SETUP) {
-            autoPlaceInitialSettlementForBot(bot);
-            return;
-        }
-
-        if (engine.getPhase() != TurnPhase.ROLL_DICE) {
-            return;
-        }
-
-        previousPlayerName = bot.getName();
-        BotSnapshot before = snapshotBot(bot);
-        engine.runBotTurnIfNeeded();
-        BotSnapshot after = snapshotBot(bot);
-
-        addLog("Bot " + bot.getName() + " melempar dadu " + engine.getLastRoll() + ".");
-        if (engine.getLastRoll() == GameEngine.ROBBER_ROLL) {
-            addLog("Bot " + bot.getName() + " memproses discard dan memindahkan Nimon Ungu otomatis.");
-        }
-        addBotDeltaLog(bot, before, after);
-        if (engine.getPhase() == TurnPhase.GAME_OVER) {
-            Player winner = engine.getWinner();
-            if (winner != null) {
-                addLog(winner.getName() + " memenangkan permainan!");
-            }
-        } else {
-            turnNumber++;
-            addLog("Giliran berpindah ke " + current().getName() + ".");
-        }
-    }
-
-    @Override
-    public int getLastRoll() {
-        return engine == null ? 0 : engine.getLastRoll();
     }
 
     @Override
@@ -1192,59 +1157,6 @@ public class RealGUIBridge implements GUIBridge {
             if (adj.getPipe() != null && adj.getPipe().getOwner() == player) return true;
         }
         return false;
-    }
-
-    private record BotSnapshot(
-        Map<String, Integer> resources,
-        int pipes,
-        int watchPosts,
-        int labs,
-        int cards,
-        int score
-    ) {}
-
-    private BotSnapshot snapshotBot(Player bot) {
-        return new BotSnapshot(
-            resourceMap(bot),
-            countPipes(bot),
-            countBuildings(bot, "Watch Post"),
-            countBuildings(bot, "Laboratorium"),
-            handOf(bot).size(),
-            engine.getScore(bot)
-        );
-    }
-
-    private void addBotDeltaLog(Player bot, BotSnapshot before, BotSnapshot after) {
-        List<String> changes = new ArrayList<>();
-        addDelta(changes, "Pipa", before.pipes(), after.pipes());
-        addDelta(changes, "Pos", before.watchPosts(), after.watchPosts());
-        addDelta(changes, "Lab", before.labs(), after.labs());
-        addDelta(changes, "Kartu", before.cards(), after.cards());
-        addDelta(changes, "VP", before.score(), after.score());
-
-        for (String key : before.resources().keySet()) {
-            int delta = after.resources().getOrDefault(key, 0) - before.resources().getOrDefault(key, 0);
-            if (delta != 0) {
-                changes.add(key + " " + signed(delta));
-            }
-        }
-
-        if (changes.isEmpty()) {
-            addLog("Bot " + bot.getName() + " tidak melakukan aksi tambahan.");
-        } else {
-            addLog("Aktivitas bot " + bot.getName() + ": " + String.join(", ", changes) + ".");
-        }
-    }
-
-    private void addDelta(List<String> changes, String label, int before, int after) {
-        int delta = after - before;
-        if (delta != 0) {
-            changes.add(label + " " + signed(delta));
-        }
-    }
-
-    private String signed(int delta) {
-        return delta > 0 ? "+" + delta : String.valueOf(delta);
     }
 
     // ── Player / resource helpers ────────────────────────────────────────

@@ -1,10 +1,5 @@
 package org.banana_republic.gui.scene;
 
-import javafx.scene.Node;
-import javafx.scene.Parent;
-import javafx.scene.Scene;
-import javafx.scene.layout.StackPane;
-import javafx.stage.Stage;
 import org.banana_republic.audio.AudioEngine;
 import org.banana_republic.audio.BgmTrack;
 import org.banana_republic.gui.bridge.GUIBridge;
@@ -12,6 +7,12 @@ import org.banana_republic.gui.controller.DiscardCardDialogController;
 import org.banana_republic.gui.controller.ExperimentCardsDialogController;
 import org.banana_republic.gui.controller.StealCardDialogController;
 import org.banana_republic.gui.controller.VictoryDeclarationController;
+
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.layout.StackPane;
+import javafx.stage.Stage;
 
 // Singleton yang memegang Stage dan mengelola semua transisi layar.
 // Satu-satunya class yang boleh menyentuh Stage langsung.
@@ -87,6 +88,8 @@ public class SceneManager {
     public void showVictoryDeclaration() {
         Scene scene = primaryStage.getScene();
         if (scene == null) return;
+
+        if (bridge.getVictoryDeclaration() == null) return;
 
         Parent current = scene.getRoot();
         StackPane host;

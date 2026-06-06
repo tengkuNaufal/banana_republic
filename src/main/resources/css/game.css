@@ -311,6 +311,48 @@
     -fx-text-fill: #C8D8F0;
 }
 
+/* ── Hamburger menu (pojok kiri atas) ────────────────────────────────── */
+.gm-hamburger-btn {
+    -fx-background-color: #0D1E38;
+    -fx-background-radius: 6;
+    -fx-border-color: #1A2940;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-padding: 4 12 6 12;
+    -fx-font-size: 20px;
+    -fx-text-fill: #C8D8F0;
+    -fx-cursor: hand;
+}
+.gm-hamburger-btn:hover {
+    -fx-background-color: #0D2840;
+    -fx-border-color: #E8C42A;
+    -fx-text-fill: #E8C42A;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.28), 10, 0.3, 0, 0);
+}
+
+.gm-hamburger-menu {
+    -fx-background-color: #0D1E38;
+    -fx-background-radius: 8;
+    -fx-border-color: #1A2940;
+    -fx-border-width: 1;
+    -fx-border-radius: 8;
+    -fx-padding: 6;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.45), 16, 0.2, 0, 4);
+}
+
+.gm-hamburger-item {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 13px;
+    -fx-text-fill: #C8D8F0;
+    -fx-background-radius: 6;
+    -fx-padding: 6 14 6 10;
+    -fx-cursor: hand;
+}
+.gm-hamburger-item:hover {
+    -fx-background-color: #0D2840;
+    -fx-text-fill: #E8C42A;
+}
+
 /* ── Board area ──────────────────────────────────────────────────────── */
 .gm-board-area {
     -fx-background-color: #0B1A2E;
