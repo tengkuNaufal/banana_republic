@@ -408,8 +408,10 @@ public class RealGUIBridge implements GUIBridge {
             int x = tile.getHexCoordinate().x;
             int y = tile.getHexCoordinate().y;
             double[] pxy = LAYOUT.tileCenter(x, y);
+            String terrain = tile.getType().name();
+            int token = "DESERT".equals(terrain) ? 0 : tile.getToken();
             tiles.add(new TileRenderDTO(
-                x, y, tile.getType().name(), tile.getToken(), tile.hasRobber(), pxy[0], pxy[1]));
+                x, y, terrain, token, tile.hasRobber(), pxy[0], pxy[1]));
         }
 
         List<IntersectionRenderDTO> intersections = new ArrayList<>();
