@@ -30,6 +30,7 @@ import org.banana_republic.card.KnightCard;
 import org.banana_republic.card.MonopolyCard;
 import org.banana_republic.card.RoadBuildingCard;
 import org.banana_republic.card.VictoryPointCard;
+import org.banana_republic.core.BotTradeOfferException;
 import org.banana_republic.core.GameEngine;
 import org.banana_republic.core.GameStorage;
 import org.banana_republic.core.PlayerStrategy;
@@ -42,6 +43,7 @@ import org.banana_republic.core.external.SaveManager;
 import org.banana_republic.core.resource.ScoreManager;
 import org.banana_republic.gui.board.HexLayout;
 import org.banana_republic.gui.dto.ActivePlayerDTO;
+import org.banana_republic.gui.dto.BotTradeOfferDTO;
 import org.banana_republic.gui.dto.DiscardStateDTO;
 import org.banana_republic.gui.dto.ExperimentCardDTO;
 import org.banana_republic.gui.dto.GameResultDTO;
@@ -110,6 +112,7 @@ public class RealGUIBridge implements GUIBridge {
     private String previousPlayerName = "";
     private long gameStartMillis = -1;
     private HexCoordinate pendingRobberCoord;
+    private BotTradeOfferException pendingBotTradeOffer;
     private Intersection pendingSetupIntersection; // SETUP: post sudah dipilih, menunggu pipa
     private final List<Player> discardQueue = new ArrayList<>();           // pemain yang wajib buang (>7)
     private final Map<Player, ResourceBundle> discardChoices = new LinkedHashMap<>();
@@ -271,7 +274,13 @@ public class RealGUIBridge implements GUIBridge {
         previousPlayerName = bot.getName();
         // Engine menjalankan giliran bot penuh: lempar dadu → (dadu 7: buang & pindah Nimon Ungu)
         // → loop aksi strategi → endTurn (yang memajukan ke pemain berikutnya).
-        engine.runBotTurnIfNeeded();
+        try {
+            engine.runBotTurnIfNeeded();
+        } catch (BotTradeOfferException offer) {
+            pendingBotTradeOffer = offer;
+            addLog(bot.getName() + " (Bot) menawarkan perdagangan ke " + offer.getTargetPlayer().getName() + ".");
+            return;
+        }
         turnNumber++;
 
         addLog(bot.getName() + " (Bot) menyelesaikan giliran (dadu " + engine.getLastRoll() + ").");
@@ -913,6 +922,65 @@ public class RealGUIBridge implements GUIBridge {
         return true;
     }
 
+    @Override
+    public BotTradeOfferDTO getPendingBotTradeOffer() {
+        if (pendingBotTradeOffer == null) {
+            return null;
+        }
+        Player bot = current();
+        Player target = pendingBotTradeOffer.getTargetPlayer();
+        return new BotTradeOfferDTO(
+            bot.getName(),
+            getPlayerColor(bot),
+            target.getName(),
+            getPlayerColor(target),
+            stringResourceMap(pendingBotTradeOffer.getOfferedResources()),
+            stringResourceMap(pendingBotTradeOffer.getRequestedResources())
+        );
+    }
+
+    @Override
+    public boolean respondToBotTradeOffer(boolean accepted) {
+        if (pendingBotTradeOffer == null) {
+            return false;
+        }
+        BotTradeOfferException offer = pendingBotTradeOffer;
+        pendingBotTradeOffer = null;
+        if (!accepted) {
+            addLog(offer.getTargetPlayer().getName() + " menolak tawaran trade dari " + current().getName() + ".");
+            return true;
+        }
+
+        try {
+            engine.confirmBotDomesticTrade(
+                offer.getTargetPlayer(),
+                offer.getOfferedResources(),
+                offer.getRequestedResources()
+            );
+            addLog(current().getName() + " melakukan perdagangan dengan " + offer.getTargetPlayer().getName() + ".");
+            return true;
+        } catch (RuntimeException ex) {
+            addLog("Perdagangan bot gagal: " + ex.getMessage());
+            return false;
+        }
+    }
+
+    @Override
+    public void continueBotTurn() {
+        if (engine == null || !engine.isBotPlayer(current()) || engine.getPhase() != TurnPhase.TRADE_BUILD) {
+            return;
+        }
+        Player bot = current();
+        try {
+            engine.continueBotTurnIfNeeded();
+            turnNumber++;
+            addLog(bot.getName() + " (Bot) menyelesaikan giliran.");
+        } catch (BotTradeOfferException offer) {
+            pendingBotTradeOffer = offer;
+            addLog(bot.getName() + " (Bot) menawarkan perdagangan ke " + offer.getTargetPlayer().getName() + ".");
+        }
+    }
+
     // ── Plugins & persistence ─────────────────────────────────────────────
 
     @Override
@@ -1307,6 +1375,20 @@ public class RealGUIBridge implements GUIBridge {
         Map<String, Integer> map = new LinkedHashMap<>();
         for (ResourceType type : RES_ORDER) {
             map.put(type.name(), p.getResourceCount(type));
+        }
+        return map;
+    }
+
+    private Map<String, Integer> stringResourceMap(Map<ResourceType, Integer> resources) {
+        Map<String, Integer> map = new LinkedHashMap<>();
+        if (resources == null) {
+            return map;
+        }
+        for (ResourceType type : RES_ORDER) {
+            int amount = resources.getOrDefault(type, 0);
+            if (amount > 0) {
+                map.put(type.name(), amount);
+            }
         }
         return map;
     }

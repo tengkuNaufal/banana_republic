@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.banana_republic.gui.dto.DiscardStateDTO;
+import org.banana_republic.gui.dto.BotTradeOfferDTO;
 import org.banana_republic.gui.dto.ExperimentCardDTO;
 import org.banana_republic.gui.dto.GameResultDTO;
 import org.banana_republic.gui.dto.GameStateDTO;
@@ -125,6 +126,12 @@ public interface GUIBridge {
     // Dipanggil saat pemain non-aktif merespons penawaran trade (Accept/Reject/Counter).
     // Mengembalikan true jika aksi berhasil diproses.
     boolean respondToOffer(TradeResponseDTO response);
+
+    BotTradeOfferDTO getPendingBotTradeOffer();
+
+    boolean respondToBotTradeOffer(boolean accepted);
+
+    void continueBotTurn();
 
     List<PluginStatusDTO> getLoadedPlugins();
 

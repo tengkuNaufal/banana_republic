@@ -24,6 +24,7 @@ import org.banana_republic.core.external.PluginLoader;
 import org.banana_republic.core.external.SaveManager;
 import org.banana_republic.gui.board.HexLayout;
 import org.banana_republic.gui.dto.ActivePlayerDTO;
+import org.banana_republic.gui.dto.BotTradeOfferDTO;
 import org.banana_republic.gui.dto.DiscardStateDTO;
 import org.banana_republic.gui.dto.ExperimentCardDTO;
 import org.banana_republic.gui.dto.GameResultDTO;
@@ -492,6 +493,21 @@ public class DummyGUIBridge implements GUIBridge {
         System.out.println("[DummyGUIBridge] respondToOffer: action=" + response.action()
             + " counter=" + response.counterOffer() + " request=" + response.counterRequest());
         return true;
+    }
+
+    @Override
+    public BotTradeOfferDTO getPendingBotTradeOffer() {
+        return null;
+    }
+
+    @Override
+    public boolean respondToBotTradeOffer(boolean accepted) {
+        return false;
+    }
+
+    @Override
+    public void continueBotTurn() {
+        // Dummy bridge has no real bot execution.
     }
 
     @Override
