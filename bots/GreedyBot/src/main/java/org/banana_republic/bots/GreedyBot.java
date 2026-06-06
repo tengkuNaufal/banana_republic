@@ -61,7 +61,7 @@ public class GreedyBot implements PlayerStrategy {
             };
         }
 
-        Action trade = tradeTowardNextGoal(bot, board, state.getDeck().size() > 0);
+        Action trade = tradeTowardNextGoal(bot, state.getAllPlayers(), board, state.getDeck().size() > 0);
         if (trade != null) {
             return trade;
         }
@@ -77,8 +77,13 @@ public class GreedyBot implements PlayerStrategy {
                 && player.getResourceCount(ResourceType.BANANA) >= banana;
     }
 
-    private Action tradeTowardNextGoal(Player bot, Board board, boolean deckAvailable) {
+    private Action tradeTowardNextGoal(Player bot, List<Player> players, Board board, boolean deckAvailable) {
         if (findBestOwnWatchPost(board, bot) != null) {
+            Action domesticTrade = BotTradeAdvisor.findDomesticTrade(
+                    bot, players, BotTradeAdvisor.requirements(0, 0, 2, 3, 0));
+            if (domesticTrade != null) {
+                return domesticTrade;
+            }
             Action trade = tradeToward(bot, 0, 0, 2, 3, 0);
             if (trade != null) {
                 return trade;
@@ -86,6 +91,11 @@ public class GreedyBot implements PlayerStrategy {
         }
 
         if (findBestBuildableIntersection(board, bot) != null) {
+            Action domesticTrade = BotTradeAdvisor.findDomesticTrade(
+                    bot, players, BotTradeAdvisor.requirements(1, 1, 1, 0, 1));
+            if (domesticTrade != null) {
+                return domesticTrade;
+            }
             Action trade = tradeToward(bot, 1, 1, 1, 0, 1);
             if (trade != null) {
                 return trade;
@@ -93,6 +103,11 @@ public class GreedyBot implements PlayerStrategy {
         }
 
         if (findBestBuildablePath(board, bot) != null) {
+            Action domesticTrade = BotTradeAdvisor.findDomesticTrade(
+                    bot, players, BotTradeAdvisor.requirements(1, 1, 0, 0, 0));
+            if (domesticTrade != null) {
+                return domesticTrade;
+            }
             Action trade = tradeToward(bot, 1, 1, 0, 0, 0);
             if (trade != null) {
                 return trade;
@@ -100,6 +115,11 @@ public class GreedyBot implements PlayerStrategy {
         }
 
         if (deckAvailable) {
+            Action domesticTrade = BotTradeAdvisor.findDomesticTrade(
+                    bot, players, BotTradeAdvisor.requirements(0, 0, 1, 1, 1));
+            if (domesticTrade != null) {
+                return domesticTrade;
+            }
             return tradeToward(bot, 0, 0, 1, 1, 1);
         }
 

@@ -58,6 +58,12 @@ public class AggressiveBot implements PlayerStrategy {
             };
         }
 
+        Action domesticTradeForCard = BotTradeAdvisor.findDomesticTrade(
+                bot, state.getAllPlayers(), BotTradeAdvisor.requirements(0, 0, 1, 1, 1));
+        if (domesticTradeForCard != null && state.getDeck().size() > 0) {
+            return domesticTradeForCard;
+        }
+
         Action tradeForCard = tradeTowardCard(bot);
         if (tradeForCard != null && state.getDeck().size() > 0) {
             return tradeForCard;
