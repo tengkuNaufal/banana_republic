@@ -27,6 +27,7 @@ import org.banana_republic.gui.dto.TradeResultDTO;
 import org.banana_republic.gui.dto.TradeStateDTO;
 import org.banana_republic.gui.scene.SceneManager;
 
+import javafx.application.Platform;
 import javafx.animation.FadeTransition;
 import javafx.animation.KeyFrame;
 import javafx.animation.ScaleTransition;
@@ -759,7 +760,9 @@ public class GameController {
         return box;
     }
 
-    private void finishRollWithPopup(int d1, int d2) {
+    private void finishRollWithPopup(int d1, int d2, Map<String, Map<String, Integer>> beforeResources) {
+        Map<String, Map<String, Integer>> resourceGains =
+            resourceGains(beforeResources, snapshotPlayerResources());
         refreshUI();
         String phase = bridge.getTurnPhase();
         boolean needsFollowUp = "DISCARD".equals(phase) || "ROBBER_MOVE".equals(phase);
@@ -767,7 +770,7 @@ public class GameController {
         if (needsFollowUp) {
             showDicePopup(d1, d2, caption, this::showPhaseDialogIfNeeded);
         } else {
-            showDicePopup(d1, d2, caption);
+            showDicePopup(d1, d2, caption, () -> animateProductionCards(resourceGains));
         }
     }
 
@@ -1115,9 +1118,10 @@ public class GameController {
         Label btnRoll = new Label("▶  ROLL");
         btnRoll.getStyleClass().add("gm-btn-roll");
         btnRoll.setOnMouseClicked(e -> {
+            Map<String, Map<String, Integer>> beforeResources = snapshotPlayerResources();
             int result = bridge.rollDice(dieVal1, dieVal2);
             System.out.println("[GameController] Rolled: " + dieVal1 + "+" + dieVal2 + " = " + result);
-            finishRollWithPopup(dieVal1, dieVal2);
+            finishRollWithPopup(dieVal1, dieVal2, beforeResources);
         });
 
         Label btnRollRandom = new Label("⟳  RANDOM");
@@ -1128,9 +1132,10 @@ public class GameController {
             dieVal1 = d1; dieVal2 = d2;
             dieDisplay1.setText(String.valueOf(d1));
             dieDisplay2.setText(String.valueOf(d2));
+            Map<String, Map<String, Integer>> beforeResources = snapshotPlayerResources();
             int result = bridge.rollDice(d1, d2);
             System.out.println("[GameController] Random roll: " + d1 + "+" + d2 + " = " + result);
-            finishRollWithPopup(d1, d2);
+            finishRollWithPopup(d1, d2, beforeResources);
         });
 
         VBox rightGroup = new VBox(6);
@@ -1379,6 +1384,64 @@ public class GameController {
         }
     }
 
+    private Map<String, Map<String, Integer>> snapshotPlayerResources() {
+        Map<String, Map<String, Integer>> snapshot = new LinkedHashMap<>();
+        if (cachedState == null) return snapshot;
+
+        TradeStateDTO tradeState = bridge.getTradeState();
+        snapshot.put(cachedState.activePlayer().name(), new LinkedHashMap<>(tradeState.activeResources()));
+        for (TradePlayerDTO player : tradeState.allPlayers()) {
+            snapshot.put(player.name(), new LinkedHashMap<>(player.resources()));
+        }
+        return snapshot;
+    }
+
+    private Map<String, Map<String, Integer>> resourceGains(
+            Map<String, Map<String, Integer>> before,
+            Map<String, Map<String, Integer>> after) {
+        Map<String, Map<String, Integer>> gains = new LinkedHashMap<>();
+        if (before == null || before.isEmpty() || after == null || after.isEmpty()) return gains;
+
+        for (Map.Entry<String, Map<String, Integer>> playerEntry : after.entrySet()) {
+            String playerName = playerEntry.getKey();
+            Map<String, Integer> previous = before.getOrDefault(playerName, Collections.emptyMap());
+            Map<String, Integer> current = playerEntry.getValue();
+            Map<String, Integer> playerGains = new LinkedHashMap<>();
+            for (String key : ANIM_TYPES) {
+                int gained = current.getOrDefault(key, 0) - previous.getOrDefault(key, 0);
+                if (gained > 0) {
+                    playerGains.put(key, gained);
+                }
+            }
+            if (!playerGains.isEmpty()) {
+                gains.put(playerName, playerGains);
+            }
+        }
+        return gains;
+    }
+
+    private void animateProductionCards(Map<String, Map<String, Integer>> gains) {
+        if (gains == null || gains.isEmpty()) return;
+
+        Platform.runLater(() -> {
+            int batch = 0;
+            for (Map.Entry<String, Map<String, Integer>> playerEntry : gains.entrySet()) {
+                String playerName = playerEntry.getKey();
+                Point2D to = centerInRoot(playerCardNodes.get(playerName));
+                if (to == null) continue;
+
+                for (String key : ANIM_TYPES) {
+                    int gained = playerEntry.getValue().getOrDefault(key, 0);
+                    if (gained <= 0) continue;
+
+                    Point2D from = centerInRoot(bankCellNodes.get(key));
+                    flyCards(key, gained, from, to, batch * 120);
+                    batch++;
+                }
+            }
+        });
+    }
+
     // Titik sumber/tujuan di sisi lawan transaksi: bank (maritime) atau kartu pemain lawan.
     private Point2D tradePartnerPoint(TradeResultDTO result, String key) {
         if (result.maritime()) {
@@ -1397,12 +1460,16 @@ public class GameController {
     }
 
     private void flyCards(String key, int amount, Point2D from, Point2D to) {
+        flyCards(key, amount, from, to, 0);
+    }
+
+    private void flyCards(String key, int amount, Point2D from, Point2D to, int delayBaseMs) {
         if (amount <= 0 || from == null || to == null) return;
         Image img = cardImages.get(key);
         if (img == null) return;
         int count = Math.min(amount, MAX_CARDS_PER_TYPE);
         for (int i = 0; i < count; i++) {
-            flyOneCard(img, from, to, i * 90);
+            flyOneCard(img, from, to, delayBaseMs + i * 90);
         }
     }
 
