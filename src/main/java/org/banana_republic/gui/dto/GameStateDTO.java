@@ -9,5 +9,7 @@ public record GameStateDTO(
     List<HarborRenderDTO> harbors,
     List<PlayerSummaryDTO> players,
     ActivePlayerDTO activePlayer,
-    List<String> logbook
+    List<String> logbook,
+    String longestRoadHolder,
+    String largestArmyHolder
 ) {}

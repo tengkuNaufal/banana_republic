@@ -61,6 +61,12 @@
     -fx-text-fill: #4A6080;
 }
 
+.gm-special-holder {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 11px;
+    -fx-text-fill: #3A5070;
+}
+
 /* ── Bank status ─────────────────────────────────────────────────────── */
 .gm-bank-count {
     -fx-font-family: 'Exo2';

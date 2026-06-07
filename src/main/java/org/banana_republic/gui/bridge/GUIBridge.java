@@ -30,6 +30,8 @@ public interface GUIBridge {
     String getTurnPhase();
 
     int getRemainingTimerSeconds();
+    void pauseTimer();
+    void resumeTimer();
 
     int rollDice(int d1, int d2);
 

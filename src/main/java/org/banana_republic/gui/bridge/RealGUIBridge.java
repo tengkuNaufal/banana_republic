@@ -548,6 +548,8 @@ public class RealGUIBridge implements GUIBridge {
         }
 
         List<PlayerSummaryDTO> players = new ArrayList<>();
+        Player longestHolder = engine.getScoreManager().getLongestRoadHolder();
+        Player largestHolder = engine.getScoreManager().getLargestArmyHolder();
         for (Player p : allPlayers()) {
             players.add(new PlayerSummaryDTO(
                 p.getName(), getPlayerColor(p),
@@ -569,7 +571,10 @@ public class RealGUIBridge implements GUIBridge {
             remainingSupply(active, BuildingType.WATCHPOST),
             remainingSupply(active, BuildingType.LABORATORY));
 
-        return new GameStateDTO(tiles, intersections, paths, harbors, players, activePlayer, List.copyOf(logbook));
+        String longestHolderName = longestHolder != null ? longestHolder.getName() : null;
+        String largestHolderName = largestHolder != null ? largestHolder.getName() : null;
+        return new GameStateDTO(tiles, intersections, paths, harbors, players, activePlayer,
+            List.copyOf(logbook), longestHolderName, largestHolderName);
     }
 
     @Override
@@ -579,6 +584,16 @@ public class RealGUIBridge implements GUIBridge {
     }
 
     @Override
+    public void pauseTimer() {
+        if (engine == null) return;
+        engine.getTurnManager().pauseTimer();
+    }
+
+    public void resumeTimer() {
+        if (engine == null) return;
+        engine.getTurnManager().resumeTimer();
+    }
+
     public int getRemainingTimerSeconds() {
         if (engine == null) return 0;
         long millis = engine.getTurnManager().getRemainingTimeMillis();
