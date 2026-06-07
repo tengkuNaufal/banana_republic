@@ -86,6 +86,8 @@ public class GameController {
     // Right panel
     private VBox              playerCardsBox;
     private VBox              logEntryBox;
+    private Label             longestRoadLabel;
+    private Label             largestArmyLabel;
 
     // Bank status — jumlah resource tiap tipe yang tersisa di Bank
     private final Map<String, Label> bankCountLabels = new LinkedHashMap<>();
@@ -217,6 +219,7 @@ public class GameController {
         refreshPlayerCards(cachedState);
         refreshBankStatus();
         refreshLogbook(cachedState);
+        refreshSpecialCards(cachedState);
         refreshResourceBar(cachedState.activePlayer());
         refreshPhaseArea(bridge.getTurnPhase());
         maybeAutoSetupMode();
@@ -711,8 +714,57 @@ public class GameController {
         playerCardsBox = new VBox(0);
         populatePlayerCards(state);
 
-        panel.getChildren().addAll(teamLabel, playerCardsBox, buildBankStatus(state), buildLogbook(state));
+        panel.getChildren().addAll(teamLabel, playerCardsBox, buildSpecialCardsRow(state), buildBankStatus(state), buildLogbook(state));
         return panel;
+    }
+
+    // ── Special Cards panel ───────────────────────────────────────────────
+    // Jalan Terpanjang dan Pasukan Terbesar ditampilkan di sini.
+    // Holder null berarti kartu masih di bank (belum ada yang memenuhi syarat minimal).
+
+    private HBox buildSpecialCardsRow(GameStateDTO state) {
+        HBox row = new HBox(12);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setPadding(new Insets(5, 14, 5, 14));
+
+        longestRoadLabel = new Label();
+        largestArmyLabel = new Label();
+        refreshSpecialCardLabels(state.longestRoadHolder(), state.largestArmyHolder());
+
+        Label roadIcon = new Label("🛣");
+        roadIcon.setStyle("-fx-font-size: 12px;");
+        Label armyIcon = new Label("⚔");
+        armyIcon.setStyle("-fx-font-size: 12px;");
+
+        HBox roadItem = new HBox(4, roadIcon, longestRoadLabel);
+        roadItem.setAlignment(Pos.CENTER_LEFT);
+        HBox armyItem = new HBox(4, armyIcon, largestArmyLabel);
+        armyItem.setAlignment(Pos.CENTER_LEFT);
+
+        row.getChildren().addAll(roadItem, armyItem);
+        return row;
+    }
+
+    private void refreshSpecialCards(GameStateDTO state) {
+        refreshSpecialCardLabels(state.longestRoadHolder(), state.largestArmyHolder());
+    }
+
+    private void refreshSpecialCardLabels(String longestHolder, String largestHolder) {
+        applySpecialLabel(longestRoadLabel, longestHolder);
+        applySpecialLabel(largestArmyLabel, largestHolder);
+    }
+
+    private void applySpecialLabel(Label lbl, String holder) {
+        if (lbl == null) return;
+        if (holder != null) {
+            lbl.setText(holder);
+            lbl.setStyle("-fx-font-family: 'Exo2'; -fx-font-size: 11px; " +
+                "-fx-font-weight: 700; -fx-text-fill: #E8C42A;");
+        } else {
+            lbl.setText("—");
+            lbl.setStyle("-fx-font-family: 'Exo2'; -fx-font-size: 11px; " +
+                "-fx-text-fill: #3A5070;");
+        }
     }
 
     // ── Bank status ───────────────────────────────────────────────────────
@@ -804,9 +856,23 @@ public class GameController {
         Label name = new Label(player.name() + (player.isActive() ? " (You)" : ""));
         name.getStyleClass().add("gm-player-name");
         HBox.setHgrow(name, Priority.ALWAYS);
+
+        HBox badges = new HBox(3);
+        badges.setAlignment(Pos.CENTER_RIGHT);
+        if (player.name().equals(cachedState.longestRoadHolder())) {
+            Label road = new Label("🛣");
+            road.setStyle("-fx-font-size: 11px;");
+            badges.getChildren().add(road);
+        }
+        if (player.name().equals(cachedState.largestArmyHolder())) {
+            Label army = new Label("⚔");
+            army.setStyle("-fx-font-size: 11px;");
+            badges.getChildren().add(army);
+        }
+
         Label vp = new Label(player.publicVictoryPoints() + " VP");
         vp.getStyleClass().add("gm-vp-badge");
-        nameRow.getChildren().addAll(dot, name, vp);
+        nameRow.getChildren().addAll(dot, name, badges, vp);
 
         HBox stats = new HBox(12);
         stats.setAlignment(Pos.CENTER_LEFT);
