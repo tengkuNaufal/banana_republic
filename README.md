@@ -100,7 +100,32 @@ File hasil build akan tersedia di folder `target/`.
 mvn test
 ```
 
-Konfigurasi headless untuk TestFX/Monocle sudah ada di `pom.xml`.
+
+## Menjalankan di Linux menggunakan Makefile
+### Prasyarat Linux
+
+- JDK 21 atau lebih baru.
+- Apache Maven.
+- `make`, `curl`, dan `unzip`.
+- **FFmpeg/libav** untuk audio (BGM & SFX). Tanpa ini akan muncul
+  `Could not create player!` dan suara tidak terdengar:
+
+  ```bash
+  sudo apt update && sudo apt install -y ffmpeg
+  ```
+
+### Build dan Run via makefile
+
+```bash
+# Build JAR (otomatis unduh JavaFX SDK ke ./javafx-sdk-<versi>)
+make build
+
+# Jalankan aplikasi
+make run
+
+# Build sekaligus jalankan
+make all
+```
 
 ## Cara Bermain Singkat
 
