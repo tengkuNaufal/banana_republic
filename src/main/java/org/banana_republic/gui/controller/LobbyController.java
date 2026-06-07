@@ -43,6 +43,7 @@ public class LobbyController {
     // Plugin paths (null = not loaded)
     private String mapPluginPath = null;
     private String botPluginPath = null;
+    private File lastPluginDirectory = null;
 
     // Bot toggle state per player slot
     private final boolean[] isBot = new boolean[4];
@@ -433,7 +434,36 @@ public class LobbyController {
         fc.getExtensionFilters().add(
             new FileChooser.ExtensionFilter("JAR Files", "*.jar")
         );
-        return fc.showOpenDialog(SceneManager.getInstance().getStage());
+        File initialDirectory = lastPluginDirectory != null
+            ? lastPluginDirectory
+            : defaultPluginDirectory(title);
+        if (initialDirectory != null && initialDirectory.isDirectory()) {
+            fc.setInitialDirectory(initialDirectory);
+        }
+
+        File selected = fc.showOpenDialog(SceneManager.getInstance().getStage());
+        if (selected != null && selected.getParentFile() != null) {
+            lastPluginDirectory = selected.getParentFile();
+        }
+        return selected;
+    }
+
+    private File defaultPluginDirectory(String title) {
+        List<File> candidates = new ArrayList<>();
+        String lowerTitle = title == null ? "" : title.toLowerCase();
+        if (lowerTitle.contains("bot")) {
+            candidates.add(Path.of("bots", "GreedyBot", "target").toFile());
+        }
+        candidates.add(Path.of("target").toFile());
+        candidates.add(Path.of("plugins").toFile());
+        candidates.add(Path.of(".").toAbsolutePath().normalize().toFile());
+
+        for (File candidate : candidates) {
+            if (candidate.isDirectory()) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     // ── Validation ────────────────────────────────────────────────────────

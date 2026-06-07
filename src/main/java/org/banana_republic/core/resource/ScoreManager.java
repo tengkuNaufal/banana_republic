@@ -94,8 +94,17 @@ public class ScoreManager {
 
     public void updateLongestRoad(List<Player> players, Board board) {
         Objects.requireNonNull(board, "board must not be null");
+        Map<Player, Integer> roadLengths = new LinkedHashMap<>();
+        for (Player player : players) {
+            int length = longestRoadOf(player, board);
+            roadLengths.put(player, length);
+            if (player instanceof PlayerState state) {
+                state.updateLongestRoad(length);
+            }
+        }
+
         longestRoadHolder = recomputeHolder(
-                players, longestRoadHolder, MIN_LONGEST_ROAD, player -> longestRoadOf(player, board));
+                players, longestRoadHolder, MIN_LONGEST_ROAD, player -> roadLengths.getOrDefault(player, 0));
     }
 
     public Player getLongestRoadHolder() {

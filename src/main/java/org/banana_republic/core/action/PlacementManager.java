@@ -54,6 +54,10 @@ public class PlacementManager {
             }
         }
 
+        if (!hasConnectedPipe(selectedIntersect, state)) {
+            throw new IllegalArgumentException("Watch Post must connect to your Transport Pipe");
+        }
+
         if (state.getCurrentPlayer().getResourceCount(ResourceType.WOOD) < 1 || state.getCurrentPlayer().getResourceCount(ResourceType.BRICK) < 1 || state.getCurrentPlayer().getResourceCount(ResourceType.BANANA) < 1 || state.getCurrentPlayer().getResourceCount(ResourceType.WHEAT) < 1) {
             throw new IllegalArgumentException("Not enough resources to build Watch Post");
         }
@@ -155,5 +159,14 @@ public class PlacementManager {
     private void chargeToBank(GameState state, ResourceType type, int amount){
         state.getCurrentPlayer().removeResource(type, amount);
         state.getBank().returnResource(type, amount);
+    }
+
+    private boolean hasConnectedPipe(Intersection intersection, GameState state) {
+        for (Path path : intersection.getAdjPath()) {
+            if (path != null && path.getPipe() != null && path.getPipe().getOwner() == state.getCurrentPlayer()) {
+                return true;
+            }
+        }
+        return false;
     }
 }

@@ -898,6 +898,14 @@ public class TradeController {
         Map<String, Integer> offered   = new LinkedHashMap<>(giveAmounts);
         Map<String, Integer> requested = new LinkedHashMap<>(receiveAmounts);
         TradeOfferDTO offer = new TradeOfferDTO(offered, requested, target);
+        TradePlayerDTO targetPlayer = tradeState.allPlayers().stream()
+            .filter(p -> p.name().equals(target))
+            .findFirst()
+            .orElse(null);
+        if (targetPlayer != null && targetPlayer.bot()) {
+            showResponseDialog(offer, target);
+            return;
+        }
         showPassDeviceThen(target, offer);
     }
 
@@ -943,6 +951,16 @@ public class TradeController {
             .findFirst()
             .orElse(null);
         if (targetPlayer == null) { dismiss(false); return; }
+
+        if (targetPlayer.bot()) {
+            boolean accepted = bridge.checkEligibility(targetName, offer);
+            if (accepted) {
+                handleResponseAction("ACCEPT", offer);
+            } else {
+                handleResponseAction("REJECT", offer);
+            }
+            return;
+        }
 
         TradeResponseController responseCtrl = new TradeResponseController(
             bridge, offer, targetPlayer,

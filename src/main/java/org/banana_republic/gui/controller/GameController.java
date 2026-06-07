@@ -15,13 +15,15 @@ import org.banana_republic.gui.board.BoardCanvas;
 import org.banana_republic.gui.board.BuildMode;
 import org.banana_republic.gui.bridge.GUIBridge;
 import org.banana_republic.gui.dto.ActivePlayerDTO;
+import org.banana_republic.gui.dto.BotTradeOfferDTO;
 import org.banana_republic.gui.dto.GameStateDTO;
 import org.banana_republic.gui.dto.IntersectionRenderDTO;
 import org.banana_republic.gui.dto.PathRenderDTO;
 import org.banana_republic.gui.dto.PlayerSummaryDTO;
 import org.banana_republic.gui.dto.TileRenderDTO;
-import org.banana_republic.gui.dto.TradeResultDTO;
+import org.banana_republic.gui.dto.TradeOfferDTO;
 import org.banana_republic.gui.dto.TradePlayerDTO;
+import org.banana_republic.gui.dto.TradeResultDTO;
 import org.banana_republic.gui.dto.TradeStateDTO;
 import org.banana_republic.gui.scene.SceneManager;
 
@@ -77,6 +79,9 @@ public class GameController {
     private BuildMode    currentMode  = BuildMode.NONE;
     private Set<Integer> validIndices = Collections.emptySet();
     private Integer      hoveredIndex = null;
+    // Penanda saat mode papan sedang melayani pemainan kartu interaktif.
+    private boolean      knightCardActive   = false; // ROBBER mode untuk Kartu Penjaga
+    private boolean      roadBuildingActive = false; // PIPE mode untuk Kartu Pembangunan Jalan
 
     // ── Live-updatable field references ──────────────────────────────────
     // Right panel
@@ -101,6 +106,9 @@ public class GameController {
     private Label  btnPipe;
     private Label  btnPost;
     private Label  btnLab;
+    private Label  remPipe;            // sisa stok pipa yang masih bisa dibangun
+    private Label  remPost;            // sisa stok pos pantau
+    private Label  remLab;             // sisa stok laboratorium
     private Label  btnEndTurn;        // shown selama permainan berjalan
     private Label  btnBackToResults;  // menggantikan End Turn saat GAME_OVER (lihat papan akhir)
 
@@ -138,6 +146,7 @@ public class GameController {
         build();
         refreshUI();   // sinkronkan state awal + aktifkan mode SETUP bila perlu
         startTimerTimeline();
+        showPhaseDialogIfNeeded();  // restore discard/robber dialog if loaded mid-phase
         processBotsIfNeeded();   // jika pemain aktif adalah bot, jalankan gilirannya otomatis
     }
 
@@ -213,6 +222,7 @@ public class GameController {
         refreshBankStatus();
         refreshLogbook(cachedState);
         refreshResourceBar(cachedState.activePlayer());
+        refreshBuildRemaining(cachedState.activePlayer());
         refreshPhaseArea(bridge.getTurnPhase());
         maybeAutoSetupMode();
         boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
@@ -260,6 +270,51 @@ public class GameController {
         validIndices = validRobberTileIndices();
         hoveredIndex = null;
         showRobberPlacementGuide();
+        boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
+    }
+
+    private void handleExperimentCardPlay(int handIndex) {
+        String mode;
+        try {
+            mode = bridge.beginExperimentCard(handIndex);
+        } catch (RuntimeException ex) {
+            refreshUI();
+            showBoardToast("Gagal memainkan kartu: " + ex.getMessage(), true);
+            return;
+        }
+        if ("KNIGHT".equals(mode)) {
+            enterKnightTileMode();
+        } else if ("ROAD_BUILDING".equals(mode)) {
+            enterRoadBuildingMode();
+        } else {
+            // Kartu non-interaktif sudah diterapkan di backend.
+            refreshUI();
+        }
+    }
+
+    private void enterKnightTileMode() {
+        refreshUI();
+        knightCardActive = true;
+        currentMode  = BuildMode.ROBBER;
+        validIndices = validRobberTileIndices();
+        hoveredIndex = null;
+        showBoardToast("Kartu Penjaga: klik petak tujuan Nimon Ungu.", false);
+        boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
+    }
+
+    private void enterRoadBuildingMode() {
+        refreshUI();
+        Set<Integer> valid = bridge.getRoadBuildingValidPaths();
+        if (valid.isEmpty()) {
+            bridge.cancelExperimentCard();
+            showBoardToast("Tidak ada jalur valid untuk Kartu Pembangunan Jalan.", true);
+            return;
+        }
+        roadBuildingActive = true;
+        currentMode  = BuildMode.PIPE;
+        validIndices = valid;
+        hoveredIndex = null;
+        showBoardToast("Kartu Pembangunan Jalan: pilih jalur pertama (terhubung jaringanmu).", false);
         boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
     }
 
@@ -325,12 +380,32 @@ public class GameController {
         int idx = hoveredIndex;
         if (currentMode == BuildMode.ROBBER) {
             TileRenderDTO tile = cachedState.tiles().get(idx);
-            bridge.moveRobber(tile.coordX(), tile.coordY());
+            boolean knight = knightCardActive;
+            knightCardActive = false; // dimatikan sebelum exitBuildMode agar kartu tak dibatalkan
+            if (knight) {
+                bridge.setKnightTargetTile(tile.coordX(), tile.coordY());
+            } else {
+                bridge.moveRobber(tile.coordX(), tile.coordY());
+            }
             exitBuildMode();
             refreshUI();
             // Lanjut pilih korban pencurian (resource tetap acak di backend).
             // Nimon Ungu baru benar-benar berpindah di papan saat pencurian dikonfirmasi.
             SceneManager.getInstance().showStealCardDialog(this::refreshAfterDialogAction);
+            return;
+        }
+        if (currentMode == BuildMode.PIPE && roadBuildingActive) {
+            int chosen = bridge.addRoadBuildingPath(idx);
+            if (chosen >= 2) {
+                roadBuildingActive = false; // selesai; jangan batalkan saat exitBuildMode
+                exitBuildMode();
+                refreshUI();
+            } else {
+                validIndices = bridge.getRoadBuildingValidPaths();
+                hoveredIndex = null;
+                showBoardToast("Kartu Pembangunan Jalan: pilih jalur kedua (lanjutan jaringanmu).", false);
+                boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
+            }
             return;
         }
         switch (currentMode) {
@@ -352,7 +427,31 @@ public class GameController {
             scheduleBotSetup();
         } else if ("ROLL_DICE".equals(phase)) {
             scheduleBotTurn();
+        } else if ("TRADE_BUILD".equals(phase)) {
+            scheduleBotContinue();
         }
+    }
+
+    private void scheduleBotContinue() {
+        showBoardToast(cachedState.activePlayer().name() + " (Bot) sedang melanjutkan…", false);
+        javafx.animation.PauseTransition pause =
+            new javafx.animation.PauseTransition(Duration.millis(900));
+        pause.setOnFinished(e -> {
+            bridge.continueBotTurn();
+            refreshUI();
+            if (showPendingBotTradeOfferIfNeeded()) {
+                return;
+            }
+            if ("GAME_OVER".equals(bridge.getTurnPhase())) {
+                if (timerTimeline != null) timerTimeline.stop();
+                SceneManager.getInstance().showGameResult();
+            } else if (bridge.isCurrentPlayerBot()) {
+                scheduleBotTurn();
+            } else {
+                handBackToHumanTurn();
+            }
+        });
+        pause.play();
     }
 
     private void scheduleBotSetup() {
@@ -374,6 +473,9 @@ public class GameController {
         pause.setOnFinished(e -> {
             bridge.runBotTurn();
             refreshUI();
+            if (showPendingBotTradeOfferIfNeeded()) {
+                return;
+            }
             if ("GAME_OVER".equals(bridge.getTurnPhase())) {
                 if (timerTimeline != null) timerTimeline.stop();
                 SceneManager.getInstance().showGameResult();
@@ -384,6 +486,67 @@ public class GameController {
             }
         });
         pause.play();
+    }
+
+    private boolean showPendingBotTradeOfferIfNeeded() {
+        BotTradeOfferDTO offer = bridge.getPendingBotTradeOffer();
+        if (offer == null) return false;
+
+        TradeStateDTO tradeState = bridge.getTradeState();
+        TradePlayerDTO humanDTO = tradeState.allPlayers().stream()
+            .filter(p -> p.name().equals(offer.targetName()))
+            .findFirst().orElse(null);
+        if (humanDTO == null) return false;
+
+        // offered = apa yang bot berikan ke human; requested = apa yang bot minta dari human
+        TradeOfferDTO incomingOffer = new TradeOfferDTO(
+            offer.offered(), offer.requested(), offer.targetName());
+
+        StackPane[] trcOverlayRef = new StackPane[1];
+
+        TradeResponseController ctrl = new TradeResponseController(
+            bridge,
+            incomingOffer,
+            offer.botName(),                 // tampilkan nama bot di header
+            humanDTO,
+            tradeState.activeResources(),    // resource bot → cap "I WANT INSTEAD" pada counter form
+            action -> {                      // onDone: ACCEPT atau REJECT
+                root.getChildren().remove(trcOverlayRef[0]);
+                if ("ACCEPT".equals(action)) {
+                    bridge.respondToBotTradeOffer(true);
+                    bridge.continueBotTurn();  // bot lanjut setelah accept
+                } else {
+                    bridge.respondToBotTradeOffer(false);
+                    bridge.endTurn();          // akhiri giliran bot supaya tidak spam
+                }
+                finishBotStepAfterDialog();
+            },
+            counterBack -> {                 // onCounter: human mengajukan counter ke bot
+                root.getChildren().remove(trcOverlayRef[0]);
+                bridge.respondToBotTradeCounter(counterBack); // bot evaluasi & eksekusi jika accept
+                bridge.continueBotTurn();    // bot lanjut — bisa counter balik atau akhiri giliran
+                finishBotStepAfterDialog();
+            }
+        );
+
+        trcOverlayRef[0] = ctrl.getOverlay();
+        root.getChildren().add(trcOverlayRef[0]);
+        return true;
+    }
+
+    private void finishBotStepAfterDialog() {
+        refreshUI();
+        if (showPendingBotTradeOfferIfNeeded()) {
+            return;
+        }
+        if ("GAME_OVER".equals(bridge.getTurnPhase())) {
+            if (timerTimeline != null) timerTimeline.stop();
+            SceneManager.getInstance().showGameResult();
+        } else if (bridge.isCurrentPlayerBot()) {
+            scheduleBotTurn();
+        } else {
+            handBackToHumanTurn();
+        }
     }
 
     private void handBackToHumanTurn() {
@@ -448,6 +611,11 @@ public class GameController {
     }
 
     private void exitBuildMode() {
+        if (knightCardActive || roadBuildingActive) {
+            bridge.cancelExperimentCard();
+            knightCardActive   = false;
+            roadBuildingActive = false;
+        }
         clearRobberPlacementGuide();
         currentMode  = BuildMode.NONE;
         validIndices = Collections.emptySet();
@@ -1033,13 +1201,24 @@ public class GameController {
         applyBuildBtnStyle(btnPost, false);
         applyBuildBtnStyle(btnLab,  false);
 
+        // Label sisa stok di bawah tiap tombol bangun (tombol jadi memanjang ke bawah).
+        remPipe = makeBuildRemainingLabel();
+        remPost = makeBuildRemainingLabel();
+        remLab  = makeBuildRemainingLabel();
+
         // Tombol beli Kartu Temuan — diletakkan sebaris dengan tombol bangunan.
         Label btnBuyCard = new Label("🃏 Card");
         btnBuyCard.getStyleClass().add("gm-btn-build");
         btnBuyCard.setOnMouseClicked(e -> buyExperimentCardShortcut());
 
-        HBox buildBtns = new HBox(6, btnPipe, btnPost, btnLab, btnBuyCard);
-        buildBtns.setAlignment(Pos.CENTER);
+        HBox buildBtns = new HBox(6,
+            buildBtnColumn(btnPipe, remPipe),
+            buildBtnColumn(btnPost, remPost),
+            buildBtnColumn(btnLab,  remLab),
+            btnBuyCard);
+        buildBtns.setAlignment(Pos.TOP_CENTER);
+
+        if (cachedState != null) refreshBuildRemaining(cachedState.activePlayer());
 
         VBox buildGroup = new VBox(4, buildLabel, buildBtns);
         buildGroup.setAlignment(Pos.CENTER);
@@ -1057,7 +1236,7 @@ public class GameController {
             iconButton("⇄",  "Trade", () -> {
                 if ("TRADE_BUILD".equals(bridge.getTurnPhase())) openTradeDialog();
             }),
-            iconButton("🃏", "Cards", () -> SceneManager.getInstance().showExperimentCardsDialog(this::refreshAfterDialogAction)),
+            iconButton("🃏", "Cards", () -> SceneManager.getInstance().showExperimentCardsDialog(this::handleExperimentCardPlay)),
             iconButton("📋", "Cost", this::showCostReference),
             iconButton("🏆", "Declare", this::onDeclareVictory)
         );
@@ -1094,6 +1273,28 @@ public class GameController {
             enterOrToggleBuildMode(mode);
         });
         return btn;
+    }
+
+    // Label kecil sisa stok bangunan yang ditempel di bawah tombol bangun.
+    private Label makeBuildRemainingLabel() {
+        Label l = new Label("—");
+        l.getStyleClass().add("gm-build-remaining");
+        return l;
+    }
+
+    // Susun tombol bangun di atas label sisa stok-nya, sehingga tombol memanjang ke bawah.
+    private VBox buildBtnColumn(Label btn, Label remaining) {
+        VBox col = new VBox(2, btn, remaining);
+        col.setAlignment(Pos.TOP_CENTER);
+        return col;
+    }
+
+    // Perbarui angka sisa stok bangunan pemain aktif di bawah masing-masing tombol.
+    private void refreshBuildRemaining(ActivePlayerDTO active) {
+        if (remPipe == null || active == null) return;
+        remPipe.setText("Sisa: " + active.pipesRemaining());
+        remPost.setText("Sisa: " + active.watchPostsRemaining());
+        remLab.setText("Sisa: " + active.labsRemaining());
     }
 
     // action boleh null untuk tombol yang belum punya aksi.

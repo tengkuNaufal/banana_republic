@@ -80,6 +80,7 @@ public class SaveManager {
             Files.createDirectories(parent);
         }
 
+        engine.updateStandings();
         String json = GSON.toJson(createSaveObject(engine));
         Files.write(filePath, json.getBytes(StandardCharsets.UTF_8));
     }

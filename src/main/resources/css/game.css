@@ -253,6 +253,13 @@
     -fx-cursor: hand;
     -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.3), 8, 0.3, 0, 0);
 }
+/* Sisa stok bangunan, ditempel di bawah tombol bangun. */
+.gm-build-remaining {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 8px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #7A90B0;
+}
 
 /* ── Icon buttons (Trade / Cards / Save / Settings) ─────────────────── */
 .gm-icon-btn {
@@ -759,6 +766,14 @@
 
 .gm-exit-btn-primary:hover {
     -fx-background-color: #F5D440;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.65), 18, 0.4, 0, 4);
+}
+
+.gm-exit-btn-primary:pressed {
+    -fx-background-color: #C9A81E;
+    -fx-effect: dropshadow(gaussian, rgba(232,196,42,0.25), 6, 0.2, 0, 1);
+    -fx-scale-x: 0.97;
+    -fx-scale-y: 0.97;
 }
 
 .gm-exit-btn-danger {
@@ -770,6 +785,14 @@
 
 .gm-exit-btn-danger:hover {
     -fx-background-color: rgba(232,76,42,0.22);
+    -fx-border-color: rgba(232,76,42,1.0);
+    -fx-text-fill: #FFBDAB;
+}
+
+.gm-exit-btn-danger:pressed {
+    -fx-background-color: rgba(232,76,42,0.35);
+    -fx-scale-x: 0.97;
+    -fx-scale-y: 0.97;
 }
 
 .gm-exit-btn-secondary {
@@ -782,6 +805,12 @@
 .gm-exit-btn-secondary:hover {
     -fx-border-color: #4A9EDB;
     -fx-text-fill: #CFE7FF;
+}
+
+.gm-exit-btn-secondary:pressed {
+    -fx-background-color: rgba(74,158,219,0.12);
+    -fx-scale-x: 0.97;
+    -fx-scale-y: 0.97;
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -1031,6 +1060,18 @@
     -fx-font-size: 17px;
     -fx-font-weight: 700;
     -fx-text-fill: #E8C42A;
+}
+.discard-player-tag {
+    -fx-font-family: 'Exo2';
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #FFFFFF;
+    -fx-background-color: rgba(232,196,42,0.18);
+    -fx-background-radius: 4px;
+    -fx-border-color: rgba(232,196,42,0.45);
+    -fx-border-width: 1px;
+    -fx-border-radius: 4px;
+    -fx-padding: 2 8 2 8;
 }
 .discard-subtitle {
     -fx-font-family: 'Exo2';
