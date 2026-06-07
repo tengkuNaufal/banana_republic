@@ -606,6 +606,16 @@ public class RealGUIBridge implements GUIBridge {
     }
 
     @Override
+    public void pauseTimer() {
+        if (engine == null) return;
+        engine.getTurnManager().pauseTimer();
+    }
+
+    public void resumeTimer() {
+        if (engine == null) return;
+        engine.getTurnManager().resumeTimer();
+    }
+
     public int getRemainingTimerSeconds() {
         if (engine == null) return 0;
         long millis = engine.getTurnManager().getRemainingTimeMillis();

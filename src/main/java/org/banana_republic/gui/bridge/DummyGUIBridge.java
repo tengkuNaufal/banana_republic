@@ -214,6 +214,14 @@ public class DummyGUIBridge implements GUIBridge {
     }
 
     @Override
+    public void pauseTimer() {
+        System.out.println("[DummyGUIBridge] pauseTimer");
+    }
+
+    public void resumeTimer() {
+        System.out.println("[DummyGUIBridge] resumeTimer");
+    }
+
     public int getRemainingTimerSeconds() {
         if (timerStartMillis < 0) return TIMER_DURATION_SEC;
         long elapsedSec = (System.currentTimeMillis() - timerStartMillis) / 1000;

@@ -38,6 +38,8 @@ public interface GUIBridge {
 
     // Sisa waktu timer giliran dalam detik (0 jika timer belum berjalan).
     int getRemainingTimerSeconds();
+    void pauseTimer();
+    void resumeTimer();
 
     // Aksi lempar dadu. d1 dan d2 masing-masing 1–6 (manual override untuk testing).
     // Mengembalikan total nilai dadu.
