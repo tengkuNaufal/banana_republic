@@ -688,10 +688,6 @@ public class GameController {
         return panel;
     }
 
-    // ── Special Cards panel ───────────────────────────────────────────────
-    // Jalan Terpanjang dan Pasukan Terbesar ditampilkan di sini.
-    // Holder null berarti kartu masih di bank (belum ada yang memenuhi syarat minimal).
-
     private HBox buildSpecialCardsRow(GameStateDTO state) {
         HBox row = new HBox(12);
         row.setAlignment(Pos.CENTER_LEFT);
@@ -736,9 +732,6 @@ public class GameController {
                 "-fx-text-fill: #3A5070;");
         }
     }
-
-    // ── Bank status ───────────────────────────────────────────────────────
-    // Jumlah resource tiap tipe yang tersisa di Bank — di bawah status pemain, di atas logbook.
 
     private VBox buildBankStatus(GameStateDTO state) {
         VBox box = new VBox(6);
@@ -1435,7 +1428,6 @@ public class GameController {
         });
     }
 
-    // Titik sumber/tujuan di sisi lawan transaksi: bank (maritime) atau kartu pemain lawan.
     private Point2D tradePartnerPoint(TradeResultDTO result, String key) {
         if (result.maritime()) {
             return centerInRoot(bankCellNodes.get(key));
@@ -1550,7 +1542,6 @@ public class GameController {
 
     private void showPauseOverlay() {
         exitBuildMode();
-        // Pause both the display timeline and the backend timer
         if (timerTimeline != null) timerTimeline.pause();
         bridge.pauseTimer();
 
@@ -1583,11 +1574,9 @@ public class GameController {
             "-fx-effect: dropshadow(gaussian,rgba(232,196,42,0.5),10,0.4,0,0);"
         );
 
-        // Separator
         javafx.scene.shape.Rectangle sep = new javafx.scene.shape.Rectangle(200, 1);
         sep.setFill(javafx.scene.paint.Color.rgb(26, 41, 64));
 
-        // Resume button
         Label btnResume = new Label("▶  RESUME");
         btnResume.setStyle(
             "-fx-font-family: 'Exo2'; -fx-font-size: 13px; -fx-font-weight: 700;" +
@@ -1607,7 +1596,6 @@ public class GameController {
         dialog.getChildren().addAll(icon, title, sep, btnResume);
         overlay.getChildren().add(dialog);
 
-        // Click outside dialog to resume
         overlay.setOnMouseClicked(e -> {
             if (e.getTarget() == overlay) {
                 root.getChildren().remove(overlay);
