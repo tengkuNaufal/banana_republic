@@ -191,7 +191,8 @@ public class DummyGUIBridge implements GUIBridge {
         List<HarborRenderDTO>       harbors       = buildHarbors(tiles);
         List<PlayerSummaryDTO>      players       = buildDummyPlayers();
         ActivePlayerDTO             active        = buildDummyActivePlayer();
-        return new GameStateDTO(tiles, intersections, paths, harbors, players, active, List.copyOf(logbook));
+        return new GameStateDTO(tiles, intersections, paths, harbors, players, active, List.copyOf(logbook),
+            DUMMY_NAMES[0], DUMMY_NAMES[1]);
     }
 
     @Override
@@ -214,6 +215,14 @@ public class DummyGUIBridge implements GUIBridge {
     }
 
     @Override
+    public void pauseTimer() {
+        System.out.println("[DummyGUIBridge] pauseTimer");
+    }
+
+    public void resumeTimer() {
+        System.out.println("[DummyGUIBridge] resumeTimer");
+    }
+
     public int getRemainingTimerSeconds() {
         if (timerStartMillis < 0) return TIMER_DURATION_SEC;
         long elapsedSec = (System.currentTimeMillis() - timerStartMillis) / 1000;

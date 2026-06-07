@@ -87,6 +87,8 @@ public class GameController {
     // Right panel
     private VBox              playerCardsBox;
     private VBox              logEntryBox;
+    private Label             longestRoadLabel;
+    private Label             largestArmyLabel;
 
     // Bank status — jumlah resource tiap tipe yang tersisa di Bank
     private final Map<String, Label> bankCountLabels = new LinkedHashMap<>();
@@ -185,6 +187,7 @@ public class GameController {
         menuPanel.setVisible(false);
         menuPanel.setManaged(false);
         menuPanel.getChildren().addAll(
+            hamburgerMenuItem("⏸", "Pause", this::showPauseOverlay),
             hamburgerMenuItem("💾", "Save", this::saveGameShortcut),
             hamburgerMenuItem("⚙", "Settings", this::showSettingsPluginsDialog),
             hamburgerMenuItem("⎋", "Exit", this::showExitGameDialog)
@@ -221,6 +224,7 @@ public class GameController {
         refreshPlayerCards(cachedState);
         refreshBankStatus();
         refreshLogbook(cachedState);
+        refreshSpecialCards(cachedState);
         refreshResourceBar(cachedState.activePlayer());
         refreshBuildRemaining(cachedState.activePlayer());
         refreshPhaseArea(bridge.getTurnPhase());
@@ -716,8 +720,57 @@ public class GameController {
         playerCardsBox = new VBox(0);
         populatePlayerCards(state);
 
-        panel.getChildren().addAll(teamLabel, playerCardsBox, buildBankStatus(state), buildLogbook(state));
+        panel.getChildren().addAll(teamLabel, playerCardsBox, buildSpecialCardsRow(state), buildBankStatus(state), buildLogbook(state));
         return panel;
+    }
+
+    // ── Special Cards panel ───────────────────────────────────────────────
+    // Jalan Terpanjang dan Pasukan Terbesar ditampilkan di sini.
+    // Holder null berarti kartu masih di bank (belum ada yang memenuhi syarat minimal).
+
+    private HBox buildSpecialCardsRow(GameStateDTO state) {
+        HBox row = new HBox(12);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setPadding(new Insets(5, 14, 5, 14));
+
+        longestRoadLabel = new Label();
+        largestArmyLabel = new Label();
+        refreshSpecialCardLabels(state.longestRoadHolder(), state.largestArmyHolder());
+
+        Label roadIcon = new Label("🛣");
+        roadIcon.setStyle("-fx-font-size: 12px;");
+        Label armyIcon = new Label("⚔");
+        armyIcon.setStyle("-fx-font-size: 12px;");
+
+        HBox roadItem = new HBox(4, roadIcon, longestRoadLabel);
+        roadItem.setAlignment(Pos.CENTER_LEFT);
+        HBox armyItem = new HBox(4, armyIcon, largestArmyLabel);
+        armyItem.setAlignment(Pos.CENTER_LEFT);
+
+        row.getChildren().addAll(roadItem, armyItem);
+        return row;
+    }
+
+    private void refreshSpecialCards(GameStateDTO state) {
+        refreshSpecialCardLabels(state.longestRoadHolder(), state.largestArmyHolder());
+    }
+
+    private void refreshSpecialCardLabels(String longestHolder, String largestHolder) {
+        applySpecialLabel(longestRoadLabel, longestHolder);
+        applySpecialLabel(largestArmyLabel, largestHolder);
+    }
+
+    private void applySpecialLabel(Label lbl, String holder) {
+        if (lbl == null) return;
+        if (holder != null) {
+            lbl.setText(holder);
+            lbl.setStyle("-fx-font-family: 'Exo2'; -fx-font-size: 11px; " +
+                "-fx-font-weight: 700; -fx-text-fill: #E8C42A;");
+        } else {
+            lbl.setText("—");
+            lbl.setStyle("-fx-font-family: 'Exo2'; -fx-font-size: 11px; " +
+                "-fx-text-fill: #3A5070;");
+        }
     }
 
     // ── Bank status ───────────────────────────────────────────────────────
@@ -811,9 +864,23 @@ public class GameController {
         Label name = new Label(player.name() + (player.isActive() ? " (You)" : ""));
         name.getStyleClass().add("gm-player-name");
         HBox.setHgrow(name, Priority.ALWAYS);
+
+        HBox badges = new HBox(3);
+        badges.setAlignment(Pos.CENTER_RIGHT);
+        if (player.name().equals(cachedState.longestRoadHolder())) {
+            Label road = new Label("🛣");
+            road.setStyle("-fx-font-size: 11px;");
+            badges.getChildren().add(road);
+        }
+        if (player.name().equals(cachedState.largestArmyHolder())) {
+            Label army = new Label("⚔");
+            army.setStyle("-fx-font-size: 11px;");
+            badges.getChildren().add(army);
+        }
+
         Label vp = new Label(player.publicVictoryPoints() + " VP");
         vp.getStyleClass().add("gm-vp-badge");
-        nameRow.getChildren().addAll(dot, name, vp);
+        nameRow.getChildren().addAll(dot, name, badges, vp);
 
         HBox stats = new HBox(12);
         stats.setAlignment(Pos.CENTER_LEFT);
@@ -1554,6 +1621,77 @@ public class GameController {
         return parent == null
             ? new File(file.getName() + ".json")
             : new File(parent, file.getName() + ".json");
+    }
+
+    private void showPauseOverlay() {
+        exitBuildMode();
+        // Pause both the display timeline and the backend timer
+        if (timerTimeline != null) timerTimeline.pause();
+        bridge.pauseTimer();
+
+        StackPane overlay = new StackPane();
+        overlay.setStyle(
+            "-fx-background-color: rgba(4,9,18,0.82);"
+        );
+        overlay.setPrefSize(root.getWidth(), root.getHeight());
+
+        VBox dialog = new VBox(14);
+        dialog.setAlignment(Pos.CENTER);
+        dialog.setMaxWidth(320);
+        dialog.setStyle(
+            "-fx-background-color: #080F1E;" +
+            "-fx-background-radius: 8;" +
+            "-fx-border-color: rgba(74,158,219,0.25);" +
+            "-fx-border-width: 1;" +
+            "-fx-border-radius: 8;" +
+            "-fx-padding: 36 40 36 40;" +
+            "-fx-effect: dropshadow(gaussian,rgba(0,0,0,0.8),30,0.5,0,8);"
+        );
+
+        Label icon = new Label("⏸");
+        icon.setStyle("-fx-font-size: 32px;");
+
+        Label title = new Label("GAME PAUSED");
+        title.setStyle(
+            "-fx-font-family: 'Orbitron'; -fx-font-size: 20px; -fx-font-weight: 700;" +
+            "-fx-text-fill: #E8C42A;" +
+            "-fx-effect: dropshadow(gaussian,rgba(232,196,42,0.5),10,0.4,0,0);"
+        );
+
+        // Separator
+        javafx.scene.shape.Rectangle sep = new javafx.scene.shape.Rectangle(200, 1);
+        sep.setFill(javafx.scene.paint.Color.rgb(26, 41, 64));
+
+        // Resume button
+        Label btnResume = new Label("▶  RESUME");
+        btnResume.setStyle(
+            "-fx-font-family: 'Exo2'; -fx-font-size: 13px; -fx-font-weight: 700;" +
+            "-fx-text-fill: #0B1A2E; -fx-background-color: #E8C42A;" +
+            "-fx-background-radius: 4; -fx-padding: 11 0 11 0;" +
+            "-fx-cursor: hand; -fx-alignment: center;" +
+            "-fx-effect: dropshadow(gaussian,rgba(232,196,42,0.4),10,0.3,0,2);"
+        );
+        btnResume.setPrefWidth(240);
+        btnResume.setMaxWidth(240);
+        btnResume.setOnMouseClicked(e -> {
+            root.getChildren().remove(overlay);
+            bridge.resumeTimer();
+            if (timerTimeline != null) timerTimeline.play();
+        });
+
+        dialog.getChildren().addAll(icon, title, sep, btnResume);
+        overlay.getChildren().add(dialog);
+
+        // Click outside dialog to resume
+        overlay.setOnMouseClicked(e -> {
+            if (e.getTarget() == overlay) {
+                root.getChildren().remove(overlay);
+                bridge.resumeTimer();
+                if (timerTimeline != null) timerTimeline.play();
+            }
+        });
+
+        root.getChildren().add(overlay);
     }
 
     private void showExitGameDialog() {
