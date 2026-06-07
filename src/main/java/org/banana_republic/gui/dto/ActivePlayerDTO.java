@@ -10,5 +10,8 @@ public record ActivePlayerDTO(
     String color,
     Map<String, Integer> resources,
     int devCardCount,
-    int timerSeconds
+    int timerSeconds,
+    int pipesRemaining,
+    int watchPostsRemaining,
+    int labsRemaining
 ) {}
