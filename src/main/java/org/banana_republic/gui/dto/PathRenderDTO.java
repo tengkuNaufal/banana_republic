@@ -1,7 +1,5 @@
 package org.banana_republic.gui.dto;
 
-// RESPONSE (backend → GUI) — satu path (sisi antar intersection).
-// ownerColor: hex string warna pemilik pipa, null jika path kosong.
 public record PathRenderDTO(
     int index,
     double x1,

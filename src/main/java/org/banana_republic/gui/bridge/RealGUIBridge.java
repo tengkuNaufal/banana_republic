@@ -81,23 +81,15 @@ import org.banana_republic.resource.ResourceBundle;
 import org.banana_republic.resource.ResourceType;
 import org.banana_republic.utils.CardDeckEmptyException;
 
-// Implementasi GUIBridge yang menggerakkan GameEngine sungguhan (tanpa data dummy).
-//
-// Geometri papan (titik intersection & garis path) dihitung langsung dari hex flat-top
-// HexLayout — identik dengan cara BoardCanvas menggambar tile — lalu tiap titik/garis
-// dipetakan ke objek backend (Intersection/Path) lewat tile.getIntersection(Corner)/
-// tile.getPath(Side). Index yang dipakai GUI = index geometris internal di sini, jadi
-// rendering dan klik build selalu konsisten satu sama lain.
 public class RealGUIBridge implements GUIBridge {
 
     private static final HexLayout LAYOUT = new HexLayout(46.0, 280.0, 300.0);
-    private static final double WELD = 6.0; // toleransi piksel untuk dedup titik/garis
+    private static final double WELD = 6.0;
     private static final double HARBOR_SEA_OFFSET = LAYOUT.size * 1.75;
     private static final int HAND_LIMIT = 7;
     private static final List<ResourceType> RES_ORDER = List.of(
         ResourceType.WOOD, ResourceType.BRICK, ResourceType.WHEAT, ResourceType.IRON, ResourceType.BANANA);
 
-    // Harus sinkron dengan LobbyController.COLOR_HEX dan BoardCanvas.colorNameFromHex.
     private static final Map<Integer, String> colorIndexTable = Map.of(
         0, "#E84C2A",
         1, "#2A7FE8",
@@ -107,7 +99,6 @@ public class RealGUIBridge implements GUIBridge {
 
     private GameEngine engine;
 
-    // Geometri papan + pemetaan ke objek backend (paralel, index = index GUI).
     private final List<double[]> geomInterPos = new ArrayList<>();
     private final List<Intersection> geomInter = new ArrayList<>();
     private final List<double[][]> geomPathPos = new ArrayList<>();
@@ -120,12 +111,11 @@ public class RealGUIBridge implements GUIBridge {
     private long gameStartMillis = -1;
     private HexCoordinate pendingRobberCoord;
     private BotTradeOfferException pendingBotTradeOffer;
-    private Intersection pendingSetupIntersection; // SETUP: post sudah dipilih, menunggu pipa
-    // Kartu yang menunggu pemilihan di papan oleh pemain.
-    private KnightCard pendingKnightCard;              // Kartu Penjaga: menunggu pilih petak + korban
-    private RoadBuildingCard pendingRoadCard;          // Kartu Pembangunan Jalan: menunggu pilih 2 jalur
-    private final List<Integer> pendingRoadPaths = new ArrayList<>(); // index jalur yang sudah dipilih
-    private final List<Player> discardQueue = new ArrayList<>();           // pemain yang wajib buang (>7)
+    private Intersection pendingSetupIntersection;
+    private KnightCard pendingKnightCard;
+    private RoadBuildingCard pendingRoadCard;
+    private final List<Integer> pendingRoadPaths = new ArrayList<>();
+    private final List<Player> discardQueue = new ArrayList<>();
     private final Map<Player, ResourceBundle> discardChoices = new LinkedHashMap<>();
 
     private final List<PluginStatusDTO> loadedPlugins = new ArrayList<>();
@@ -138,7 +128,6 @@ public class RealGUIBridge implements GUIBridge {
         buildGeometry();
     }
 
-    // ── Lobby ─────────────────────────────────────────────────────────────
 
     @Override
     public LobbyStateDTO getLobbyState() {
@@ -153,8 +142,8 @@ public class RealGUIBridge implements GUIBridge {
     @Override
     public void startGame(LobbyConfigDTO config) {
         List<Player> playerList = new ArrayList<>();
-        List<PlayerSlotDTO> botSlots = new ArrayList<>();   // slot bot (paralel dengan botPlayers)
-        List<Player> botPlayers = new ArrayList<>();         // pemain backend untuk tiap slot bot
+        List<PlayerSlotDTO> botSlots = new ArrayList<>();
+        List<Player> botPlayers = new ArrayList<>();
         for (PlayerSlotDTO slot : config.players()) {
             if (slot.name() == null || slot.name().isBlank()) {
                 continue;
@@ -192,8 +181,6 @@ public class RealGUIBridge implements GUIBridge {
 
         this.engine = new GameEngine(
             new GameStorage(playerList, board, new BankStorage(), buildDeck()));
-        // Habisnya timer ditangani GUI (di JavaFX thread) lewat End Turn + Transisi Turn,
-        // bukan auto-end di thread timer backend (mencegah race & melewati transisi).
         engine.getTurnManager().setOnTimeout(() -> {});
         buildGeometry();
 
@@ -204,7 +191,6 @@ public class RealGUIBridge implements GUIBridge {
         pendingSetupIntersection = null;
         registerBots(config, botSlots, botPlayers);
 
-        // Fase SETUP interaktif — pemain memilih sendiri lokasi Pos Pantau & Pipa awal.
         engine.beginSetup(0);
         addLog(mapLog);
         addLog("SETUP: " + current().getName() + ", pilih lokasi Pos Pantau lalu Pipa awal.");
@@ -241,7 +227,6 @@ public class RealGUIBridge implements GUIBridge {
             PlayerStrategy template = (chosen != null && byName.containsKey(chosen))
                 ? byName.get(chosen)
                 : strategies.get(0);
-            // Tiap bot dapat instance sendiri agar strategi yang menyimpan state tidak saling tumpang tindih.
             engine.registerBotStrategy(player, newStrategyInstance(template));
             addLog(slot.name().trim() + " dikendalikan bot (" + template.getClass().getSimpleName() + ").");
         }
@@ -251,7 +236,7 @@ public class RealGUIBridge implements GUIBridge {
         try {
             return template.getClass().getDeclaredConstructor().newInstance();
         } catch (ReflectiveOperationException ex) {
-            return template; // fallback: pakai ulang instance (aman untuk strategi stateless)
+            return template;
         }
     }
 
@@ -366,8 +351,6 @@ public class RealGUIBridge implements GUIBridge {
         }
 
         previousPlayerName = bot.getName();
-        // Engine menjalankan giliran bot penuh: lempar dadu → (dadu 7: buang & pindah Nimon Ungu)
-        // → loop aksi strategi → endTurn (yang memajukan ke pemain berikutnya).
         GameEngine.RobberStealEvent previousStealEvent = engine.getLastRobberStealEvent();
         try {
             engine.runBotTurnIfNeeded();
@@ -402,13 +385,7 @@ public class RealGUIBridge implements GUIBridge {
         }
     }
 
-    // ── Geometri papan ────────────────────────────────────────────────────
 
-    // Bangun titik intersection & garis path flat-top (dedup) lalu petakan ke objek
-    // backend. Urutan slot Tile.Corner/Tile.Side di backend belum tentu sama dengan
-    // urutan sudut HexLayout.hexCorners, jadi transform dihedral (rotasi + refleksi)
-    // corner→slot dipilih otomatis: yang memetakan 54 titik geometris ke 54 objek
-    // Intersection backend secara bijektif. Side diturunkan dari pasangan corner-nya.
     private void buildGeometry() {
         geomInterPos.clear();
         geomInter.clear();
@@ -416,10 +393,10 @@ public class RealGUIBridge implements GUIBridge {
         geomPath.clear();
         if (engine == null) return;
 
-        List<Tile> icTile = new ArrayList<>();      // tile penyumbang tiap titik
-        List<Integer> icCorner = new ArrayList<>(); // index hexCorner tiap titik
-        List<Tile> pcTile = new ArrayList<>();      // tile penyumbang tiap garis
-        List<Integer> pcEdge = new ArrayList<>();   // index sisi geometris tiap garis
+        List<Tile> icTile = new ArrayList<>();
+        List<Integer> icCorner = new ArrayList<>();
+        List<Tile> pcTile = new ArrayList<>();
+        List<Integer> pcEdge = new ArrayList<>();
 
         for (Tile tile : engine.getState().getBoard().getTiles()) {
             HexCoordinate hc = tile.getHexCoordinate();
@@ -465,7 +442,7 @@ public class RealGUIBridge implements GUIBridge {
             int i = pcEdge.get(k);
             int a = cornerSlot(i, bestR, bestDir);
             int b = cornerSlot((i + 1) % 6, bestR, bestDir);
-            int side = (b == (a + 1) % 6) ? a : b; // Side s menghubungkan Corner s & s+1
+            int side = (b == (a + 1) % 6) ? a : b;
             geomPath.add(pcTile.get(k).getPath(Tile.Side.values()[side]));
         }
 
@@ -502,7 +479,6 @@ public class RealGUIBridge implements GUIBridge {
         return Math.abs(p[0] - q[0]) < WELD && Math.abs(p[1] - q[1]) < WELD;
     }
 
-    // ── Game state ────────────────────────────────────────────────────────
 
     @Override
     public GameStateDTO getGameState() {
@@ -543,7 +519,6 @@ public class RealGUIBridge implements GUIBridge {
 
         List<HarborRenderDTO> harbors = new ArrayList<>();
         for (Harbor harbor : board.getHarbors()) {
-            // Posisi pelabuhan = rata-rata titik akses (di pesisir), digeser keluar ke laut.
             List<double[]> accessPoints = new ArrayList<>();
             double sx = 0, sy = 0;
             int n = 0;
@@ -610,7 +585,6 @@ public class RealGUIBridge implements GUIBridge {
         return (int) Math.max(0, millis / 1000);
     }
 
-    // ── Dice & turn ───────────────────────────────────────────────────────
 
     @Override
     public int rollDice(int d1, int d2) {
@@ -639,8 +613,6 @@ public class RealGUIBridge implements GUIBridge {
         }
     }
 
-    // Susun antrian pemain yang WAJIB buang (>7 kartu), mulai dari pemain aktif searah giliran.
-    // Pemain dengan <= 7 kartu tidak masuk antrian (tidak perlu dialog discard).
     private void beginDiscardPhase() {
         discardQueue.clear();
         discardChoices.clear();
@@ -653,11 +625,9 @@ public class RealGUIBridge implements GUIBridge {
             }
         }
         if (discardQueue.isEmpty()) {
-            // Tidak ada yang perlu buang → langsung ke fase pindah Nimon Ungu.
             try {
                 engine.applyDiscards(new LinkedHashMap<>());
             } catch (RuntimeException ignored) {
-                // tetap lanjut
             }
             addLog("Dadu 7! Pindahkan Nimon Ungu.");
         } else {
@@ -677,13 +647,11 @@ public class RealGUIBridge implements GUIBridge {
         }
     }
 
-    // ── Build validation ──────────────────────────────────────────────────
 
     @Override
     public Set<Integer> getValidPipePaths() {
         Set<Integer> valid = new HashSet<>();
         if (engine.getPhase() == TurnPhase.SETUP) {
-            // SETUP: pipa hanya boleh menempel pada post yang baru dipilih.
             if (pendingSetupIntersection == null) return valid;
             for (int i = 0; i < geomPath.size(); i++) {
                 Path p = geomPath.get(i);
@@ -713,7 +681,7 @@ public class RealGUIBridge implements GUIBridge {
         Set<Integer> valid = new HashSet<>();
         boolean setup = engine.getPhase() == TurnPhase.SETUP;
         if (setup && pendingSetupIntersection != null) {
-            return valid; // sudah pilih post, sekarang giliran memilih pipa
+            return valid;
         }
         Player current = current();
         if (!setup && (!canAffordWatchPost(current) || !hasRemaining(current, BuildingType.WATCHPOST))) {
@@ -723,7 +691,7 @@ public class RealGUIBridge implements GUIBridge {
             Intersection inter = geomInter.get(i);
             if (inter.getBuilding() != null) continue;
             if (hasAdjacentBuilding(inter)) continue;
-            if (!setup && !hasConnectedPipe(inter, current)) continue; // konektivitas hanya di luar SETUP
+            if (!setup && !hasConnectedPipe(inter, current)) continue;
             valid.add(i);
         }
         return valid;
@@ -748,7 +716,6 @@ public class RealGUIBridge implements GUIBridge {
         return valid;
     }
 
-    // ── Build actions ─────────────────────────────────────────────────────
 
     @Override
     public void buildPipe(int pathIndex) {
@@ -822,7 +789,6 @@ public class RealGUIBridge implements GUIBridge {
         }
     }
 
-    // ── Experiment cards ──────────────────────────────────────────────────
 
     @Override
     public List<ExperimentCardDTO> getExperimentCards() {
@@ -865,7 +831,7 @@ public class RealGUIBridge implements GUIBridge {
             addLog("Gagal memainkan kartu: " + ex.getMessage());
         }
     }
-    
+
     @Override
     public String beginExperimentCard(int handIndex) {
         List<ExperimentCard> hand = handOf(current());
@@ -987,7 +953,6 @@ public class RealGUIBridge implements GUIBridge {
         return map;
     }
 
-    // ── Discard (dadu 7) ──────────────────────────────────────────────────
 
     @Override
     public DiscardStateDTO getDiscardState() {
@@ -1007,22 +972,20 @@ public class RealGUIBridge implements GUIBridge {
         addLog(p.getName() + " membuang " + discarded + " sumber daya.");
         if (discardQueue.isEmpty()) {
             try {
-                engine.applyDiscards(discardChoices);   // → fase ROBBER_MOVE
+                engine.applyDiscards(discardChoices);
             } catch (RuntimeException ex) {
                 addLog("Gagal memproses pembuangan: " + ex.getMessage());
             }
         }
     }
 
-    // ── Robber / steal ────────────────────────────────────────────────────
 
-    // Pemain yang melempar 7 (atau memainkan Kartu Penjaga) memilih sendiri petak tujuan.
     @Override
     public void moveRobber(int coordX, int coordY) {
         Board board = engine.getState().getBoard();
         Tile target = board.getTile(new HexCoordinate(coordX, coordY));
         if (target == null || target == board.getRobberTile()) {
-            return; // bukan petak valid / tidak boleh tetap di petak yang sama
+            return;
         }
         pendingRobberCoord = target.getHexCoordinate();
         addLog(current().getName() + " memindahkan Nimon Ungu.");
@@ -1030,8 +993,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public List<StealTargetDTO> getStealTargets() {
-        // Berlaku untuk pemindahan Nimon Ungu setelah dadu 7 (fase ROBBER_MOVE) maupun saat
-        // memainkan Kartu Penjaga (pendingKnightCard) di fase Trade & Build.
         boolean knightFlow = pendingKnightCard != null;
         if (pendingRobberCoord == null
                 || (engine.getPhase() != TurnPhase.ROBBER_MOVE && !knightFlow)) {
@@ -1053,7 +1014,6 @@ public class RealGUIBridge implements GUIBridge {
         }
         if (pendingRobberCoord == null) return;
         List<Player> all = allPlayers();
-        // Korban dipilih pemain, tapi KARTU yang dicuri tetap acak (di backend resourceManager.steal).
         Player victim = (targetPlayerIndex >= 0 && targetPlayerIndex < all.size())
             ? all.get(targetPlayerIndex) : null;
         try {
@@ -1094,7 +1054,6 @@ public class RealGUIBridge implements GUIBridge {
         }
     }
 
-    // ── Turn transition ───────────────────────────────────────────────────
 
     @Override
     public TurnTransitionDTO getTurnTransition() {
@@ -1102,7 +1061,6 @@ public class RealGUIBridge implements GUIBridge {
         return new TurnTransitionDTO(previousPlayerName, next.getName(), getPlayerColor(next), turnNumber);
     }
 
-    // ── Trade ─────────────────────────────────────────────────────────────
 
     @Override
     public TradeStateDTO getTradeState() {
@@ -1162,7 +1120,6 @@ public class RealGUIBridge implements GUIBridge {
 
     @Override
     public boolean respondToOffer(TradeResponseDTO response) {
-        // Mode hotseat: eksekusi terjadi langsung saat submitTrade, jadi respons cukup dikonfirmasi.
         if (response != null && response.action() != null && !response.action().isBlank()) {
             String action = response.action();
             if ("REJECT".equalsIgnoreCase(action)) {
@@ -1229,7 +1186,6 @@ public class RealGUIBridge implements GUIBridge {
 
         pendingBotTradeOffer = null;
 
-        // counterFromHuman: offered = apa yang human beri ke bot, requested = apa yang human minta dari bot
         Map<ResourceType, Integer> botReceives = toResourceMap(counterFromHuman.offered());
         Map<ResourceType, Integer> botGives    = toResourceMap(counterFromHuman.requested());
 
@@ -1267,7 +1223,6 @@ public class RealGUIBridge implements GUIBridge {
         }
     }
 
-    // ── Plugins & persistence ─────────────────────────────────────────────
 
     @Override
     public List<PluginStatusDTO> getLoadedPlugins() {
@@ -1340,7 +1295,6 @@ public class RealGUIBridge implements GUIBridge {
         return path.toString();
     }
 
-    // ── Victory & result ──────────────────────────────────────────────────
 
     @Override
     public VictoryDeclarationDTO getVictoryDeclaration() {
@@ -1389,7 +1343,6 @@ public class RealGUIBridge implements GUIBridge {
         return new GameResultDTO(winner != null ? winner.getName() : "-", seconds, results);
     }
 
-    // ── Auto-pemilihan efek Kartu Penjaga (Knight) ────────────────────────
 
     private ResourceType chooseMonopolyResource() {
         ResourceType best = ResourceType.WOOD;
@@ -1407,7 +1360,6 @@ public class RealGUIBridge implements GUIBridge {
         return best;
     }
 
-    // ── Placement helpers ─────────────────────────────────────────────────
 
     private boolean canAffordPipe(Player player) {
         return player.getResourceCount(ResourceType.WOOD) >= 1
@@ -1431,7 +1383,6 @@ public class RealGUIBridge implements GUIBridge {
         return ps.getRemaining(type) > 0;
     }
 
-    // Sisa stok bangunan tipe tertentu yang masih bisa dibangun pemain.
     private int remainingSupply(Player player, BuildingType type) {
         if (!(player instanceof PlayerState ps)) return 0;
         return ps.getRemaining(type);
@@ -1465,7 +1416,6 @@ public class RealGUIBridge implements GUIBridge {
         return false;
     }
 
-    // ── Player / resource helpers ────────────────────────────────────────
 
     private Player current() {
         return engine.getCurrentPlayer();
@@ -1812,7 +1762,6 @@ public class RealGUIBridge implements GUIBridge {
         return rates;
     }
 
-    // ── Static helpers ────────────────────────────────────────────────────
 
     private CardDeck<ExperimentCard> buildDeck() {
         Stack<ExperimentCard> cards = new Stack<>();

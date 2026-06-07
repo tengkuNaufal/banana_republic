@@ -15,14 +15,11 @@ import org.banana_republic.gui.dto.GameResultDTO;
 import org.banana_republic.gui.dto.PlayerResultDTO;
 import org.banana_republic.gui.scene.SceneManager;
 
-// Layar Game Result — ditampilkan setelah seorang pemain memenangkan permainan.
-// Menampilkan pemenang, total durasi main, dan rincian Poin Prestasi per pemain.
 public class GameResultController {
 
     private static final int W = 1100;
     private static final int H = 700;
 
-    // Judul kolom rincian + pengali VP-nya (aturan game, tetap).
     private static final String[] COLS = {
         "POS PANTAU", "LABORATORIUM", "KARTU SPESIAL", "POIN RAHASIA"
     };
@@ -45,7 +42,6 @@ public class GameResultController {
 
     public StackPane getRoot() { return root; }
 
-    // ── Build ─────────────────────────────────────────────────────────────
 
     private void build() {
         GameResultDTO data = bridge.getGameResult();
@@ -69,7 +65,6 @@ public class GameResultController {
         StackPane.setAlignment(panel, Pos.CENTER);
     }
 
-    // ── Title ─────────────────────────────────────────────────────────────
 
     private Label buildTitle(GameResultDTO data) {
         Label title = new Label(data.winnerName() + " has founded the Banana Republic!");
@@ -80,7 +75,6 @@ public class GameResultController {
         return title;
     }
 
-    // ── Total play time ───────────────────────────────────────────────────
 
     private VBox buildPlayTimeBox(GameResultDTO data) {
         Label caption = new Label("TOTAL PLAY TIME");
@@ -95,7 +89,6 @@ public class GameResultController {
         return box;
     }
 
-    // ── Final point breakdown table ───────────────────────────────────────
 
     private VBox buildBreakdown(GameResultDTO data) {
         Label header = new Label("FINAL POINT BREAKDOWN");
@@ -107,7 +100,6 @@ public class GameResultController {
         grid.setHgap(0);
         grid.setVgap(0);
 
-        // Lebar kolom: PLAYER lebar, 4 kolom angka rata, TOTAL menonjol.
         ColumnConstraints playerCol = new ColumnConstraints();
         playerCol.setPercentWidth(28);
         playerCol.setHalignment(HPos.LEFT);
@@ -123,14 +115,12 @@ public class GameResultController {
         totalCol.setHalignment(HPos.CENTER);
         grid.getColumnConstraints().add(totalCol);
 
-        // Baris header
         grid.add(headerCell("PLAYER", HPos.LEFT), 0, 0);
         for (int i = 0; i < COLS.length; i++) {
             grid.add(headerCell(COLS[i], HPos.CENTER), i + 1, 0);
         }
         grid.add(headerCell("TOTAL", HPos.CENTER), COLS.length + 1, 0);
 
-        // Baris data
         int row = 1;
         for (PlayerResultDTO p : data.results()) {
             addPlayerRow(grid, row, p);
@@ -153,14 +143,13 @@ public class GameResultController {
     private void addPlayerRow(GridPane grid, int row, PlayerResultDTO p) {
         boolean winner = p.isWinner();
 
-        // Sel nama: dot warna + nama (+ trophy & "(Winner)" untuk pemenang).
         Circle dot = new Circle(5, Color.web(p.color()));
         Label name = new Label(p.name() + (winner ? "  (Winner)" : ""));
         name.getStyleClass().add(winner ? "gr-player-winner" : "gr-player-name");
         HBox nameCell = new HBox(8);
         nameCell.setAlignment(Pos.CENTER_LEFT);
         if (winner) {
-            Label trophy = new Label("🏆"); // 🏆
+            Label trophy = new Label("🏆");
             trophy.getStyleClass().add("gr-row-trophy");
             nameCell.getChildren().add(trophy);
         }
@@ -177,7 +166,6 @@ public class GameResultController {
         grid.add(numberCell(String.valueOf(p.totalPoints()), winner, row, true), counts.length + 1, row);
     }
 
-    // ── Cell builders ─────────────────────────────────────────────────────
 
     private Label headerCell(String text, HPos align) {
         Label l = new Label(text);
@@ -197,13 +185,11 @@ public class GameResultController {
         return l;
     }
 
-    // Latar baris: pemenang disorot emas; baris lain bergaris-bawah tipis.
     private void styleRowCell(Region cell, boolean winner, int row) {
         cell.getStyleClass().add(winner ? "gr-row-winner" : "gr-row");
         cell.setPadding(new Insets(12, 10, 12, 10));
     }
 
-    // ── Footer buttons ────────────────────────────────────────────────────
 
     private HBox buildFooter() {
         Label viewBoard = new Label("VIEW FINAL BOARD");
@@ -219,7 +205,6 @@ public class GameResultController {
         return footer;
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────
 
     private String formatDuration(int totalSeconds) {
         int h = totalSeconds / 3600;

@@ -64,70 +64,55 @@ public class GameController {
     private static final int    TIMER_WARN_SEC    = 20;
 
     private final GUIBridge  bridge;
-    private final BorderPane gamePane;   // the actual game layout
-    private final StackPane  root;       // wrapper that holds gamePane + dialog overlays
+    private final BorderPane gamePane;
+    private final StackPane  root;
 
-    // ── Board ────────────────────────────────────────────────────────────
     private BoardCanvas boardCanvas;
     private StackPane   boardArea;
     private Pane        robberGuideLayer;
     private Label       robberGuideBanner;
     private final List<ScaleTransition> robberGuidePulses = new java.util.ArrayList<>();
 
-    // ── Interaction state ────────────────────────────────────────────────
     private BuildMode    currentMode  = BuildMode.NONE;
     private Set<Integer> validIndices = Collections.emptySet();
     private Integer      hoveredIndex = null;
-    // Penanda saat mode papan sedang melayani pemainan kartu interaktif.
-    private boolean      knightCardActive   = false; // ROBBER mode untuk Kartu Penjaga
-    private boolean      roadBuildingActive = false; // PIPE mode untuk Kartu Pembangunan Jalan
+    private boolean      knightCardActive   = false;
+    private boolean      roadBuildingActive = false;
 
-    // ── Live-updatable field references ──────────────────────────────────
-    // Right panel
     private VBox              playerCardsBox;
     private VBox              logEntryBox;
 
-    // Bank status — jumlah resource tiap tipe yang tersisa di Bank
     private final Map<String, Label> bankCountLabels = new LinkedHashMap<>();
 
-    // Node-node sumber/tujuan animasi trade (posisi diukur saat trade berhasil).
-    private final Map<String, javafx.scene.Node> resourceCardNodes = new LinkedHashMap<>(); // kartu resource pemain (bottom bar)
-    private final Map<String, javafx.scene.Node> bankCellNodes      = new LinkedHashMap<>(); // sel resource bank (sidebar)
-    private final Map<String, javafx.scene.Node> playerCardNodes    = new HashMap<>();       // kartu ringkasan pemain (per nama)
+    private final Map<String, javafx.scene.Node> resourceCardNodes = new LinkedHashMap<>();
+    private final Map<String, javafx.scene.Node> bankCellNodes      = new LinkedHashMap<>();
+    private final Map<String, javafx.scene.Node> playerCardNodes    = new HashMap<>();
 
-    // Bottom bar — resource counts (keyed by resource type string)
     private final Map<String, Label> resourceCountLabels = new LinkedHashMap<>();
 
-    // Bottom bar — action area
     private Label  timerValLabel;
-    private HBox   rollDiceArea;   // shown during ROLL_DICE phase
-    private HBox   tradeBuildArea; // shown during TRADE_BUILD phase
+    private HBox   rollDiceArea;
+    private HBox   tradeBuildArea;
     private Label  btnPipe;
     private Label  btnPost;
     private Label  btnLab;
-    private Label  remPipe;            // sisa stok pipa yang masih bisa dibangun
-    private Label  remPost;            // sisa stok pos pantau
-    private Label  remLab;             // sisa stok laboratorium
-    private Label  btnEndTurn;        // shown selama permainan berjalan
-    private Label  btnBackToResults;  // menggantikan End Turn saat GAME_OVER (lihat papan akhir)
+    private Label  remPipe;
+    private Label  remPost;
+    private Label  remLab;
+    private Label  btnEndTurn;
+    private Label  btnBackToResults;
 
-    // ── Timer Timeline — berjalan di JavaFX thread, polling bridge ───────
     private Timeline timerTimeline;
 
-    // ── Hamburger menu (pojok kiri atas) ─────────────────────────────────
-    private VBox menuPanel;   // panel pilihan Save/Settings/Exit yang muncul saat hamburger diklik
+    private VBox menuPanel;
 
-    // ── Dice stepper values (1–6 each) ────────────────────────────────────
-    // Dipakai manual roll — disimpan sebagai field agar bisa dibaca saat ROLL ditekan
     private int dieVal1 = 1;
     private int dieVal2 = 1;
     private Label dieDisplay1;
     private Label dieDisplay2;
 
-    // ── Asset cache ──────────────────────────────────────────────────────
     private final Map<String, Image> cardImages = new HashMap<>();
 
-    // ── State cache ──────────────────────────────────────────────────────
     private GameStateDTO cachedState;
 
     public GameController(GUIBridge bridge) {
@@ -143,15 +128,14 @@ public class GameController {
         );
         loadCardImages();
         build();
-        refreshUI();   // sinkronkan state awal + aktifkan mode SETUP bila perlu
+        refreshUI();
         startTimerTimeline();
-        showPhaseDialogIfNeeded();  // restore discard/robber dialog if loaded mid-phase
-        processBotsIfNeeded();   // jika pemain aktif adalah bot, jalankan gilirannya otomatis
+        showPhaseDialogIfNeeded();
+        processBotsIfNeeded();
     }
 
     public StackPane getRoot() { return root; }
 
-    // ── Initial build ────────────────────────────────────────────────────
 
     private void build() {
         cachedState = bridge.getGameState();
@@ -161,15 +145,11 @@ public class GameController {
         root.getChildren().add(buildHamburgerMenu());
     }
 
-    // ── Hamburger menu ────────────────────────────────────────────────────
-    // Tombol hamburger di pojok kiri atas. Saat diklik memunculkan pilihan
-    // Save, Settings, dan Exit — menjaga panel bawah tetap ringkas.
 
     private VBox buildHamburgerMenu() {
         VBox container = new VBox(6);
         container.setAlignment(Pos.TOP_LEFT);
-        container.setPickOnBounds(false);   // area kosong tidak menghalangi klik papan
-        // Jangan biarkan StackPane meregangkan container selebar layar — biar pas isi.
+        container.setPickOnBounds(false);
         container.setMaxWidth(Region.USE_PREF_SIZE);
         container.setMaxHeight(Region.USE_PREF_SIZE);
         StackPane.setAlignment(container, Pos.TOP_LEFT);
@@ -180,7 +160,7 @@ public class GameController {
 
         menuPanel = new VBox(2);
         menuPanel.getStyleClass().add("gm-hamburger-menu");
-        menuPanel.setMaxWidth(Region.USE_PREF_SIZE);   // lebar mengikuti item terlebar saja
+        menuPanel.setMaxWidth(Region.USE_PREF_SIZE);
         menuPanel.setVisible(false);
         menuPanel.setManaged(false);
         menuPanel.getChildren().addAll(
@@ -198,7 +178,7 @@ public class GameController {
     private Label hamburgerMenuItem(String icon, String text, Runnable action) {
         Label item = new Label(icon + "  " + text);
         item.getStyleClass().add("gm-hamburger-item");
-        item.setMaxWidth(Double.MAX_VALUE);   // isi lebar panel (panel sendiri sudah ringkas)
+        item.setMaxWidth(Double.MAX_VALUE);
         item.setOnMouseClicked(e -> {
             setHamburgerMenuOpen(false);
             if (action != null) action.run();
@@ -212,9 +192,7 @@ public class GameController {
         menuPanel.setManaged(open);
     }
 
-    // ── State refresh — called after any action that changes game state ──
 
-    // Updates all dynamic parts of the UI without rebuilding the whole layout.
     private void refreshUI() {
         cachedState = bridge.getGameState();
         refreshPlayerCards(cachedState);
@@ -227,8 +205,6 @@ public class GameController {
         boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
     }
 
-    // Selama fase SETUP, masuk otomatis ke mode build yang tepat (Pos Pantau lalu Pipa)
-    // sehingga pemain cukup mengklik titik lalu jalur — tanpa menekan tombol mode dulu.
     private void maybeAutoSetupMode() {
         if (!"SETUP".equals(bridge.getTurnPhase())) return;
         if (bridge.isCurrentPlayerBot()) {
@@ -286,7 +262,6 @@ public class GameController {
         } else if ("ROAD_BUILDING".equals(mode)) {
             enterRoadBuildingMode();
         } else {
-            // Kartu non-interaktif sudah diterapkan di backend.
             refreshUI();
         }
     }
@@ -326,7 +301,6 @@ public class GameController {
         return valid;
     }
 
-    // ── Board area ────────────────────────────────────────────────────────
 
     private StackPane buildBoardArea(GameStateDTO state) {
         boardCanvas = new BoardCanvas();
@@ -350,12 +324,10 @@ public class GameController {
         return boardArea;
     }
 
-    // ── Mouse handling ────────────────────────────────────────────────────
 
     private void handleMouseMove(MouseEvent e) {
         if (currentMode == BuildMode.NONE || cachedState == null) return;
 
-        // Canvas is centered inside boardArea — compute offset to get canvas-local coords
         double offsetX = (boardArea.getWidth()  - BoardCanvas.canvasWidth())  / 2.0;
         double offsetY = (boardArea.getHeight() - BoardCanvas.canvasHeight()) / 2.0;
         double mx = e.getX() - offsetX;
@@ -380,7 +352,7 @@ public class GameController {
         if (currentMode == BuildMode.ROBBER) {
             TileRenderDTO tile = cachedState.tiles().get(idx);
             boolean knight = knightCardActive;
-            knightCardActive = false; // dimatikan sebelum exitBuildMode agar kartu tak dibatalkan
+            knightCardActive = false;
             if (knight) {
                 bridge.setKnightTargetTile(tile.coordX(), tile.coordY());
             } else {
@@ -388,15 +360,13 @@ public class GameController {
             }
             exitBuildMode();
             refreshUI();
-            // Lanjut pilih korban pencurian (resource tetap acak di backend).
-            // Nimon Ungu baru benar-benar berpindah di papan saat pencurian dikonfirmasi.
             SceneManager.getInstance().showStealCardDialog(this::refreshAfterDialogAction);
             return;
         }
         if (currentMode == BuildMode.PIPE && roadBuildingActive) {
             int chosen = bridge.addRoadBuildingPath(idx);
             if (chosen >= 2) {
-                roadBuildingActive = false; // selesai; jangan batalkan saat exitBuildMode
+                roadBuildingActive = false;
                 exitBuildMode();
                 refreshUI();
             } else {
@@ -415,7 +385,6 @@ public class GameController {
         }
         exitBuildMode();
         refreshUI();
-        // Setelah penempatan SETUP manusia, peserta SETUP berikutnya bisa jadi bot.
         processBotsIfNeeded();
     }
 
@@ -460,7 +429,7 @@ public class GameController {
         pause.setOnFinished(e -> {
             bridge.runBotSetupPlacement();
             refreshUI();
-            processBotsIfNeeded();   // peserta SETUP berikutnya, atau lanjut ke fase ROLL_DICE
+            processBotsIfNeeded();
         });
         pause.play();
     }
@@ -479,9 +448,9 @@ public class GameController {
                 if (timerTimeline != null) timerTimeline.stop();
                 SceneManager.getInstance().showGameResult();
             } else if (bridge.isCurrentPlayerBot()) {
-                scheduleBotTurn();          // pemain berikutnya juga bot — lanjutkan
+                scheduleBotTurn();
             } else {
-                handBackToHumanTurn();      // kembalikan kontrol ke pemain manusia
+                handBackToHumanTurn();
             }
         });
         pause.play();
@@ -497,7 +466,6 @@ public class GameController {
             .findFirst().orElse(null);
         if (humanDTO == null) return false;
 
-        // offered = apa yang bot berikan ke human; requested = apa yang bot minta dari human
         TradeOfferDTO incomingOffer = new TradeOfferDTO(
             offer.offered(), offer.requested(), offer.targetName());
 
@@ -506,24 +474,24 @@ public class GameController {
         TradeResponseController ctrl = new TradeResponseController(
             bridge,
             incomingOffer,
-            offer.botName(),                 // tampilkan nama bot di header
+            offer.botName(),
             humanDTO,
-            tradeState.activeResources(),    // resource bot → cap "I WANT INSTEAD" pada counter form
-            action -> {                      // onDone: ACCEPT atau REJECT
+            tradeState.activeResources(),
+            action -> {
                 root.getChildren().remove(trcOverlayRef[0]);
                 if ("ACCEPT".equals(action)) {
                     bridge.respondToBotTradeOffer(true);
-                    bridge.continueBotTurn();  // bot lanjut setelah accept
+                    bridge.continueBotTurn();
                 } else {
                     bridge.respondToBotTradeOffer(false);
-                    bridge.endTurn();          // akhiri giliran bot supaya tidak spam
+                    bridge.endTurn();
                 }
                 finishBotStepAfterDialog();
             },
-            counterBack -> {                 // onCounter: human mengajukan counter ke bot
+            counterBack -> {
                 root.getChildren().remove(trcOverlayRef[0]);
-                bridge.respondToBotTradeCounter(counterBack); // bot evaluasi & eksekusi jika accept
-                bridge.continueBotTurn();    // bot lanjut — bisa counter balik atau akhiri giliran
+                bridge.respondToBotTradeCounter(counterBack);
+                bridge.continueBotTurn();
                 finishBotStepAfterDialog();
             }
         );
@@ -569,7 +537,6 @@ public class GameController {
         return bestIdx;
     }
 
-    // Mengembalikan index tile valid (robber mode) yang mengandung titik (mx, my).
     private Integer findTileAt(double mx, double my) {
         List<TileRenderDTO> tiles = cachedState.tiles();
         for (Integer idx : validIndices) {
@@ -593,7 +560,6 @@ public class GameController {
         return bestIdx;
     }
 
-    // ── Build mode ────────────────────────────────────────────────────────
 
     private void enterOrToggleBuildMode(BuildMode mode) {
         if (currentMode == mode) { exitBuildMode(); return; }
@@ -700,7 +666,6 @@ public class GameController {
         robberGuideBanner = null;
     }
 
-    // ── Right panel ───────────────────────────────────────────────────────
 
     private VBox buildRightPanel(GameStateDTO state) {
         VBox panel = new VBox(0);
@@ -711,7 +676,6 @@ public class GameController {
         Label teamLabel = new Label("NIMON TEAM");
         teamLabel.getStyleClass().add("gm-section-title");
 
-        // Container whose children are replaced on refreshPlayerCards()
         playerCardsBox = new VBox(0);
         populatePlayerCards(state);
 
@@ -719,8 +683,6 @@ public class GameController {
         return panel;
     }
 
-    // ── Bank status ───────────────────────────────────────────────────────
-    // Jumlah resource tiap tipe yang tersisa di Bank — di bawah status pemain, di atas logbook.
 
     private VBox buildBankStatus(GameStateDTO state) {
         VBox box = new VBox(6);
@@ -796,7 +758,6 @@ public class GameController {
         VBox card = new VBox(5);
         card.setPadding(new Insets(10, 14, 10, 14));
         card.getStyleClass().add(player.isActive() ? "gm-player-card-active" : "gm-player-card");
-        // Active border uses player color — must stay inline (dynamic value)
         if (player.isActive()) {
             card.setStyle("-fx-border-color: " + player.color() + "; -fx-border-width: 0 0 0 3;");
         }
@@ -837,7 +798,6 @@ public class GameController {
         return l;
     }
 
-    // ── Logbook ───────────────────────────────────────────────────────────
 
     private VBox buildLogbook(GameStateDTO state) {
         VBox box = new VBox(0);
@@ -916,7 +876,6 @@ public class GameController {
         return "gm-log-entry-default";
     }
 
-    // ── Bottom bar ────────────────────────────────────────────────────────
 
     private HBox buildBottomBar(GameStateDTO state) {
         HBox bar = new HBox(0);
@@ -933,7 +892,6 @@ public class GameController {
         return bar;
     }
 
-    // ── Resource bar ──────────────────────────────────────────────────────
 
     private HBox buildResourceBar(ActivePlayerDTO active) {
         HBox bar = new HBox(6);
@@ -1007,30 +965,25 @@ public class GameController {
         }
     }
 
-    // ── Action area ───────────────────────────────────────────────────────
 
     private HBox buildActionArea(ActivePlayerDTO active) {
         HBox area = new HBox(10);
         area.setAlignment(Pos.CENTER_RIGHT);
         area.setPadding(new Insets(0, 20, 0, 0));
 
-        // Timer
         VBox timerBox = buildTimerBox(active.timerSeconds());
 
         Rectangle sep = new Rectangle(1, 40);
         sep.setFill(Color.rgb(26, 41, 64));
 
-        // Roll dice area — visible during ROLL_DICE phase
         rollDiceArea = buildRollDiceArea();
 
-        // Trade/build area — visible during TRADE_BUILD phase
         tradeBuildArea = buildTradeBuildArea();
 
-        // End Turn button
         btnEndTurn = new Label("END TURN");
         btnEndTurn.getStyleClass().add("gm-btn-end-turn");
         btnEndTurn.setOnMouseClicked(e -> attemptEndTurn());
-        
+
         btnBackToResults = new Label("◀ BACK TO RESULTS");
         btnBackToResults.getStyleClass().add("gm-btn-end-turn");
         btnBackToResults.setVisible(false);
@@ -1059,7 +1012,6 @@ public class GameController {
         }
         exitBuildMode();
         bridge.endTurn();
-        // Fade out then switch to turn transition screen
         javafx.animation.FadeTransition ft =
             new javafx.animation.FadeTransition(javafx.util.Duration.millis(280), root);
         ft.setFromValue(1.0);
@@ -1068,17 +1020,11 @@ public class GameController {
         ft.play();
     }
 
-    // ── Roll dice area ────────────────────────────────────────────────────
 
     private HBox buildRollDiceArea() {
-        // Layout:
-        // [ROLL DICE label]
-        // [stepper die1] [+] [stepper die2]   |   [ROLL btn]
-        //                                          [RANDOM btn]
         HBox box = new HBox(16);
         box.setAlignment(Pos.CENTER);
 
-        // ── Left: section label + steppers ──
         Label sectionLabel = new Label("ROLL DICE");
         sectionLabel.getStyleClass().add("gm-section-hint");
 
@@ -1107,11 +1053,9 @@ public class GameController {
         leftGroup.setAlignment(Pos.CENTER);
         leftGroup.getChildren().addAll(sectionLabel, stepperRow);
 
-        // ── Thin separator ──
         javafx.scene.shape.Rectangle div = new javafx.scene.shape.Rectangle(1, 44);
         div.setFill(javafx.scene.paint.Color.rgb(26, 41, 64));
 
-        // ── Right: ROLL + RANDOM stacked ──
         Label btnRoll = new Label("▶  ROLL");
         btnRoll.getStyleClass().add("gm-btn-roll");
         btnRoll.setOnMouseClicked(e -> {
@@ -1141,7 +1085,6 @@ public class GameController {
         return box;
     }
 
-    // Builds the ◀ decrement stepper for die index (1 or 2)
     private Label buildStepper(int dieIndex) {
         Label btn = new Label("◀");
         btn.getStyleClass().add("gm-dice-stepper");
@@ -1157,7 +1100,6 @@ public class GameController {
         return btn;
     }
 
-    // Builds the ▶ increment stepper for die index (1 or 2)
     private Label buildStepperRight(int dieIndex) {
         Label btn = new Label("▶");
         btn.getStyleClass().add("gm-dice-stepper");
@@ -1179,13 +1121,11 @@ public class GameController {
         return l;
     }
 
-    // ── Trade/Build area ──────────────────────────────────────────────────
 
     private HBox buildTradeBuildArea() {
         HBox box = new HBox(14);
         box.setAlignment(Pos.CENTER);
 
-        // Build buttons group
         Label buildLabel = new Label("BUILD");
         buildLabel.getStyleClass().add("gm-section-hint");
 
@@ -1196,12 +1136,10 @@ public class GameController {
         applyBuildBtnStyle(btnPost, false);
         applyBuildBtnStyle(btnLab,  false);
 
-        // Label sisa stok di bawah tiap tombol bangun (tombol jadi memanjang ke bawah).
         remPipe = makeBuildRemainingLabel();
         remPost = makeBuildRemainingLabel();
         remLab  = makeBuildRemainingLabel();
 
-        // Tombol beli Kartu Temuan — diletakkan sebaris dengan tombol bangunan.
         Label btnBuyCard = new Label("🃏 Card");
         btnBuyCard.getStyleClass().add("gm-btn-build");
         btnBuyCard.setOnMouseClicked(e -> buyExperimentCardShortcut());
@@ -1221,12 +1159,9 @@ public class GameController {
         Rectangle divider = new Rectangle(1, 40);
         divider.setFill(Color.rgb(26, 41, 64));
 
-        // Icon action buttons
         HBox iconBtns = new HBox(8);
         iconBtns.setAlignment(Pos.CENTER);
 
-        // Save, Settings, dan Exit dipindahkan ke menu hamburger di pojok kiri atas
-        // agar panel bawah tidak terlalu penuh.
         iconBtns.getChildren().addAll(
             iconButton("⇄",  "Trade", () -> {
                 if ("TRADE_BUILD".equals(bridge.getTurnPhase())) openTradeDialog();
@@ -1263,28 +1198,24 @@ public class GameController {
         Label btn = new Label(text);
         btn.setOnMouseClicked(e -> {
             String phase = bridge.getTurnPhase();
-            // Build aktif saat fase TRADE_BUILD, juga saat SETUP (penempatan awal interaktif).
             if (!"TRADE_BUILD".equals(phase) && !"SETUP".equals(phase)) return;
             enterOrToggleBuildMode(mode);
         });
         return btn;
     }
 
-    // Label kecil sisa stok bangunan yang ditempel di bawah tombol bangun.
     private Label makeBuildRemainingLabel() {
         Label l = new Label("—");
         l.getStyleClass().add("gm-build-remaining");
         return l;
     }
 
-    // Susun tombol bangun di atas label sisa stok-nya, sehingga tombol memanjang ke bawah.
     private VBox buildBtnColumn(Label btn, Label remaining) {
         VBox col = new VBox(2, btn, remaining);
         col.setAlignment(Pos.TOP_CENTER);
         return col;
     }
 
-    // Perbarui angka sisa stok bangunan pemain aktif di bawah masing-masing tombol.
     private void refreshBuildRemaining(ActivePlayerDTO active) {
         if (remPipe == null || active == null) return;
         remPipe.setText("Sisa: " + active.pipesRemaining());
@@ -1292,7 +1223,6 @@ public class GameController {
         remLab.setText("Sisa: " + active.labsRemaining());
     }
 
-    // action boleh null untuk tombol yang belum punya aksi.
     private VBox iconButton(String icon, String tooltip, Runnable action) {
         VBox btn = new VBox(2);
         btn.setAlignment(Pos.CENTER);
@@ -1312,7 +1242,6 @@ public class GameController {
         new SettingsPluginsDialogController(bridge).show(SceneManager.getInstance().getStage());
     }
 
-    // Beli Kartu Temuan langsung dari panel bawah (biaya 1 Pisang, 1 Bijih, 1 Gandum).
     private void buyExperimentCardShortcut() {
         if (!"TRADE_BUILD".equals(bridge.getTurnPhase())) return;
         try {
@@ -1324,8 +1253,6 @@ public class GameController {
         }
     }
 
-    // ── Cost reference ────────────────────────────────────────────────────
-    // Menampilkan gambar referensi biaya (asset cost_reference.png) sebagai overlay modal.
 
     private void showCostReference() {
         var url = getClass().getResource("/assets/images/cost_reference.png");
@@ -1354,7 +1281,6 @@ public class GameController {
 
         Runnable dismiss = () -> root.getChildren().remove(backdrop);
         close.setOnMouseClicked(e -> dismiss.run());
-        // Klik area gelap di luar kartu menutup overlay; klik kartu tidak.
         backdrop.setOnMouseClicked(e -> { if (e.getTarget() == backdrop) dismiss.run(); });
 
         backdrop.getChildren().add(card);
@@ -1372,14 +1298,11 @@ public class GameController {
             int given    = result.given().getOrDefault(key, 0);
             Point2D playerPt = centerInRoot(resourceCardNodes.get(key));
             Point2D otherPt  = tradePartnerPoint(result, key);
-            // Diterima: lawan/bank → deck pemain.
             flyCards(key, received, otherPt, playerPt);
-            // Diberikan: deck pemain → lawan/bank.
             flyCards(key, given, playerPt, otherPt);
         }
     }
 
-    // Titik sumber/tujuan di sisi lawan transaksi: bank (maritime) atau kartu pemain lawan.
     private Point2D tradePartnerPoint(TradeResultDTO result, String key) {
         if (result.maritime()) {
             return centerInRoot(bankCellNodes.get(key));
@@ -1388,7 +1311,6 @@ public class GameController {
         return p != null ? p : centerInRoot(bankCellNodes.get(key));
     }
 
-    // Pusat sebuah node dalam koordinat lokal `root`. null bila node tidak ada/belum tampil.
     private Point2D centerInRoot(javafx.scene.Node node) {
         if (node == null || node.getScene() == null) return null;
         Bounds b = node.localToScene(node.getBoundsInLocal());
@@ -1470,10 +1392,10 @@ public class GameController {
         if (selectedFile == null) {
             return null;
         }
-        
+
         return withJsonExtension(selectedFile);
     }
-    
+
     private String saveCurrentGameTo(File saveFile) {
         return bridge.saveCurrentGame(saveFile.getAbsolutePath());
     }
@@ -1593,13 +1515,10 @@ public class GameController {
         pause.play();
     }
 
-    // ── Phase visibility switch ───────────────────────────────────────────
 
-    // Shows rollDiceArea or tradeBuildArea depending on current phase.
     private void refreshPhaseArea(String phase) {
         boolean bot = bridge.isCurrentPlayerBot();
         boolean isRollPhase = "ROLL_DICE".equals(phase) && !bot;
-        // Build area juga tampil saat SETUP agar pemain bisa menempatkan Pos Pantau & Pipa awal.
         boolean isBuildPhase = ("TRADE_BUILD".equals(phase) || "SETUP".equals(phase)) && !bot;
         rollDiceArea.setVisible(isRollPhase);
         rollDiceArea.setManaged(isRollPhase);
@@ -1617,7 +1536,6 @@ public class GameController {
         }
     }
 
-    // ── Build button styles ───────────────────────────────────────────────
 
     private void updateBuildButtonStyles() {
         applyBuildBtnStyle(btnPipe, currentMode == BuildMode.PIPE);
@@ -1630,7 +1548,6 @@ public class GameController {
         btn.getStyleClass().setAll(active ? "gm-btn-build-active" : "gm-btn-build");
     }
 
-    // ── Timer ─────────────────────────────────────────────────────────────
 
     private VBox buildTimerBox(int initialSeconds) {
         timerValLabel = new Label(formatTimer(initialSeconds));
@@ -1644,15 +1561,12 @@ public class GameController {
         return box;
     }
 
-    // Timeline polls bridge every second and updates timer label on JavaFX thread.
-    // Turns red when ≤ TIMER_WARN_SEC to signal urgency.
     private void startTimerTimeline() {
         timerTimeline = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
             int remaining = bridge.getRemainingTimerSeconds();
             timerValLabel.setText(formatTimer(remaining));
             boolean warn = remaining <= TIMER_WARN_SEC && remaining > 0;
             timerValLabel.getStyleClass().setAll(warn ? "gm-timer-value-warn" : "gm-timer-value");
-            // Timer habis saat giliran build → akhiri giliran & tampilkan Transisi Turn.
             if (remaining <= 0 && "TRADE_BUILD".equals(bridge.getTurnPhase())) {
                 onTimerExpired();
             }
@@ -1673,22 +1587,18 @@ public class GameController {
         ft.play();
     }
 
-    // ── Dice popup — shown briefly on board after a roll ────────────────────
 
-    // Draws a single die face (1-6 pips) onto a Canvas and returns it.
     private javafx.scene.canvas.Canvas drawDieFace(int value) {
         double S = 56;
         javafx.scene.canvas.Canvas c = new javafx.scene.canvas.Canvas(S, S);
         var gc = c.getGraphicsContext2D();
 
-        // Background
         gc.setFill(javafx.scene.paint.Color.rgb(240, 235, 215));
         gc.fillRoundRect(0, 0, S, S, 10, 10);
         gc.setStroke(javafx.scene.paint.Color.rgb(180, 160, 100, 0.7));
         gc.setLineWidth(1.5);
         gc.strokeRoundRect(0, 0, S, S, 10, 10);
 
-        // Pip positions for each face value
         double[][] pips = switch (value) {
             case 1 -> new double[][]{{S/2, S/2}};
             case 2 -> new double[][]{{S*0.3, S*0.3}, {S*0.7, S*0.7}};
@@ -1706,7 +1616,6 @@ public class GameController {
         return c;
     }
 
-    // Shows a brief dice popup on top of the board then fades out automatically.
     private void showDicePopup(int d1, int d2) {
         showDicePopup(d1, d2, null);
     }
@@ -1767,7 +1676,6 @@ public class GameController {
         scaleIn.setToY(1);
         scaleIn.play();
 
-        // Auto-dismiss after 1.8s with fade-out
         javafx.animation.PauseTransition pause =
             new javafx.animation.PauseTransition(javafx.util.Duration.millis(1200));
         pause.setOnFinished(ev -> {
@@ -1788,7 +1696,6 @@ public class GameController {
         return String.format("%02d:%02d", seconds / 60, seconds % 60);
     }
 
-    // ── Asset loading ─────────────────────────────────────────────────────
 
     private void loadCardImages() {
         String[] types = {"wood", "brick", "wheat", "iron", "banana"};

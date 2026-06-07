@@ -19,10 +19,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
-// Menggunakan Canvas daripada banyak Node JavaFX
-// untuk mengurangi lag saat render board dengan puluhan intersection dan path.
-// Semua drawing dilakukan ulang setiap kali redraw() dipanggil.
-// Canvas hanya tahu cara menggambar — semua state interaksi dipegang GameController.
 public class BoardCanvas extends Canvas {
 
     private static final double HEX_SIZE = 46.0;
@@ -31,7 +27,6 @@ public class BoardCanvas extends Canvas {
     private static final double CENTER_X = CANVAS_W / 2.0;
     private static final double CENTER_Y = CANVAS_H / 2.0 + 10;
 
-    // Fallback warna terrain — dipakai jika gambar tidak tersedia
     private static final Color COLOR_FOREST   = Color.rgb(34,  139, 74);
     private static final Color COLOR_HILL     = Color.rgb(196, 120, 54);
     private static final Color COLOR_FARM     = Color.rgb(224, 195, 60);
@@ -41,7 +36,6 @@ public class BoardCanvas extends Canvas {
     private static final Color COLOR_SEA      = Color.rgb(30,  90,  160);
 
     private static final Color COLOR_TOKEN_NORMAL = Color.rgb(245, 235, 210);
-    // Token 6 dan 8 berwarna merah sesuai spesifikasi
     private static final Color COLOR_TOKEN_HOT   = Color.rgb(220, 60,  50);
     private static final Color COLOR_TOKEN_BG    = Color.rgb(245, 235, 210, 0.92);
 
@@ -49,23 +43,18 @@ public class BoardCanvas extends Canvas {
     private static final Color COLOR_INTERSECTION = Color.rgb(255, 255, 255, 0.18);
     private static final Color COLOR_ROBBER       = Color.rgb(80,  30,  120);
 
-    // Highlight — valid placement glow
     private static final Color COLOR_VALID        = Color.rgb(80, 220, 120, 0.55);
     private static final Color COLOR_VALID_HOVER  = Color.rgb(80, 220, 120, 1.0);
     private static final Color COLOR_ROBBER_VALID = Color.rgb(255, 222, 48, 0.28);
     private static final Color COLOR_ROBBER_HOVER = Color.rgb(255, 222, 48, 0.58);
 
-    // Cache gambar terrain — dimuat sekali, fallback null jika tidak ada file
     private final Map<String, Image> terrainImages  = new HashMap<>();
-    // Cache gambar bangunan per warna
     private final Map<String, Image> buildingImages = new HashMap<>();
-    // Cache gambar pelabuhan per tipe: ANY, WOOD, BRICK, WHEAT, IRON, BANANA
     private final Map<String, Image> harborImages   = new HashMap<>();
     private Image robberImage = null;
 
     private final HexLayout layout;
 
-    // State render saat ini — diset oleh redraw()
     private GameStateDTO state;
     private BuildMode    buildMode    = BuildMode.NONE;
     private Set<Integer> validIndices = Collections.emptySet();
@@ -77,7 +66,6 @@ public class BoardCanvas extends Canvas {
         loadImages();
     }
 
-    // Memuat semua gambar dari resources. Tidak crash jika file tidak ada.
     private void loadImages() {
         loadTerrainImage("FOREST",   "/assets/images/terrain_forest.png");
         loadTerrainImage("HILL",     "/assets/images/terrain_hill.png");
@@ -86,7 +74,6 @@ public class BoardCanvas extends Canvas {
         loadTerrainImage("BANANA",   "/assets/images/terrain_banana.png");
         loadTerrainImage("DESERT",   "/assets/images/terrain_desert.png");
 
-        // Bangunan per warna: green, red, blue, yellow
         String[] colors = {"green", "red", "blue", "yellow"};
         for (String c : colors) {
             buildingImages.put("post_"  + c, loadImage("/assets/images/building_watchpost_" + c + ".png"));
@@ -107,7 +94,6 @@ public class BoardCanvas extends Canvas {
         if (img != null) terrainImages.put(key, img);
     }
 
-    // Mengembalikan Image atau null jika resource tidak ditemukan.
     private Image loadImage(String path) {
         try {
             var url = getClass().getResource(path);
@@ -118,12 +104,10 @@ public class BoardCanvas extends Canvas {
         }
     }
 
-    // Dipanggil GameController saat tidak ada build mode aktif (normal view).
     public void redraw(GameStateDTO newState) {
         redraw(newState, BuildMode.NONE, Collections.emptySet(), null);
     }
 
-    // Dipanggil GameController setiap kali mode, hover, atau state berubah.
     public void redraw(GameStateDTO newState, BuildMode mode,
                        Set<Integer> validIdx, Integer hoveredIdx) {
         this.state        = newState;
@@ -145,14 +129,12 @@ public class BoardCanvas extends Canvas {
         drawHarbors(gc);
     }
 
-    // ── Sea background ───────────────────────────────────────────────────
 
     private void drawSeaBackground(GraphicsContext gc) {
         gc.setFill(COLOR_SEA);
         gc.fillRoundRect(0, 0, CANVAS_W, CANVAS_H, 24, 24);
     }
 
-    // ── Tiles ────────────────────────────────────────────────────────────
 
     private void drawTiles(GraphicsContext gc) {
         var tiles = state.tiles();
@@ -166,7 +148,6 @@ public class BoardCanvas extends Canvas {
 
         Image img = terrainImages.get(tile.terrain());
         if (img != null) {
-            // Clip ke hex lalu gambar texture
             gc.save();
             gc.beginPath();
             gc.moveTo(xs[0], ys[0]);
@@ -174,7 +155,6 @@ public class BoardCanvas extends Canvas {
             gc.closePath();
             gc.clip();
 
-            // Hitung bounding box hex untuk fit gambar
             double minX = xs[0], maxX = xs[0], minY = ys[0], maxY = ys[0];
             for (int i = 1; i < 6; i++) {
                 if (xs[i] < minX) minX = xs[i];
@@ -185,12 +165,10 @@ public class BoardCanvas extends Canvas {
             gc.drawImage(img, minX, minY, maxX - minX, maxY - minY);
             gc.restore();
         } else {
-            // Fallback: warna solid
             gc.setFill(terrainColor(tile.terrain()));
             gc.fillPolygon(xs, ys, 6);
         }
 
-        // Border hex
         gc.setStroke(Color.rgb(0, 0, 0, 0.30));
         gc.setLineWidth(1.2);
         gc.strokePolygon(xs, ys, 6);
@@ -257,7 +235,6 @@ public class BoardCanvas extends Canvas {
             double size = 28;
             gc.drawImage(robberImage, px - size / 2, py - size / 2, size, size);
         } else {
-            // Fallback: bentuk ungu dengan label "R"
             double r = 14;
             gc.setFill(COLOR_ROBBER);
             gc.fillOval(px - r, py - r * 1.4, r * 2, r * 2.4);
@@ -268,7 +245,6 @@ public class BoardCanvas extends Canvas {
         }
     }
 
-    // ── Paths ────────────────────────────────────────────────────────────
 
     private void drawPaths(GraphicsContext gc) {
         for (PathRenderDTO path : state.paths()) drawPath(gc, path);
@@ -280,7 +256,6 @@ public class BoardCanvas extends Canvas {
         boolean isHovered   = isValid && hoveredIndex != null && hoveredIndex == path.index();
 
         if (path.ownerColor() != null) {
-            // Pipa milik pemain — tebal dan berwarna
             gc.setStroke(Color.web(path.ownerColor()));
             gc.setLineWidth(5.0);
             gc.setLineDashes(0);
@@ -302,7 +277,6 @@ public class BoardCanvas extends Canvas {
         gc.setLineDashes(0);
     }
 
-    // ── Intersections ────────────────────────────────────────────────────
 
     private void drawIntersections(GraphicsContext gc) {
         for (IntersectionRenderDTO inter : state.intersections()) drawIntersection(gc, inter);
@@ -344,7 +318,6 @@ public class BoardCanvas extends Canvas {
         boolean isLab = "LABORATORIUM".equals(inter.buildingType());
         double size = isLab ? 24 : 20;
 
-        // Tentukan kunci warna untuk lookup gambar
         String colorKey = colorNameFromHex(inter.ownerColor());
         String imgKey   = (isLab ? "lab_" : "post_") + colorKey;
         Image img = buildingImages.get(imgKey);
@@ -352,7 +325,6 @@ public class BoardCanvas extends Canvas {
         if (img != null) {
             gc.drawImage(img, px - size / 2, py - size / 2, size, size);
         } else {
-            // Fallback: bentuk berwarna
             Color ownerCol = Color.web(inter.ownerColor());
             gc.setFill(ownerCol);
             double r = isLab ? 11 : 8;
@@ -370,10 +342,6 @@ public class BoardCanvas extends Canvas {
         }
     }
 
-    // Memetakan warna hex ke nama file gambar bangunan.
-    // Diperluas sesuai warna pemain yang dipakai di game.
-    // Maps ownerColor hex (assigned by LobbyController.COLOR_HEX) to building image filename suffix.
-    // Must stay in sync with LobbyController.COLOR_HEX = {"#E84C2A","#2A7FE8","#E8C42A","#2AE87F"}.
     private String colorNameFromHex(String hexColor) {
         if (hexColor == null) return "green";
         return switch (hexColor.toLowerCase()) {
@@ -385,7 +353,6 @@ public class BoardCanvas extends Canvas {
         };
     }
 
-    // ── Harbors ──────────────────────────────────────────────────────────
 
     private void drawHarbors(GraphicsContext gc) {
         for (HarborRenderDTO harbor : state.harbors()) drawHarbor(gc, harbor);
@@ -399,10 +366,7 @@ public class BoardCanvas extends Canvas {
 
         drawHarborConnections(gc, harbor, px, py);
 
-        // Derive image key and display rate from HarborType enum name.
-        // e.g. "WOOD_2_1" → key="WOOD", rate="2:1"
-        //      "GENERIC_3_1" → key="ANY", rate="3:1"
-        String label    = harbor.label();          // e.g. "WOOD_2_1"
+        String label    = harbor.label();
         String imgKey   = harborImageKey(label);
         String rateText = label.contains("3_1") ? "3:1" : "2:1";
 
@@ -410,12 +374,10 @@ public class BoardCanvas extends Canvas {
         if (img != null) {
             gc.drawImage(img, px - half, py - half - 6, size, size);
         } else {
-            // Fallback: plain dark circle
             gc.setFill(Color.rgb(15, 40, 80, 0.85));
             gc.fillOval(px - half, py - half - 6, size, size);
         }
 
-        // Rate pill centered just below the icon
         double pillW = rateText.length() * 6.0 + 8;
         double pillH = 14;
         double pillX = px - pillW / 2.0;
@@ -430,7 +392,6 @@ public class BoardCanvas extends Canvas {
         gc.fillText(rateText, px, pillY + pillH - 3);
     }
 
-    // Maps HarborType enum name → harbor image cache key.
     private void drawHarborConnections(GraphicsContext gc, HarborRenderDTO harbor, double harborX, double harborY) {
         if (harbor.accessPoints() == null || harbor.accessPoints().isEmpty()) return;
 
@@ -463,11 +424,10 @@ public class BoardCanvas extends Canvas {
             case "WHEAT_2_1"   -> "WHEAT";
             case "ORE_2_1"     -> "IRON";
             case "BANANA_2_1"  -> "BANANA";
-            default            -> "ANY";   // GENERIC_3_1
+            default            -> "ANY";
         };
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────
 
     private Color terrainColor(String terrain) {
         return switch (terrain) {

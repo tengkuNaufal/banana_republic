@@ -32,7 +32,6 @@ public class LobbyController {
     private final GUIBridge bridge;
     private final StackPane root;
 
-    // ── Mutable UI state ──────────────────────────────────────────────────
     private int playerCount = 3;
     private final TextField[]  nameFields    = new TextField[4];
     private final int[]        selectedColor = new int[]{ 0, 1, 2, 3 };
@@ -40,27 +39,22 @@ public class LobbyController {
     private final VBox[]       playerRows    = new VBox[4];
     private VBox               playerSlotsBox;
 
-    // Plugin paths (null = not loaded)
     private String mapPluginPath = null;
     private String botPluginPath = null;
     private File lastPluginDirectory = null;
 
-    // Bot toggle state per player slot
     private final boolean[] isBot = new boolean[4];
 
-    // Loaded bot strategies and their UI selectors
     private List<PlayerStrategy> loadedStrategies = new ArrayList<>();
     private List<String>         strategyNames    = new ArrayList<>();
     @SuppressWarnings("unchecked")
     private final ComboBox<String>[] strategyBoxes = new ComboBox[4];
 
-    // Plugin status labels (updated after browse)
     private Label mapStatusLabel;
     private Label botStatusLabel;
     private VBox  mapSlot;
     private VBox  botSlot;
 
-    // Start button — disabled until validation passes
     private Button btnStart;
 
     public LobbyController(GUIBridge bridge) {
@@ -83,7 +77,6 @@ public class LobbyController {
 
     public StackPane getRoot() { return root; }
 
-    // ── Background ────────────────────────────────────────────────────────
 
     private void buildBackground() {
         Pane dotGrid = new Pane();
@@ -98,7 +91,6 @@ public class LobbyController {
         }
         root.getChildren().add(dotGrid);
 
-        // Radial vignette
         Rectangle vig = new Rectangle(1100, 700);
         vig.setStyle(
             "-fx-fill: radial-gradient(center 50% 50%, radius 72%, " +
@@ -107,7 +99,6 @@ public class LobbyController {
         root.getChildren().add(vig);
     }
 
-    // ── HUD corners ───────────────────────────────────────────────────────
 
     private void buildHudCorners() {
         Region tl = new Region();
@@ -123,7 +114,6 @@ public class LobbyController {
         root.getChildren().addAll(tl, br);
     }
 
-    // ── Screen title ──────────────────────────────────────────────────────
 
     private void buildScreenTitle() {
         Label title = new Label("G A M E  S E T U P");
@@ -133,7 +123,6 @@ public class LobbyController {
         root.getChildren().add(title);
     }
 
-    // ── Main content ──────────────────────────────────────────────────────
 
     private void buildContent(LobbyStateDTO state) {
         VBox outerWrapper = new VBox();
@@ -156,7 +145,6 @@ public class LobbyController {
         root.getChildren().add(outerWrapper);
     }
 
-    // ── Session panel (left) ──────────────────────────────────────────────
 
     private VBox buildSessionPanel(LobbyStateDTO state) {
         VBox panel = new VBox(0);
@@ -166,7 +154,6 @@ public class LobbyController {
         Label sectionTitle = new Label("SESSION SETUP");
         sectionTitle.getStyleClass().add("lb-section-title");
 
-        // Player count
         Label countLabel = new Label("NUMBER OF PLAYERS");
         countLabel.getStyleClass().add("lb-field-label");
         VBox.setMargin(countLabel, new Insets(22, 0, 7, 0));
@@ -182,7 +169,6 @@ public class LobbyController {
             validate();
         });
 
-        // Player rows
         Label nameLabel = new Label("PLAYERS NAME");
         nameLabel.getStyleClass().add("lb-field-label");
         VBox.setMargin(nameLabel, new Insets(20, 0, 9, 0));
@@ -196,7 +182,6 @@ public class LobbyController {
         return panel;
     }
 
-    // ── Player rows ───────────────────────────────────────────────────────
 
     private void buildAllPlayerRows(LobbyStateDTO state) {
         for (int i = 0; i < 4; i++) {
@@ -278,7 +263,6 @@ public class LobbyController {
         }
     }
 
-    // ── Color selection ───────────────────────────────────────────────────
 
     private void onColorSelected(int playerIndex, int colorIndex) {
         for (int i = 0; i < playerCount; i++) {
@@ -316,7 +300,6 @@ public class LobbyController {
         }
     }
 
-    // ── Divider ───────────────────────────────────────────────────────────
 
     private Region buildDivider() {
         Region div = new Region();
@@ -326,7 +309,6 @@ public class LobbyController {
         return div;
     }
 
-    // ── Plugin panel (right) ──────────────────────────────────────────────
 
     private VBox buildPluginPanel(LobbyStateDTO state) {
         VBox panel = new VBox(0);
@@ -336,7 +318,6 @@ public class LobbyController {
         Label sectionTitle = new Label("PLUGIN MATRIX");
         sectionTitle.getStyleClass().add("lb-section-title");
 
-        // Map plugin
         Label envLabel = new Label("ENVIRONMENT DATA");
         envLabel.getStyleClass().add("lb-field-label");
         VBox.setMargin(envLabel, new Insets(22, 0, 8, 0));
@@ -345,7 +326,6 @@ public class LobbyController {
         mapStatusLabel.getStyleClass().add("lb-plugin-status");
         mapSlot = buildPluginSlot("Load Map Plugin (.jar)", mapStatusLabel, this::onLoadMapPlugin);
 
-        // Bot plugin
         Label botLabel = new Label("AUTOMATON INTELLIGENCE");
         botLabel.getStyleClass().add("lb-field-label");
         VBox.setMargin(botLabel, new Insets(18, 0, 8, 0));
@@ -354,7 +334,6 @@ public class LobbyController {
         botStatusLabel.getStyleClass().add("lb-plugin-status");
         botSlot = buildPluginSlot("Load Bot Plugin (.jar)", botStatusLabel, this::onLoadBotPlugin);
 
-        // Start button
         btnStart = new Button("START GAME");
         btnStart.getStyleClass().add("lb-btn-start");
         btnStart.setPrefWidth(240);
@@ -391,7 +370,6 @@ public class LobbyController {
         return slot;
     }
 
-    // ── Plugin loading ────────────────────────────────────────────────────
 
     private void onLoadMapPlugin() {
         File f = openJarChooser("Load Map Generator Plugin");
@@ -466,7 +444,6 @@ public class LobbyController {
         return null;
     }
 
-    // ── Validation ────────────────────────────────────────────────────────
 
     private void validate() {
         for (int i = 0; i < playerCount; i++) {
@@ -479,7 +456,6 @@ public class LobbyController {
         btnStart.setDisable(false);
     }
 
-    // ── Back button ───────────────────────────────────────────────────────
 
     private void buildBackButton() {
         Button btnBack = new Button("← BACK");
@@ -492,10 +468,8 @@ public class LobbyController {
         root.getChildren().add(btnBack);
     }
 
-    // ── Start Game ────────────────────────────────────────────────────────
 
     private void onStartGame() {
-        // Re-validate and highlight empty fields
         boolean valid = true;
         for (int i = 0; i < playerCount; i++) {
             if (nameFields[i].getText().trim().isEmpty()) {
