@@ -21,10 +21,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Consumer;
 
-// Dialog respons trade untuk pemain non-aktif.
-// Overlay ini dikunci (tidak bisa ditutup sembarangan) — pemain harus Accept, Reject, atau Counter.
-// Jika Counter dipilih, controller memanggil onCounter dengan offer baru,
-// lalu TradeController menampilkan "pass device back" ke pemain aktif.
 public class TradeResponseController {
 
     private static final String[] RES_KEYS   = {"WOOD", "BRICK", "WHEAT", "IRON", "BANANA"};
@@ -32,21 +28,18 @@ public class TradeResponseController {
 
     private final GUIBridge               bridge;
     private final TradeOfferDTO           incomingOffer;
-    private final String                  senderName;   // nama pengirim offer (null = unknown)
+    private final String                  senderName;
     private final TradePlayerDTO          targetPlayer;
-    // Inventory of the active player — used to cap "I WANT INSTEAD" per resource correctly.
     private final Map<String, Integer>    activeResources;
     private final Consumer<String>        onDone;
     private final Consumer<TradeOfferDTO> onCounter;
 
     private final StackPane overlay;
 
-    // Counter-offer stepper state
     private final Map<String, Integer> counterOffer   = new LinkedHashMap<>();
     private final Map<String, Integer> counterRequest = new LinkedHashMap<>();
     private boolean isCounterMode = false;
 
-    // Live refs for counter mode — needed to apply blocked style without rebuilding
     private VBox  counterSection;
     private Label btnCounter;
     private final Map<String, VBox>      giveCardRefs    = new LinkedHashMap<>();
@@ -92,7 +85,6 @@ public class TradeResponseController {
             getClass().getResource("/css/theme.css").toExternalForm(),
             getClass().getResource("/css/trade.css").toExternalForm()
         );
-        // Locked — clicking the backdrop does nothing
         overlay.setStyle("-fx-background-color: rgba(0,0,0,0.72);");
         overlay.getChildren().add(buildCard());
 
@@ -104,7 +96,6 @@ public class TradeResponseController {
 
     public StackPane getOverlay() { return overlay; }
 
-    // ── Card ──────────────────────────────────────────────────────────────
 
     private VBox buildCard() {
         VBox card = new VBox(0);
@@ -112,7 +103,6 @@ public class TradeResponseController {
         card.setPrefWidth(600);
         card.setMaxWidth(600);
 
-        // Bagian yang bisa di-scroll: header + offer + counter form
         VBox scrollBody = new VBox(0);
         scrollBody.setStyle("-fx-background-color: transparent;");
         scrollBody.getChildren().addAll(
@@ -131,12 +121,10 @@ public class TradeResponseController {
         scroll.setMaxHeight(520);
         VBox.setVgrow(scroll, Priority.ALWAYS);
 
-        // Footer selalu terlihat di bawah, di luar scroll
         card.getChildren().addAll(scroll, buildSeparator(), buildFooter());
         return card;
     }
 
-    // ── Header: who sent the offer ────────────────────────────────────────
 
     private HBox buildHeader() {
         Label title = new Label("Incoming Trade Offer");
@@ -146,14 +134,12 @@ public class TradeResponseController {
         titleCol.setAlignment(Pos.CENTER_LEFT);
         titleCol.getChildren().add(title);
 
-        // Tampilkan nama pengirim jika tersedia (misalnya, nama bot)
         if (senderName != null && !senderName.isBlank()) {
             Label fromLbl = new Label("Offer from: " + senderName);
             fromLbl.setStyle("-fx-font-family: 'Exo2'; -fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: #E8C42A;");
             titleCol.getChildren().add(fromLbl);
         }
 
-        // Responder identity badge
         Circle dot = new Circle(6);
         dot.setFill(Color.web(targetPlayer.color()));
         Label responderLbl = new Label("Responding as: " + targetPlayer.name());
@@ -175,7 +161,6 @@ public class TradeResponseController {
         return header;
     }
 
-    // ── Offer summary: what the active player wants to give and receive ───
 
     private VBox buildOfferSummary() {
         VBox section = new VBox(12);
@@ -240,13 +225,11 @@ public class TradeResponseController {
         return row;
     }
 
-    // ── Counter section — hidden until COUNTER is toggled ─────────────────
 
     private VBox buildCounterSection() {
         counterSection = new VBox(0);
         counterSection.setVisible(false);
         counterSection.setManaged(false);
-        // Populated when counter mode is activated
         return counterSection;
     }
 
@@ -259,7 +242,6 @@ public class TradeResponseController {
     }
 
     private VBox buildCounterForm() {
-        // Clear stale refs
         giveCardRefs.clear(); wantCardRefs.clear();
         givePlusRefs.clear(); wantPlusRefs.clear();
         giveConflictRefs.clear(); wantConflictRefs.clear();
@@ -272,21 +254,16 @@ public class TradeResponseController {
 
         Label iGiveLabel = new Label("I WILL GIVE");
         iGiveLabel.getStyleClass().add("td-section-label");
-        // true = this is the "give" row (uses target player inventory as max)
         HBox iGiveRow = buildCounterCardRow(counterOffer, targetPlayer.resources(), true);
 
         Label iWantLabel = new Label("I WANT INSTEAD");
         iWantLabel.getStyleClass().add("td-section-label");
-        // false = this is the "want" row (uses active player inventory as max)
         HBox iWantRow = buildCounterCardRow(counterRequest, activeResources, false);
 
         form.getChildren().addAll(title, iGiveLabel, iGiveRow, iWantLabel, iWantRow);
         return form;
     }
 
-    // Builds a row of resource cards with refs registered for live conflict detection.
-    // isGiveRow = true  → registers into giveCardRefs / givePlusRefs / giveConflictRefs
-    // isGiveRow = false → registers into wantCardRefs / wantPlusRefs / wantConflictRefs
     private HBox buildCounterCardRow(Map<String, Integer> amounts,
                                      Map<String, Integer> maxSource,
                                      boolean isGiveRow) {
@@ -310,7 +287,6 @@ public class TradeResponseController {
             StackPane minus = makeArrow("◀", false);
             StackPane plus  = makeArrow("▶", max > 0);
 
-            // Conflict hint label — shown when same resource appears on the other side
             Label conflictLbl = new Label(isGiveRow ? "Already\nin Want" : "Already\nin Give");
             conflictLbl.getStyleClass().add("td-conflict-hint");
             conflictLbl.setVisible(false);
@@ -331,7 +307,6 @@ public class TradeResponseController {
             plus.setOnMouseClicked(e -> {
                 int cur = amounts.get(key);
                 if (cur >= finalMax) return;
-                // Block same-type overlap — mirroring TradeController behaviour
                 Map<String, Integer> otherSide = isGiveRow ? counterRequest : counterOffer;
                 if (otherSide.getOrDefault(key, 0) > 0) return;
                 amounts.put(key, cur + 1);
@@ -351,7 +326,6 @@ public class TradeResponseController {
             card.setPrefWidth(78);
             if (max <= 0) card.setOpacity(0.38);
 
-            // Register refs
             if (isGiveRow) {
                 giveCardRefs.put(key, card);
                 givePlusRefs.put(key, plus);
@@ -367,24 +341,19 @@ public class TradeResponseController {
         return row;
     }
 
-    // Applies blocked style to any card on either side that conflicts with the other side.
-    // A conflict = same resource key has amount > 0 on both counterOffer and counterRequest.
     private void refreshCounterConflicts() {
         for (String key : RES_KEYS) {
             boolean giveHas = counterOffer.getOrDefault(key, 0) > 0;
             boolean wantHas = counterRequest.getOrDefault(key, 0) > 0;
 
-            // A conflict only happens if both sides have > 0 — but the + guard above prevents
-            // that from being set. So in practice this handles the visual state for the
-            // OTHER side when you set one side first.
             applyCounterBlockState(
                 wantCardRefs.get(key), wantPlusRefs.get(key), wantConflictRefs.get(key),
-                giveHas,   // want side blocked when give has this key
+                giveHas,
                 activeResources.getOrDefault(key, 0)
             );
             applyCounterBlockState(
                 giveCardRefs.get(key), givePlusRefs.get(key), giveConflictRefs.get(key),
-                wantHas,   // give side blocked when want has this key
+                wantHas,
                 targetPlayer.resources().getOrDefault(key, 0)
             );
         }
@@ -401,8 +370,6 @@ public class TradeResponseController {
         } else {
             card.getStyleClass().setAll("td-res-card");
             card.setOpacity(max <= 0 ? 0.38 : 1.0);
-            // Restore + state based on current amount and max
-            // We need the amounts map — derive from card's val label
             if (plus != null) {
                 int cur = getCurrentValFromCard(card);
                 refreshArrow(plus, max > 0 && cur < max);
@@ -411,8 +378,6 @@ public class TradeResponseController {
         }
     }
 
-    // Reads the current value displayed in a card's stepper row.
-    // Card structure: [imageNode, nameLabel, holdLabel, stepperRow(◀, valLabel, ▶), conflictLabel]
     private int getCurrentValFromCard(VBox card) {
         if (card.getChildren().size() < 4) return 0;
         if (card.getChildren().get(3) instanceof HBox stepperRow) {
@@ -424,7 +389,6 @@ public class TradeResponseController {
         return 0;
     }
 
-    // ── Footer ────────────────────────────────────────────────────────────
 
     private HBox buildFooter() {
         HBox footer = new HBox(10);
@@ -454,7 +418,6 @@ public class TradeResponseController {
         return footer;
     }
 
-    // Enables/disables the SEND COUNTER button based on whether both sides have amounts.
     private void refreshCounterBtn() {
         if (btnCounter == null || !isCounterMode) return;
         boolean hasGive = counterOffer.values().stream().anyMatch(v -> v > 0);
@@ -468,7 +431,6 @@ public class TradeResponseController {
             ok ? "#1A3A6A" : "#0D1820"));
     }
 
-    // ── Shared arrow helpers (same logic as TradeController) ──────────────
 
     private StackPane makeArrow(String symbol, boolean active) {
         javafx.scene.shape.Rectangle bg = new javafx.scene.shape.Rectangle(24, 20);
@@ -510,7 +472,6 @@ public class TradeResponseController {
         arrow.setCursor(active ? javafx.scene.Cursor.HAND : javafx.scene.Cursor.DEFAULT);
     }
 
-    // Maps resource key to card image — same as TradeController.
     private javafx.scene.Node resImage(String key) {
         String filename = switch (key.toUpperCase()) {
             case "WOOD"   -> "card_wood.png";
@@ -541,7 +502,6 @@ public class TradeResponseController {
         return btn;
     }
 
-    // ── Resolution ────────────────────────────────────────────────────────
 
     private void resolve(String action) {
         TradeResponseDTO response = new TradeResponseDTO(action, null, null);
@@ -556,7 +516,6 @@ public class TradeResponseController {
             new LinkedHashMap<>(counterRequest)
         );
         bridge.respondToOffer(response);
-        // Build reversed offer to pass back to active player
         TradeOfferDTO counterBack = new TradeOfferDTO(
             new LinkedHashMap<>(counterOffer),
             new LinkedHashMap<>(counterRequest),
@@ -572,7 +531,6 @@ public class TradeResponseController {
         ft.play();
     }
 
-    // ── Util ──────────────────────────────────────────────────────────────
 
     private Region buildSeparator() {
         Region sep = new Region();

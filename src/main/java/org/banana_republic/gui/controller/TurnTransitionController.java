@@ -39,16 +39,13 @@ public class TurnTransitionController {
 
     public StackPane getRoot() { return root; }
 
-    // ── Build ─────────────────────────────────────────────────────────────
 
     private void build() {
         TurnTransitionDTO data = bridge.getTurnTransition();
 
-        // Ambient background — subtle animated scan line using a Canvas overlay
         root.getChildren().add(buildAmbientBackground());
         root.getChildren().add(buildContent(data));
 
-        // Fade-in the whole screen
         root.setOpacity(0);
         FadeTransition fadeIn = new FadeTransition(Duration.millis(420), root);
         fadeIn.setFromValue(0);
@@ -56,10 +53,8 @@ public class TurnTransitionController {
         fadeIn.play();
     }
 
-    // ── Ambient background — animated horizontal scan-line ────────────────
 
     private StackPane buildAmbientBackground() {
-        // A semi-transparent Rectangle that sweeps top-to-bottom slowly
         Rectangle scanLine = new Rectangle(W, 2);
         scanLine.setFill(Color.rgb(74, 158, 219, 0.06));
 
@@ -76,29 +71,23 @@ public class TurnTransitionController {
         return bg;
     }
 
-    // ── Main content ──────────────────────────────────────────────────────
 
     private VBox buildContent(TurnTransitionDTO data) {
         VBox content = new VBox(0);
         content.setAlignment(Pos.CENTER);
         content.setPrefSize(W, H);
 
-        // ── Top: game title ──
         Label gameTitle = new Label("BANANA REPUBLIC");
         gameTitle.getStyleClass().add("tt-game-title");
 
-        // ── Divider rule ──
         Region topRule = makeRule(360);
 
-        // ── Centre card: icon + status text ──
         VBox centreCard = buildCentreCard(data);
 
-        // ── CTA button ──
         Label btnReady = new Label("I AM READY, START MY TURN!  ›");
         btnReady.getStyleClass().add("tt-btn-ready");
         btnReady.setOnMouseClicked(e -> navigateToGame());
 
-        // ── Bottom rule + hint ──
         Region bottomRule = makeRule(360);
         HBox hint = buildHint();
 
@@ -119,25 +108,20 @@ public class TurnTransitionController {
         return content;
     }
 
-    // ── Centre card ───────────────────────────────────────────────────────
 
     private VBox buildCentreCard(TurnTransitionDTO data) {
-        // Icon box
         VBox iconCard = new VBox();
         iconCard.setAlignment(Pos.CENTER);
         iconCard.getStyleClass().add("tt-icon-card");
-        Label icon = new Label("⬡");   // hex icon — evokes the board
+        Label icon = new Label("⬡");
         icon.getStyleClass().add("tt-icon-label");
         iconCard.getChildren().add(icon);
 
-        // "Turn Complete." heading
         Label turnComplete = new Label("Turn Complete.");
         turnComplete.getStyleClass().add("tt-turn-complete");
 
-        // "Waiting for <Name>." line — inline colour for the name
         HBox waitingLine = buildWaitingLine(data);
 
-        // Turn badge
         Label turnBadge = new Label("TURN " + data.turnNumber());
         turnBadge.getStyleClass().add("tt-turn-badge");
 
@@ -147,12 +131,10 @@ public class TurnTransitionController {
         return card;
     }
 
-    // "Waiting for <PlayerName>." — name is coloured with player's colour
     private HBox buildWaitingLine(TurnTransitionDTO data) {
         Label prefix = new Label("Waiting for ");
         prefix.getStyleClass().add("tt-waiting-line");
 
-        // Player colour dot
         Circle dot = new Circle(4);
         dot.setFill(Color.web(data.nextPlayerColor()));
         dot.setStyle("-fx-effect: dropshadow(gaussian," + data.nextPlayerColor() + ",6,0.6,0,0);");
@@ -166,7 +148,6 @@ public class TurnTransitionController {
         return line;
     }
 
-    // ── Bottom hint ───────────────────────────────────────────────────────
 
     private HBox buildHint() {
         Label hintIcon = new Label("⇄");
@@ -180,10 +161,8 @@ public class TurnTransitionController {
         return hint;
     }
 
-    // ── Navigation ────────────────────────────────────────────────────────
 
     private void navigateToGame() {
-        // Fade out then switch to Game scene
         FadeTransition fadeOut = new FadeTransition(Duration.millis(300), root);
         fadeOut.setFromValue(1.0);
         fadeOut.setToValue(0.0);
@@ -191,7 +170,6 @@ public class TurnTransitionController {
         fadeOut.play();
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────
 
     private Region makeRule(double width) {
         Region rule = new Region();

@@ -36,7 +36,6 @@ public class SplashController {
             view.setFitHeight(700);
             view.setPreserveRatio(false);
 
-            // Overlay hitam untuk fade-out ke main menu
             Rectangle overlay = new Rectangle(1100, 700, Color.BLACK);
             overlay.setOpacity(0);
 
@@ -46,7 +45,6 @@ public class SplashController {
             player.setOnError(() -> scheduleSkip(0));
             player.play();
 
-            // Klik di mana saja untuk skip splash
             root.setOnMouseClicked(e -> fadeOutThenSwitch(overlay, player));
 
         } catch (Exception e) {

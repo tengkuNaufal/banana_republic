@@ -39,48 +39,33 @@ public class TradeController {
 
     private final StackPane overlay;
 
-    // Ringkasan trade yang berhasil — diteruskan ke onClose saat dismiss(true) agar
-    // GameController bisa menganimasikan perpindahan kartu. null = trade tidak terjadi.
     private TradeResultDTO pendingResult;
 
-    // ── Tab state ─────────────────────────────────────────────────────────
     private boolean isDomestic = true;
     private Label   tabDomestic;
     private Label   tabMaritime;
     private VBox    tabContent;
 
-    // ── Domestic offer state ──────────────────────────────────────────────
     private final Map<String, Integer> giveAmounts    = new LinkedHashMap<>();
     private final Map<String, Integer> receiveAmounts = new LinkedHashMap<>();
     private String selectedTarget = null;
 
-    // ── Maritime selection state ──────────────────────────────────────────
-    // giveAmounts reused for maritime give (one resource at its rate)
-    private String maritimeReceiveKey = null; // which resource player wants to receive
+    private String maritimeReceiveKey = null;
 
-    // ── Live UI refs ──────────────────────────────────────────────────────
-    // Domestic give steppers
     private final Map<String, Label>     giveValLabels   = new LinkedHashMap<>();
     private final Map<String, StackPane> givePlusLabels  = new LinkedHashMap<>();
     private final Map<String, StackPane> giveMinusLabels = new LinkedHashMap<>();
-    // Domestic receive section — rebuilt on target change
     private VBox                         receiveSection;
-    // Receive card refs — needed so we can apply blocked style without rebuilding
     private final Map<String, VBox>      receiveCardRefs     = new LinkedHashMap<>();
     private final Map<String, StackPane> receivePlusRefs     = new LinkedHashMap<>();
     private final Map<String, Label>     receiveConflictRefs = new LinkedHashMap<>();
-    // Player chips
     private final List<HBox>             playerChips     = new ArrayList<>();
-    // Maritime receive cards
     private final List<VBox>             maritimeRxCards = new ArrayList<>();
-    // Footer buttons
     private Label                        submitBtn;
-    // Running total label
     private Label                        giveTotalLabel;
 
     private TradeStateDTO tradeState;
 
-    // ── Banner image views (crossfade on tab switch) ───────────────────────
     private ImageView bannerDomestic;
     private ImageView bannerMaritime;
 
@@ -113,7 +98,6 @@ public class TradeController {
 
     public StackPane getOverlay() { return overlay; }
 
-    // ── Card ──────────────────────────────────────────────────────────────
 
     private VBox buildCard() {
         VBox card = new VBox(0);
@@ -121,14 +105,10 @@ public class TradeController {
         card.setPrefWidth(540);
         card.setMaxWidth(540);
 
-        // Cap the card so it never exceeds the visible screen height.
-        // Header + tabBar + banner + 2 separators + footer ~= 280 px fixed.
-        // The remaining space is given to the scrollable tab content.
         double screenH = javafx.stage.Screen.getPrimary().getVisualBounds().getHeight();
         card.setMaxHeight(screenH - 60);
 
         ScrollPane scroll = buildTabContentWrapper();
-        // Let the ScrollPane fill whatever space is left between banner and footer
         VBox.setVgrow(scroll, Priority.ALWAYS);
 
         card.getChildren().addAll(
@@ -143,10 +123,8 @@ public class TradeController {
         return card;
     }
 
-    // ── Header ────────────────────────────────────────────────────────────
 
     private HBox buildHeader() {
-        // Logo — graceful fallback if asset missing
         var logoUrl = getClass().getResource("/assets/images/gro_trade_authority.png");
         HBox logoBox = new HBox();
         if (logoUrl != null) {
@@ -173,16 +151,13 @@ public class TradeController {
         return header;
     }
 
-    // ── Banner (crossfades between domestic/maritime images on tab switch) ─
 
     private StackPane buildBanner() {
         bannerDomestic = loadBannerImage("domestic_banner.png");
         bannerMaritime = loadBannerImage("maritime_banner.png");
 
-        // Maritime starts invisible — domestic is active first
         bannerMaritime.setOpacity(0);
 
-        // Clip to card width so image never bleeds outside rounded card
         Rectangle clip = new Rectangle(540, 140);
         clip.setArcWidth(0);
         clip.setArcHeight(0);
@@ -219,7 +194,6 @@ public class TradeController {
         in.play();
     }
 
-    // ── Tab bar ───────────────────────────────────────────────────────────
 
     private HBox buildTabBar() {
         tabDomestic = new Label("Domestic Trade");
@@ -249,7 +223,6 @@ public class TradeController {
         refreshFooter();
     }
 
-    // ── Tab content ───────────────────────────────────────────────────────
 
     private ScrollPane buildTabContentWrapper() {
         tabContent = new VBox(0);
@@ -259,7 +232,6 @@ public class TradeController {
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        // Transparent background so td-card styling shows through
         scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
         scroll.getStyleClass().add("td-scroll");
         return scroll;
@@ -270,16 +242,13 @@ public class TradeController {
         tabContent.getChildren().add(isDomestic ? buildDomesticContent() : buildMaritimeContent());
     }
 
-    // ── Domestic Tab ──────────────────────────────────────────────────────
 
     private VBox buildDomesticContent() {
         VBox content = new VBox(16);
         content.setPadding(new Insets(18, 16, 18, 16));
 
-        // Give section with running total
         VBox giveSection = buildDomesticGiveSection();
 
-        // Receive section — stored as field so it can be rebuilt when target changes
         receiveSection = buildDomesticReceiveSection();
 
         content.getChildren().addAll(giveSection, receiveSection, buildOfferToSection());
@@ -304,7 +273,6 @@ public class TradeController {
             cards.getChildren().add(buildGiveCard(key, name, max));
         }
 
-        // Running total display
         giveTotalLabel = new Label("Giving: 0 cards");
         giveTotalLabel.getStyleClass().add("td-total-label");
 
@@ -312,7 +280,6 @@ public class TradeController {
         headerRow.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(lbl, Priority.ALWAYS);
 
-        // Reset button
         Label resetBtn = new Label("RESET");
         resetBtn.getStyleClass().add("td-reset-btn");
         resetBtn.setOnMouseClicked(e -> {
@@ -374,7 +341,6 @@ public class TradeController {
         return card;
     }
 
-    // Receive section — rebuilt whenever selectedTarget changes so max is capped correctly.
     private VBox buildDomesticReceiveSection() {
         Label lbl = new Label("I WANT TO RECEIVE");
         lbl.getStyleClass().add("td-section-label");
@@ -382,7 +348,6 @@ public class TradeController {
         HBox cards = new HBox(6);
         cards.setAlignment(Pos.CENTER_LEFT);
 
-        // Clear stale refs before rebuilding
         receiveCardRefs.clear();
         receivePlusRefs.clear();
         receiveConflictRefs.clear();
@@ -415,7 +380,6 @@ public class TradeController {
         StackPane minus = makeArrow("◀", currentVal > 0);
         StackPane plus  = makeArrow("▶", max > 0 && currentVal < max);
 
-        // Conflict hint label — hidden until this card is blocked by give side
         Label conflictLbl = new Label("Already\nin Give");
         conflictLbl.getStyleClass().add("td-conflict-hint");
         conflictLbl.setVisible(false);
@@ -432,7 +396,6 @@ public class TradeController {
         plus.setOnMouseClicked(e -> {
             int cur = receiveAmounts.get(key);
             if (cur >= max) return;
-            // Blocked silently before — now the card visually explains it, so still block
             if (giveAmounts.getOrDefault(key, 0) > 0) return;
             receiveAmounts.put(key, cur + 1);
             valL.setText(String.valueOf(cur + 1));
@@ -455,7 +418,6 @@ public class TradeController {
         card.setMaxWidth(80);
         if (max <= 0) card.setOpacity(0.38);
 
-        // Register refs for live conflict refresh
         receiveCardRefs.put(key, card);
         receivePlusRefs.put(key, plus);
         receiveConflictRefs.put(key, conflictLbl);
@@ -463,8 +425,6 @@ public class TradeController {
         return card;
     }
 
-    // Returns how many of `key` the currently selected target has.
-    // Returns 0 if no target is selected.
     private int getTargetMax(String key) {
         if (selectedTarget == null) return 0;
         return tradeState.allPlayers().stream()
@@ -474,7 +434,6 @@ public class TradeController {
             .orElse(0);
     }
 
-    // Called when give amounts change — re-evaluate eligible chips and receive conflicts live
     private void onGiveChanged() {
         refreshGiveTotal();
         refreshReceiveConflicts();
@@ -482,23 +441,19 @@ public class TradeController {
         refreshFooter();
     }
 
-    // For each receive card: if the same key has giveAmount > 0, apply blocked state.
-    // Also auto-resets receive amount to 0 and disables the + arrow.
     private void refreshReceiveConflicts() {
         for (String key : RES_KEYS) {
             VBox      card        = receiveCardRefs.get(key);
             StackPane plus        = receivePlusRefs.get(key);
             Label     conflictLbl = receiveConflictRefs.get(key);
-            if (card == null) continue;   // receive section not yet built
+            if (card == null) continue;
 
             boolean isBlocked = giveAmounts.getOrDefault(key, 0) > 0;
             int     max       = getTargetMax(key);
 
             if (isBlocked) {
-                // Auto-reset the receive amount if it was > 0
                 if (receiveAmounts.getOrDefault(key, 0) > 0) {
                     receiveAmounts.put(key, 0);
-                    // Update the val label (child index 2 → stepperRow → child 1)
                     updateReceiveValLabel(card, "0");
                 }
                 card.getStyleClass().setAll("td-res-card-blocked");
@@ -509,7 +464,6 @@ public class TradeController {
                     conflictLbl.setManaged(true);
                 }
             } else {
-                // Restore normal style — respect original disabled state (max <= 0)
                 card.getStyleClass().setAll("td-res-card");
                 card.setOpacity(max <= 0 ? 0.38 : 1.0);
                 int cur = receiveAmounts.getOrDefault(key, 0);
@@ -522,10 +476,7 @@ public class TradeController {
         }
     }
 
-    // Walks the card's VBox children to find and update the value Label inside the stepper row.
-    // Card structure: [imageNode, nameLabel, stepperRow(minus, valLabel, plus), conflictLabel]
     private void updateReceiveValLabel(VBox card, String text) {
-        // stepperRow is at index 2
         if (card.getChildren().size() < 3) return;
         if (card.getChildren().get(2) instanceof HBox stepperRow) {
             if (stepperRow.getChildren().size() >= 2
@@ -541,8 +492,6 @@ public class TradeController {
         giveTotalLabel.setText(total > 0 ? "Giving: " + total : "");
     }
 
-    // Re-evaluate which chips are eligible based on current receiveAmounts + target inventory.
-    // Spec: only show players who have enough of what's being requested.
     private void refreshEligibilityLive() {
         for (HBox chip : playerChips) {
             String pname = (String) chip.getUserData();
@@ -554,10 +503,8 @@ public class TradeController {
             boolean selected = pname.equals(selectedTarget);
 
             if (!eligible) {
-                // Deselect if previously selected and now ineligible
                 if (selected) {
                     selectedTarget = null;
-                    // Rebuild receive section since target cleared
                     rebuildReceiveSection();
                 }
                 chip.getStyleClass().setAll("td-player-chip-disabled");
@@ -578,17 +525,11 @@ public class TradeController {
         }
     }
 
-    // A player is eligible if they have at least 1 of any resource the active player wants to give.
-    // (They just need to be able to fulfill some trade — exact amounts checked on receive side.)
     private boolean isPlayerEligible(TradePlayerDTO player) {
-        // Eligible if they have any resources at all (active player decides what to ask)
-        // Per spec: UI shows players who have enough of what's being *requested*
-        // Since receive amounts may be 0 initially, fall back to: has any resource
         boolean anyReceiveSet = receiveAmounts.values().stream().anyMatch(v -> v > 0);
         if (!anyReceiveSet) {
             return player.resources().values().stream().anyMatch(v -> v > 0);
         }
-        // Check each resource the active player wants to receive
         for (String key : RES_KEYS) {
             int want = receiveAmounts.getOrDefault(key, 0);
             if (want > 0 && player.resources().getOrDefault(key, 0) < want) return false;
@@ -606,7 +547,6 @@ public class TradeController {
         parent.getChildren().set(idx, receiveSection);
     }
 
-    // ── OFFER TO section ──────────────────────────────────────────────────
 
     private VBox buildOfferToSection() {
         Label lbl = new Label("OFFER TO");
@@ -678,7 +618,6 @@ public class TradeController {
         }
     }
 
-    // ── Maritime Tab ──────────────────────────────────────────────────────
 
     private VBox buildMaritimeContent() {
         VBox content = new VBox(20);
@@ -694,7 +633,6 @@ public class TradeController {
         return content;
     }
 
-    // Give: click a card to select it — gives exactly `rate` of that resource
     private VBox buildMaritimeGiveSection() {
         Label lbl = new Label("I WANT TO GIVE");
         lbl.getStyleClass().add("td-section-label");
@@ -730,20 +668,17 @@ public class TradeController {
             card.getStyleClass().add("td-res-card");
             if (!canAfford) {
                 card.setOpacity(0.38);
-                card.setMouseTransparent(true); // #5: fully disable pointer events
+                card.setMouseTransparent(true);
             } else {
                 card.setOnMouseClicked(e -> {
-                    // Clear all give amounts; set this one to rate
                     for (String k : RES_KEYS) giveAmounts.put(k, 0);
                     giveAmounts.put(key, rate);
-                    // Update selection highlight on siblings
                     for (var node : cards.getChildren()) {
                         if (node instanceof VBox vc) {
                             boolean sel = key.equals(vc.getUserData());
                             vc.getStyleClass().setAll(sel ? "td-res-card-active" : "td-res-card");
                         }
                     }
-                    // #8: if current maritime receive is same type as give, clear it
                     if (key.equals(maritimeReceiveKey)) {
                         maritimeReceiveKey = null;
                         refreshMaritimeReceiveCards();
@@ -757,8 +692,6 @@ public class TradeController {
         return new VBox(8, lbl, cards);
     }
 
-    // Receive: click to select ONE resource — always receives exactly 1
-    // No steppers. Excludes same type as give (#8).
     private VBox buildMaritimeReceiveSection() {
         Label lbl = new Label("I WANT TO RECEIVE (1 card)");
         lbl.getStyleClass().add("td-section-label");
@@ -786,7 +719,6 @@ public class TradeController {
             updateMaritimeRxCardStyle(card, key);
 
             card.setOnMouseClicked(e -> {
-                // #8: cannot receive same type as give
                 String giveKey = getCurrentMaritimeGiveKey();
                 if (key.equals(giveKey)) return;
                 maritimeReceiveKey = key;
@@ -833,7 +765,6 @@ public class TradeController {
         return null;
     }
 
-    // ── Footer ────────────────────────────────────────────────────────────
 
     private HBox buildFooter() {
         Label cancelBtn = new Label("CANCEL");
@@ -864,16 +795,13 @@ public class TradeController {
         submitBtn.setText(isDomestic ? "SUBMIT OFFER" : "TRADE NOW");
     }
 
-    // ── Validation ────────────────────────────────────────────────────────
 
-    // True if give and receive are both non-zero and no same-type overlap (#1)
     private boolean isOfferValid() {
         boolean hasGive    = giveAmounts.values().stream().anyMatch(v -> v > 0);
         boolean hasReceive = isDomestic
             ? receiveAmounts.values().stream().anyMatch(v -> v > 0)
             : maritimeReceiveKey != null;
         if (!hasGive || !hasReceive) return false;
-        // #1: same-type check for domestic
         if (isDomestic) {
             for (String key : RES_KEYS) {
                 if (giveAmounts.getOrDefault(key, 0) > 0
@@ -883,16 +811,13 @@ public class TradeController {
         return true;
     }
 
-    // Submittable = offer valid + target selected (domestic) or give+receive selected (maritime)
     private boolean isSubmittable() {
         if (!isOfferValid()) return false;
         if (isDomestic) return selectedTarget != null;
-        // Maritime: give key selected and receive key selected and they differ (#8)
         String giveKey = getCurrentMaritimeGiveKey();
         return giveKey != null && maritimeReceiveKey != null && !giveKey.equals(maritimeReceiveKey);
     }
 
-    // ── Submit ────────────────────────────────────────────────────────────
 
     private void submitOffer(String target) {
         Map<String, Integer> offered   = new LinkedHashMap<>(giveAmounts);
@@ -909,13 +834,10 @@ public class TradeController {
         showPassDeviceThen(target, offer);
     }
 
-    // Shows a brief "pass device to [target]" banner, then auto-transitions
-    // to TradeResponseController. No button click required — moves automatically.
     private void showPassDeviceThen(String targetName, TradeOfferDTO offer) {
         VBox card = (VBox) overlay.getChildren().get(0);
         card.getChildren().clear();
 
-        // Pass-device banner
         Label icon = new Label("📱");
         icon.setStyle("-fx-font-size: 36px;");
 
@@ -938,7 +860,6 @@ public class TradeController {
 
         overlay.getChildren().setAll(banner);
 
-        // After 1.8 s, swap overlay content to TradeResponseController
         javafx.animation.PauseTransition pause = new javafx.animation.PauseTransition(
             javafx.util.Duration.millis(1800));
         pause.setOnFinished(e -> showResponseDialog(offer, targetName));
@@ -964,7 +885,7 @@ public class TradeController {
 
         TradeResponseController responseCtrl = new TradeResponseController(
             bridge, offer, targetPlayer,
-            tradeState.activeResources(),          // ← active player's inventory for counter max
+            tradeState.activeResources(),
             action -> handleResponseAction(action, offer),
             counterOffer -> handleCounterOffer(counterOffer)
         );
@@ -972,17 +893,11 @@ public class TradeController {
         overlay.getChildren().setAll(responseCtrl.getOverlay());
     }
 
-    // acceptedOffer harus berorientasi dari sudut pandang pemain aktif:
-    // offered = yang diberikan pemain aktif, requested = yang diterima pemain aktif.
     private void handleResponseAction(String action, TradeOfferDTO acceptedOffer) {
         switch (action) {
             case "ACCEPT" -> {
-                // Eksekusi trade ke backend SAAT diterima (sebelumnya tak pernah dijalankan
-                // sehingga resource tidak berubah meski UI menampilkan sukses).
                 boolean ok = bridge.submitTrade(acceptedOffer);
                 if (ok) {
-                    // acceptedOffer berorientasi dari sudut pandang pemain aktif:
-                    // offered = diberikan pemain aktif, requested = diterima pemain aktif.
                     pendingResult = new TradeResultDTO(
                         new LinkedHashMap<>(acceptedOffer.offered()),
                         new LinkedHashMap<>(acceptedOffer.requested()),
@@ -999,8 +914,6 @@ public class TradeController {
         }
     }
 
-    // Membalik orientasi offer (give ⇄ want). Dipakai saat pemain aktif menerima
-    // counter-offer dari lawan, agar eksekusi trade-nya benar dari sisi pemain aktif.
     private TradeOfferDTO reverseOffer(TradeOfferDTO o) {
         return new TradeOfferDTO(
             new LinkedHashMap<>(o.requested()),
@@ -1008,8 +921,6 @@ public class TradeController {
             o.targetPlayer());
     }
 
-    // Counter-offer: show pass-device back to active player,
-    // then rebuild the trade form pre-filled with the counter-offer details.
     private void handleCounterOffer(TradeOfferDTO counterOffer) {
         showPassDeviceBackThen(counterOffer);
     }
@@ -1040,7 +951,6 @@ public class TradeController {
         javafx.animation.PauseTransition pause = new javafx.animation.PauseTransition(
             javafx.util.Duration.millis(1800));
         pause.setOnFinished(e -> {
-            // Active player responds to the counter — reuse TradeResponseController
             String counterTarget = counterOffer.targetPlayer();
             TradePlayerDTO counterPlayerDTO = tradeState.allPlayers().stream()
                 .filter(p -> p.name().equals(counterTarget))
@@ -1050,7 +960,7 @@ public class TradeController {
 
             TradeResponseController activeResponse = new TradeResponseController(
                 bridge, counterOffer, counterPlayerDTO,
-                tradeState.activeResources(),       // ← correct inventory for counter max
+                tradeState.activeResources(),
                 action -> handleResponseAction(action, reverseOffer(counterOffer)),
                 nextCounter -> handleCounterOffer(nextCounter)
             );
@@ -1093,7 +1003,6 @@ public class TradeController {
         dismiss(ok);
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────
 
     private void resetAllAmounts() {
         for (String key : RES_KEYS) {
@@ -1104,8 +1013,6 @@ public class TradeController {
         selectedTarget     = null;
     }
 
-    // Maps resource key to its card image filename.
-    // Returns a fixed-size ImageView, or empty region if asset missing.
     private javafx.scene.Node resImage(String key) {
         String filename = switch (key.toUpperCase()) {
             case "WOOD"   -> "card_wood.png";
@@ -1124,8 +1031,6 @@ public class TradeController {
         return iv;
     }
 
-    // Builds a StackPane stepper arrow — no Button/CSS, pure shapes.
-    // symbol: "◀" or "▶", active controls color and cursor.
     private StackPane makeArrow(String symbol, boolean active) {
         Rectangle bg = new Rectangle(22, 22);
         bg.setArcWidth(5);

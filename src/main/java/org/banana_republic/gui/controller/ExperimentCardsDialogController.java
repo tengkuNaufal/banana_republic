@@ -91,8 +91,6 @@ public class ExperimentCardsDialogController {
         cancel.getStyleClass().add("dlg-btn-ghost");
         cancel.setOnMouseClicked(e -> closeDialog.run());
 
-        // Pembelian Kartu Temuan dipindahkan ke tombol di panel bawah (sebaris dengan
-        // tombol bangunan), sehingga dialog ini fokus untuk memainkan kartu di tangan.
 
         playButton = new Label("▶  MAINKAN KARTU TERPILIH");
         playButton.getStyleClass().add("dlg-btn-primary");
@@ -204,14 +202,11 @@ public class ExperimentCardsDialogController {
             errorLabel.setText("Kartu yang baru dibeli tidak bisa dimainkan pada giliran yang sama.");
             return;
         }
-        // Tutup dialog lalu serahkan ke GameController. Untuk Kartu Penjaga & Pembangunan Jalan,
-        // controller memandu pemain memilih petak/jalur di papan (tidak lagi acak).
         int handIndex = selected.handIndex();
         closeDialog.run();
         onPlayCard.accept(handIndex);
     }
 
-    // Memuat gambar kartu dari asset sesuai kategori. Mengembalikan null bila tidak ada.
     private ImageView loadCardImage(String category) {
         String file = switch (category) {
             case "GUARDIAN"      -> "card_knight";

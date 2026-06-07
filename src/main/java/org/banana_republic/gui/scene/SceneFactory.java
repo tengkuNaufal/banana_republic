@@ -9,9 +9,6 @@ import org.banana_republic.gui.controller.MainMenuController;
 import org.banana_republic.gui.controller.SplashController;
 import org.banana_republic.gui.controller.TurnTransitionController;
 
-// Factory yang membangun Scene untuk setiap layar.
-// Semua layout dibangun secara programmatic — tidak menggunakan FXML
-// agar animasi dan Canvas board bisa dikontrol penuh dari controller.
 public class SceneFactory {
 
     private SceneFactory() {}

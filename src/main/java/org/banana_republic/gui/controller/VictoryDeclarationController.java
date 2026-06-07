@@ -12,9 +12,6 @@ import org.banana_republic.gui.dto.SecretCardDTO;
 import org.banana_republic.gui.dto.VictoryDeclarationDTO;
 import org.banana_republic.gui.scene.SceneManager;
 
-// Popup modal "Declare Victory?" — muncul di atas layar Game ketika pemain
-// mencapai 10 Poin Prestasi dan masih punya Kartu rahasia untuk diungkap.
-// Dibangun sebagai overlay (scrim gelap + kartu di tengah) oleh SceneManager.
 public class VictoryDeclarationController {
 
     private static final int W = 1100;
@@ -23,7 +20,6 @@ public class VictoryDeclarationController {
     private final GUIBridge bridge;
     private final StackPane root;
 
-    // Dipanggil saat pemain menutup popup tanpa menang (Cancel / ✕).
     private Runnable onClose = () -> {};
 
     public VictoryDeclarationController(GUIBridge bridge) {
@@ -45,12 +41,10 @@ public class VictoryDeclarationController {
         this.onClose = (onClose != null) ? onClose : () -> {};
     }
 
-    // ── Build ─────────────────────────────────────────────────────────────
 
     private void build() {
         VictoryDeclarationDTO data = bridge.getVictoryDeclaration();
 
-        // Scrim — klik area gelap menutup popup (sama seperti Cancel).
         Region scrim = new Region();
         scrim.getStyleClass().add("vd-scrim");
         scrim.setOnMouseClicked(e -> close());
@@ -66,7 +60,6 @@ public class VictoryDeclarationController {
         card.getStyleClass().add("vd-card");
         card.setMaxSize(520, Region.USE_PREF_SIZE);
         card.setAlignment(Pos.TOP_LEFT);
-        // Cegah klik di kartu menembus ke scrim.
         card.setOnMouseClicked(javafx.scene.input.MouseEvent::consume);
 
         card.getChildren().addAll(
@@ -82,10 +75,9 @@ public class VictoryDeclarationController {
         return card;
     }
 
-    // ── Header: trophy + title + close ────────────────────────────────────
 
     private HBox buildHeader() {
-        Label trophy = new Label("🏆"); // 🏆
+        Label trophy = new Label("🏆");
         trophy.getStyleClass().add("vd-trophy");
 
         Label title = new Label("DECLARE VICTORY?");
@@ -94,7 +86,7 @@ public class VictoryDeclarationController {
         Region grow = new Region();
         HBox.setHgrow(grow, Priority.ALWAYS);
 
-        Label close = new Label("✕"); // ✕
+        Label close = new Label("✕");
         close.getStyleClass().add("vd-close");
         close.setOnMouseClicked(e -> close());
 
@@ -112,7 +104,6 @@ public class VictoryDeclarationController {
         return sub;
     }
 
-    // ── Two point boxes: PUBLIC / SECRET CARD ─────────────────────────────
 
     private HBox buildPointBoxes(VictoryDeclarationDTO data) {
         VBox publicBox = pointBox("PUBLIC POINTS", data.publicPoints(), "vd-point-box");
@@ -140,7 +131,6 @@ public class VictoryDeclarationController {
         return box;
     }
 
-    // ── Secret card list ──────────────────────────────────────────────────
 
     private VBox buildSecretList(VictoryDeclarationDTO data) {
         Label header = new Label("REVEAL SECRET CARDS");
@@ -156,7 +146,6 @@ public class VictoryDeclarationController {
     }
 
     private HBox buildSecretRow(SecretCardDTO card) {
-        // Chip ikon kiri — warna & simbol mengikuti jenis kartu.
         Label chip = new Label(iconFor(card.cardType()));
         chip.getStyleClass().addAll("vd-card-chip", chipStyleFor(card.cardType()));
 
@@ -174,7 +163,6 @@ public class VictoryDeclarationController {
         row.setAlignment(Pos.CENTER_LEFT);
         row.getStyleClass().add("vd-card-row");
 
-        // Kartu yang menyumbang VP menampilkan badge "+N VP".
         if (card.victoryPointValue() > 0) {
             Label vp = new Label("+" + card.victoryPointValue() + " VP");
             vp.getStyleClass().add("vd-card-vp");
@@ -185,10 +173,10 @@ public class VictoryDeclarationController {
 
     private String iconFor(String cardType) {
         return switch (cardType) {
-            case "KNIGHT"        -> "🛡"; // 🛡
-            case "PROGRESS"      -> "⚙";        // ⚙
-            case "VICTORY_POINT" -> "🏅"; // 🏅
-            default              -> "❖";        // ❖
+            case "KNIGHT"        -> "🛡";
+            case "PROGRESS"      -> "⚙";
+            case "VICTORY_POINT" -> "🏅";
+            default              -> "❖";
         };
     }
 
@@ -201,7 +189,6 @@ public class VictoryDeclarationController {
         };
     }
 
-    // ── Footer buttons ────────────────────────────────────────────────────
 
     private HBox buildFooter() {
         Label cancel = new Label("CANCEL");
@@ -220,7 +207,6 @@ public class VictoryDeclarationController {
         return footer;
     }
 
-    // ── Actions ───────────────────────────────────────────────────────────
 
     private void confirmWin() {
         bridge.declareVictory();
@@ -247,7 +233,6 @@ public class VictoryDeclarationController {
         fade.play();
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────
 
     private Region spacer(double height) {
         Region r = new Region();

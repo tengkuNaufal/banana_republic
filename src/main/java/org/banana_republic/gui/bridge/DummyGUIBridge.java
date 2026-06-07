@@ -52,9 +52,6 @@ import org.banana_republic.player.Player;
 import org.banana_republic.player.PlayerState;
 import org.banana_republic.resource.BankStorage;
 
-// Implementasi dummy GUIBridge — mengembalikan fake data.
-// Digunakan selama pengembangan GUI sebelum backend siap.
-// Menyimulasikan siklus fase sederhana, termasuk dialog kartu, discard, dan steal.
 public class DummyGUIBridge implements GUIBridge {
 
     private static final String[] COLORS = {
@@ -69,7 +66,6 @@ public class DummyGUIBridge implements GUIBridge {
     private long timerStartMillis = -1;
     private static final int TIMER_DURATION_SEC = 90;
 
-    // Untuk simulasi TurnTransition
     private int    turnNumber         = 1;
     private String previousPlayerName = "Gro";
     private int    activePlayerIndex  = 0;
@@ -87,7 +83,7 @@ public class DummyGUIBridge implements GUIBridge {
     private final List<String> logbook = new ArrayList<>();
 
     public DummyGUIBridge() {
-        resourceHands.add(resourceMap(4, 2, 1, 0, 2)); // 9 kartu agar discard dialog bisa dites saat dadu 7
+        resourceHands.add(resourceMap(4, 2, 1, 0, 2));
         resourceHands.add(resourceMap(1, 0, 1, 1, 1));
         resourceHands.add(resourceMap(2, 1, 0, 1, 2));
 
@@ -157,13 +153,11 @@ public class DummyGUIBridge implements GUIBridge {
                 );
                 System.out.println("[DummyGUIBridge] Loaded " + strategies.size() + " bot strategy(ies)");
 
-                // Buat map nama → strategi untuk lookup cepat
                 java.util.Map<String, PlayerStrategy> byName = new java.util.LinkedHashMap<>();
                 for (PlayerStrategy s : strategies) {
                     byName.put(s.getClass().getSimpleName(), s);
                 }
 
-                // Pasangkan strategi sesuai pilihan per player di lobby
                 java.util.Map<Integer, String> selection = config.botStrategyNames();
                 for (PlayerSlotDTO slot : config.players()) {
                     if (!slot.isBot()) continue;
@@ -172,7 +166,6 @@ public class DummyGUIBridge implements GUIBridge {
                         ? byName.get(chosen)
                         : (!strategies.isEmpty() ? strategies.get(0) : null);
                     if (strategy != null) {
-                        // real bridge: engine.registerBotStrategy(players.get(slot.index()), strategy)
                         System.out.println("[DummyGUIBridge] Slot \"" + slot.name()
                             + "\" → strategy: " + strategy.getClass().getSimpleName());
                     }
@@ -206,12 +199,10 @@ public class DummyGUIBridge implements GUIBridge {
     }
 
     public void runBotSetupPlacement() {
-        // Dummy bridge has no real bot setup.
     }
 
     @Override
     public void runBotTurn() {
-        // Dummy bridge has no real bot execution.
     }
 
     @Override
@@ -354,19 +345,16 @@ public class DummyGUIBridge implements GUIBridge {
 
     @Override
     public String beginExperimentCard(int handIndex) {
-        // Dummy: tidak ada pemilihan interaktif di papan — langsung mainkan.
         playExperimentCard(handIndex);
         return null;
     }
 
     @Override
     public void cancelExperimentCard() {
-        // Dummy: tidak ada state kartu yang menunggu pemilihan.
     }
 
     @Override
     public void setKnightTargetTile(int coordX, int coordY) {
-        // Dummy: tidak ada papan nyata untuk memindahkan Nimon Ungu.
     }
 
     @Override
@@ -503,7 +491,6 @@ public class DummyGUIBridge implements GUIBridge {
             new TradePlayerDTO("Gro",     "#E8C42A", groRes,     true, true)
         );
 
-        // Maritime rates: active player has a 2:1 Banana harbor and a 3:1 general harbor
         Map<String, Integer> rates = new java.util.LinkedHashMap<>();
         rates.put("WOOD",   3);
         rates.put("BRICK",  4);
@@ -531,7 +518,6 @@ public class DummyGUIBridge implements GUIBridge {
 
     @Override
     public boolean checkEligibility(String targetPlayerName, TradeOfferDTO offer) {
-        // Dummy: always eligible
         return true;
     }
 
@@ -569,7 +555,6 @@ public class DummyGUIBridge implements GUIBridge {
 
     @Override
     public void continueBotTurn() {
-        // Dummy bridge has no real bot execution.
     }
 
     @Override
@@ -653,7 +638,7 @@ public class DummyGUIBridge implements GUIBridge {
             new PlayerResultDTO("Gro",     "#E8C42A", 2, 1, 1, 1, 6,  false),
             new PlayerResultDTO("Toto",    "#2AE87F", 2, 0, 1, 1, 4,  false)
         );
-        return new GameResultDTO("Kebin", 6135, results); // 6135 s = 01:42:15
+        return new GameResultDTO("Kebin", 6135, results);
     }
 
     private GameEngine createSettingsEngine() {
@@ -673,7 +658,6 @@ public class DummyGUIBridge implements GUIBridge {
         return new GameEngine(storage);
     }
 
-    // ── Tiles ─────────────────────────────────────────────────────────────
 
     private List<TileRenderDTO> buildTiles() {
         int[][] raw = {
