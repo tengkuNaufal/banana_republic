@@ -589,7 +589,10 @@ public class RealGUIBridge implements GUIBridge {
         Player active = current();
         ActivePlayerDTO activePlayer = new ActivePlayerDTO(
             active.getName(), getPlayerColor(active), resourceMap(active),
-            handOf(active).size(), getRemainingTimerSeconds());
+            handOf(active).size(), getRemainingTimerSeconds(),
+            remainingSupply(active, BuildingType.TRANSPORT_PIPE),
+            remainingSupply(active, BuildingType.WATCHPOST),
+            remainingSupply(active, BuildingType.LABORATORY));
 
         return new GameStateDTO(tiles, intersections, paths, harbors, players, activePlayer, List.copyOf(logbook));
     }
@@ -1426,6 +1429,12 @@ public class RealGUIBridge implements GUIBridge {
     private boolean hasRemaining(Player player, BuildingType type) {
         if (!(player instanceof PlayerState ps)) return true;
         return ps.getRemaining(type) > 0;
+    }
+
+    // Sisa stok bangunan tipe tertentu yang masih bisa dibangun pemain.
+    private int remainingSupply(Player player, BuildingType type) {
+        if (!(player instanceof PlayerState ps)) return 0;
+        return ps.getRemaining(type);
     }
 
     private boolean hasAdjacentBuilding(Intersection intersection) {

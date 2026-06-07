@@ -78,9 +78,12 @@ public class DiscardCardDialogController {
         VBox titleBox = new VBox(3);
         Label title = new Label("Hand Limit Exceeded!");
         title.getStyleClass().add("discard-title");
-        Label subtitle = new Label("A 7 was rolled. You have " + state.totalCards() + " cards. You must discard " + state.requiredDiscardCount() + ".");
+        Label playerTag = new Label("👤 Giliran membuang: " + state.playerName());
+        playerTag.getStyleClass().add("discard-player-tag");
+        Label subtitle = new Label("A 7 was rolled. " + state.playerName() + " has " + state.totalCards()
+            + " cards and must discard " + state.requiredDiscardCount() + ".");
         subtitle.getStyleClass().add("discard-subtitle");
-        titleBox.getChildren().addAll(title, subtitle);
+        titleBox.getChildren().addAll(title, playerTag, subtitle);
         header.getChildren().addAll(warn, titleBox);
 
         HBox cards = new HBox(10);

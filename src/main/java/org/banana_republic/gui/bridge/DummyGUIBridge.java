@@ -12,6 +12,7 @@ import java.util.Stack;
 
 import org.banana_republic.audio.AudioEngine;
 import org.banana_republic.audio.SfxEvent;
+import org.banana_republic.board.building.BuildingSupply;
 import org.banana_republic.board.map.StandardMapGenerator;
 import org.banana_republic.card.CardDeck;
 import org.banana_republic.card.ExperimentCard;
@@ -808,7 +809,8 @@ public class DummyGUIBridge implements GUIBridge {
         return new ActivePlayerDTO(
             DUMMY_NAMES[activePlayerIndex], DUMMY_COLORS[activePlayerIndex],
             new LinkedHashMap<>(activeResources()),
-            experimentCards.size(), getRemainingTimerSeconds()
+            experimentCards.size(), getRemainingTimerSeconds(),
+            BuildingSupply.MAX_PIPE, BuildingSupply.MAX_WATCHPOST, BuildingSupply.MAX_LABORATORY
         );
     }
 

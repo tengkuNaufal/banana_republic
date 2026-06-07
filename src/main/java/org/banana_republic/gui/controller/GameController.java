@@ -105,6 +105,9 @@ public class GameController {
     private Label  btnPipe;
     private Label  btnPost;
     private Label  btnLab;
+    private Label  remPipe;            // sisa stok pipa yang masih bisa dibangun
+    private Label  remPost;            // sisa stok pos pantau
+    private Label  remLab;             // sisa stok laboratorium
     private Label  btnEndTurn;        // shown selama permainan berjalan
     private Label  btnBackToResults;  // menggantikan End Turn saat GAME_OVER (lihat papan akhir)
 
@@ -218,6 +221,7 @@ public class GameController {
         refreshBankStatus();
         refreshLogbook(cachedState);
         refreshResourceBar(cachedState.activePlayer());
+        refreshBuildRemaining(cachedState.activePlayer());
         refreshPhaseArea(bridge.getTurnPhase());
         maybeAutoSetupMode();
         boardCanvas.redraw(cachedState, currentMode, validIndices, hoveredIndex);
@@ -1192,13 +1196,24 @@ public class GameController {
         applyBuildBtnStyle(btnPost, false);
         applyBuildBtnStyle(btnLab,  false);
 
+        // Label sisa stok di bawah tiap tombol bangun (tombol jadi memanjang ke bawah).
+        remPipe = makeBuildRemainingLabel();
+        remPost = makeBuildRemainingLabel();
+        remLab  = makeBuildRemainingLabel();
+
         // Tombol beli Kartu Temuan — diletakkan sebaris dengan tombol bangunan.
         Label btnBuyCard = new Label("🃏 Card");
         btnBuyCard.getStyleClass().add("gm-btn-build");
         btnBuyCard.setOnMouseClicked(e -> buyExperimentCardShortcut());
 
-        HBox buildBtns = new HBox(6, btnPipe, btnPost, btnLab, btnBuyCard);
-        buildBtns.setAlignment(Pos.CENTER);
+        HBox buildBtns = new HBox(6,
+            buildBtnColumn(btnPipe, remPipe),
+            buildBtnColumn(btnPost, remPost),
+            buildBtnColumn(btnLab,  remLab),
+            btnBuyCard);
+        buildBtns.setAlignment(Pos.TOP_CENTER);
+
+        if (cachedState != null) refreshBuildRemaining(cachedState.activePlayer());
 
         VBox buildGroup = new VBox(4, buildLabel, buildBtns);
         buildGroup.setAlignment(Pos.CENTER);
@@ -1253,6 +1268,28 @@ public class GameController {
             enterOrToggleBuildMode(mode);
         });
         return btn;
+    }
+
+    // Label kecil sisa stok bangunan yang ditempel di bawah tombol bangun.
+    private Label makeBuildRemainingLabel() {
+        Label l = new Label("—");
+        l.getStyleClass().add("gm-build-remaining");
+        return l;
+    }
+
+    // Susun tombol bangun di atas label sisa stok-nya, sehingga tombol memanjang ke bawah.
+    private VBox buildBtnColumn(Label btn, Label remaining) {
+        VBox col = new VBox(2, btn, remaining);
+        col.setAlignment(Pos.TOP_CENTER);
+        return col;
+    }
+
+    // Perbarui angka sisa stok bangunan pemain aktif di bawah masing-masing tombol.
+    private void refreshBuildRemaining(ActivePlayerDTO active) {
+        if (remPipe == null || active == null) return;
+        remPipe.setText("Sisa: " + active.pipesRemaining());
+        remPost.setText("Sisa: " + active.watchPostsRemaining());
+        remLab.setText("Sisa: " + active.labsRemaining());
     }
 
     // action boleh null untuk tombol yang belum punya aksi.
